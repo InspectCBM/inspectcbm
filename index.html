@@ -328,6 +328,7 @@
                 <option value="motor_redutor">Motor + Redutor</option>
                 <option value="motor_bomba">Motor + Bomba</option>
                 <option value="motor_mancal">Motor + Mancal</option>
+                <option value="somente_motor">Somente Motor</option>
               </select>
             </div>
           </div>
@@ -532,7 +533,7 @@
                 </div>
               </div>
             </div>
-            <div class="bg-slate-950/80 p-4 rounded-xl border border-sky-500/20 space-y-3">
+            <div id="container_temp_comp2" class="bg-slate-950/80 p-4 rounded-xl border border-sky-500/20 space-y-3">
               <span id="lbl_temp_comp2" class="text-xs font-bold text-sky-400 block border-b border-slate-800 pb-1.5 font-mono">Componente 2 (Elemento)</span>
               <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -1750,32 +1751,46 @@
     }
 
     function onComposicaoChange(val) {
+      const container2 = document.getElementById('container_segundo_componente');
+      const containerTemp2 = document.getElementById('container_temp_comp2');
       const elElem = document.getElementById('fields_elemento');
       const elRed = document.getElementById('fields_redutor');
       const elBomba = document.getElementById('fields_bomba');
       const elMancal = document.getElementById('fields_mancal');
       const titulo2 = document.getElementById('titulo_segundo_componente');
       const tempLabel = document.getElementById('lbl_temp_comp2');
+
       elElem.classList.add('hidden');
       elRed.classList.add('hidden');
       elBomba.classList.add('hidden');
       elMancal.classList.add('hidden');
-      if (val === 'motor_redutor') {
-        elRed.classList.remove('hidden');
-        titulo2.innerHTML = `<i class="fa-solid fa-gear mr-2"></i> Componente 2: Redutor de Velocidade`;
-        tempLabel.textContent = `Componente 2 (Redutor)`;
-      } else if (val === 'motor_bomba') {
-        elBomba.classList.remove('hidden');
-        titulo2.innerHTML = `<i class="fa-solid fa-water mr-2"></i> Componente 2: Bomba Hidráulica`;
-        tempLabel.textContent = `Componente 2 (Bomba)`;
-      } else if (val === 'motor_mancal') {
-        elMancal.classList.remove('hidden');
-        titulo2.innerHTML = `<i class="fa-solid fa-circle-dot mr-2"></i> Componente 2: Mancal / Rolamento`;
-        tempLabel.textContent = `Componente 2 (Mancal)`;
+
+      if (val === 'somente_motor' || val === 'motor') {
+        if (container2) container2.classList.add('hidden');
+        if (containerTemp2) containerTemp2.classList.add('hidden');
       } else {
-        elElem.classList.remove('hidden');
-        titulo2.innerHTML = `<i class="fa-solid fa-fan mr-2"></i> Componente 2: Elemento / Rotor`;
-        tempLabel.textContent = `Componente 2 (Elemento)`;
+        if (container2) container2.classList.remove('hidden');
+        if (containerTemp2) containerTemp2.classList.remove('hidden');
+        if (val === 'motor_redutor') {
+          elRed.classList.remove('hidden');
+          titulo2.innerHTML = `<i class="fa-solid fa-gear mr-2"></i> Componente 2: Redutor de Velocidade`;
+          tempLabel.textContent = `Componente 2 (Redutor)`;
+        } else if (val === 'motor_bomba') {
+          elBomba.classList.remove('hidden');
+          titulo2.innerHTML = `<i class="fa-solid fa-water mr-2"></i> Componente 2: Bomba Hidráulica`;
+          tempLabel.textContent = `Componente 2 (Bomba)`;
+        } else if (val === 'motor_mancal') {
+          elMancal.classList.remove('hidden');
+          titulo2.innerHTML = `<i class="fa-solid fa-circle-dot mr-2"></i> Componente 2: Mancal / Rolamento`;
+          tempLabel.textContent = `Componente 2 (Mancal)`;
+        } else {
+          elElem.classList.remove('hidden');
+          const customLabel = (val && val.startsWith('motor_'))
+            ? val.replace('motor_', '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+            : 'Elemento / Rotor';
+          titulo2.innerHTML = `<i class="fa-solid fa-fan mr-2"></i> Componente 2: ${customLabel}`;
+          tempLabel.textContent = `Componente 2 (${customLabel.split(' / ')[0]})`;
+        }
       }
       updateFullTagPreview();
     }
@@ -2161,9 +2176,19 @@
         document.getElementById('rolamento_loa').value = tData.rolamento_loa || '';
         document.getElementById('potencia').value = tData.potencia || '';
         
+        const compSelect = document.getElementById('composicao_conjunto_select');
         if (tData.composicao) {
-          document.getElementById('composicao_conjunto_select').value = tData.composicao;
+          if (!Array.from(compSelect.options).some(o => o.value === tData.composicao)) {
+            const opt = document.createElement('option');
+            opt.value = tData.composicao;
+            opt.textContent = tData.composicao.replace(/^motor_/, 'Motor + ').replace(/_/g, ' ');
+            compSelect.appendChild(opt);
+          }
+          compSelect.value = tData.composicao;
           onComposicaoChange(tData.composicao);
+        } else {
+          compSelect.value = 'motor_elemento';
+          onComposicaoChange('motor_elemento');
         }
         if (tData.comp2) {
           const c = tData.comp2;
@@ -2334,8 +2359,8 @@
         strobo_obs: document.getElementById('strobo_obs').value || '-',
         temp_la: parseFloat(document.getElementById('temp_la').value) || null,
         temp_loa: parseFloat(document.getElementById('temp_loa').value) || null,
-        temp_c2_p1: parseFloat(document.getElementById('temp_c2_p1').value) || null,
-        temp_c2_p2: parseFloat(document.getElementById('temp_c2_p2').value) || null,
+        temp_c2_p1: document.getElementById('composicao_conjunto_select').value === 'somente_motor' ? null : (parseFloat(document.getElementById('temp_c2_p1').value) || null),
+        temp_c2_p2: document.getElementById('composicao_conjunto_select').value === 'somente_motor' ? null : (parseFloat(document.getElementById('temp_c2_p2').value) || null),
         temp_obs: document.getElementById('temp_obs').value || '-',
         ruido_status: getRadioValue('ruido_status'),
         ruido_obs: document.getElementById('ruido_obs').value || '',
@@ -3098,6 +3123,10 @@
       let compKey = (tagData.composicao || (record ? record.componente : '') || '').toLowerCase();
       let equipNome = ((tagData.equipamento_nome || '') + ' ' + (record ? record.equipamento_nome : '') + ' ' + (record ? record.componente : '')).toLowerCase();
 
+      if (compKey === 'somente_motor' || compKey === 'motor' || compKey.includes('somente motor')) {
+        return ['Motor'];
+      }
+
       let second = 'Elemento';
       if (compKey.includes('bomba') || equipNome.includes('bomba')) second = 'Bomba';
       else if (compKey.includes('redutor') || equipNome.includes('redutor')) second = 'Redutor';
@@ -3115,7 +3144,6 @@
     function initOrGetRelState(baseTag, record, isMedidoDefault) {
       if (!relatorioAnalysisState[baseTag]) {
         const defaultComps = getAssetDefaultComponents(baseTag, record);
-        if (defaultComps.length < 2) defaultComps.push('Elemento');
         const compMap = {};
         defaultComps.forEach(cName => {
           compMap[cName] = {
@@ -3131,7 +3159,8 @@
           isMedido: isMedidoDefault !== undefined ? isMedidoDefault : (!!record),
           statusVal: 'NORMAL',
           activeTab: defaultComps[0] || 'Motor',
-          componentNames: defaultComps,
+          availableComponents: [...defaultComps],
+          componentNames: [...defaultComps],
           components: compMap,
           falhas: [],
           deteccao: 'Análise de Vibração',
@@ -3143,8 +3172,8 @@
         const s = relatorioAnalysisState[baseTag];
         if (!s.componentNames || !s.components) {
           const defaultComps = getAssetDefaultComponents(baseTag, record);
-          if (defaultComps.length < 2) defaultComps.push('Elemento');
-          s.componentNames = defaultComps;
+          s.componentNames = [...defaultComps];
+          s.availableComponents = [...defaultComps];
           s.components = {};
           defaultComps.forEach((cName, idx) => {
             s.components[cName] = {
@@ -3157,21 +3186,21 @@
             };
           });
           if (!s.activeTab) s.activeTab = defaultComps[0];
-        } else if (s.componentNames.length === 1) {
-          const defaultComps = getAssetDefaultComponents(baseTag, record);
-          const secondComp = defaultComps[1] || 'Elemento';
-          if (!s.componentNames.includes(secondComp)) {
-            s.componentNames.push(secondComp);
+        } else {
+          if (s.componentNames.length === 0) {
+            const defaultComps = getAssetDefaultComponents(baseTag, record);
+            s.componentNames = [defaultComps[0] || 'Motor'];
           }
-          if (!s.components[secondComp]) {
-            s.components[secondComp] = {
-              statusVal: 'NORMAL',
-              falhas: [],
-              deteccao: 'Análise de Vibração',
-              problema: '',
-              recomendacao: '',
-              os: ''
-            };
+          if (!s.availableComponents || s.availableComponents.length === 0) {
+            const union = new Set([...(s.componentNames || []), ...Object.keys(s.components || {})]);
+            s.availableComponents = Array.from(union);
+          } else {
+            s.componentNames.forEach(c => {
+              if (!s.availableComponents.includes(c)) s.availableComponents.push(c);
+            });
+          }
+          if (!s.activeTab || !s.componentNames.includes(s.activeTab)) {
+            s.activeTab = s.componentNames[0] || 'Motor';
           }
         }
       }
@@ -3183,15 +3212,27 @@
       if (!s || !s.components) return;
       let highestRank = 1;
       let highestStatus = 'NORMAL';
-      Object.keys(s.components).forEach(cName => {
+      const activeList = (s.componentNames && s.componentNames.length > 0) ? s.componentNames : Object.keys(s.components);
+      const aggFalhas = new Set();
+      const aggProblemas = [];
+      activeList.forEach(cName => {
         const c = s.components[cName];
+        if (!c) return;
         const rank = SEVERITY_RANK[(c.statusVal || 'NORMAL').toUpperCase()] || 1;
         if (rank > highestRank) {
           highestRank = rank;
           highestStatus = (c.statusVal || 'NORMAL').toUpperCase();
         }
+        if (Array.isArray(c.falhas)) {
+          c.falhas.forEach(f => aggFalhas.add(f));
+        }
+        if (c.problema && String(c.problema).trim()) {
+          aggProblemas.push(`[${cName}] ${String(c.problema).trim()}`);
+        }
       });
       s.statusVal = highestStatus;
+      s.falhas = Array.from(aggFalhas);
+      s.problema = aggProblemas.join(' | ');
     }
 
     function switchRelComponentTab(baseTag, compName) {
@@ -3199,6 +3240,43 @@
         relatorioAnalysisState[baseTag].activeTab = compName;
         renderRelatorioTab();
       }
+    }
+
+    function toggleRelComponentActive(baseTag, compName, isChecked) {
+      const s = initOrGetRelState(baseTag);
+      if (!s.availableComponents) s.availableComponents = [...(s.componentNames || ['Motor'])];
+      if (!s.availableComponents.includes(compName)) s.availableComponents.push(compName);
+      if (!s.componentNames) s.componentNames = [];
+      if (!s.components) s.components = {};
+
+      if (isChecked) {
+        if (!s.componentNames.includes(compName)) {
+          s.componentNames.push(compName);
+        }
+        if (!s.components[compName]) {
+          s.components[compName] = {
+            statusVal: 'NORMAL',
+            falhas: [],
+            deteccao: 'Análise de Vibração',
+            problema: '',
+            recomendacao: '',
+            os: ''
+          };
+        }
+        s.activeTab = compName;
+      } else {
+        if (s.componentNames.length <= 1) {
+          showToast("Mantenha pelo menos 1 componente selecionado.", "info");
+          renderRelatorioTab();
+          return;
+        }
+        s.componentNames = s.componentNames.filter(c => c !== compName);
+        if (s.activeTab === compName) {
+          s.activeTab = s.componentNames[0] || 'Motor';
+        }
+      }
+      recalculateOverallMachineStatus(baseTag);
+      renderRelatorioTab();
     }
 
     async function changeRelComponentSlot(baseTag, slotIndex, newName) {
@@ -3213,15 +3291,27 @@
       }
       const s = initOrGetRelState(baseTag);
       if (!s.componentNames || s.componentNames.length === 0) {
-        s.componentNames = ['Motor', 'Elemento'];
+        s.componentNames = ['Motor'];
       }
       const oldName = s.componentNames[slotIndex];
       if (!oldName || oldName === newName) {
         renderRelatorioTab();
         return;
       }
+      if (s.componentNames.includes(newName)) {
+        showToast(`O componente "${newName}" já está selecionado.`, "info");
+        renderRelatorioTab();
+        return;
+      }
 
       s.componentNames[slotIndex] = newName;
+      if (!s.availableComponents) s.availableComponents = [...s.componentNames];
+      const availIdx = s.availableComponents.indexOf(oldName);
+      if (availIdx !== -1 && !s.availableComponents.includes(newName)) {
+        s.availableComponents[availIdx] = newName;
+      } else if (!s.availableComponents.includes(newName)) {
+        s.availableComponents.push(newName);
+      }
 
       // Migra dados do componente anterior se o novo ainda não tiver dados
       if (s.components && s.components[oldName] && !s.components[newName]) {
@@ -3249,8 +3339,8 @@
 
     function removeRelComponentSlot(baseTag, slotIndex) {
       const s = initOrGetRelState(baseTag);
-      if (!s.componentNames || s.componentNames.length <= 2) {
-        showToast("Mantenha pelo menos os 2 componentes base.", "info");
+      if (!s.componentNames || s.componentNames.length <= 1) {
+        showToast("Mantenha pelo menos 1 componente selecionado.", "info");
         return;
       }
       const removed = s.componentNames.splice(slotIndex, 1)[0];
@@ -3259,16 +3349,21 @@
       }
       recalculateOverallMachineStatus(baseTag);
       renderRelatorioTab();
-      showToast(`Componente "${removed}" removido.`, "info");
+      showToast(`Componente "${removed}" desselecionado.`, "info");
     }
 
     async function promptAddRelComponent(baseTag) {
       const name = await customPrompt("Digite o nome do novo componente para este equipamento (ex: Mancal, Redutor, Ventilador, Polia):");
       if (!name) return;
       const cleanName = name.trim();
+      if (!cleanName) return;
       const s = initOrGetRelState(baseTag);
-      if (!s.componentNames) s.componentNames = ['Motor', 'Elemento'];
+      if (!s.componentNames) s.componentNames = ['Motor'];
+      if (!s.availableComponents) s.availableComponents = [...s.componentNames];
       if (!s.components) s.components = {};
+      if (!s.availableComponents.includes(cleanName)) {
+        s.availableComponents.push(cleanName);
+      }
       if (!s.componentNames.includes(cleanName)) {
         s.componentNames.push(cleanName);
       }
@@ -3307,8 +3402,10 @@
         };
       }
       s.components[compName][field] = value;
-      if (field === 'statusVal') {
+      if (field === 'statusVal' || field === 'problema') {
         recalculateOverallMachineStatus(baseTag);
+      }
+      if (field === 'statusVal') {
         const sel = document.getElementById(`rel_status_select_${baseTag}_${compName}`);
         if (sel) sel.className = `w-full border rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none shadow-sm ${getStatusBgColor(value)}`;
         const overallBadge = document.getElementById(`rel_overall_badge_${baseTag}`);
@@ -3338,6 +3435,7 @@
       } else {
         s.components[compName].falhas = arr.filter(f => f !== falhaName);
       }
+      recalculateOverallMachineStatus(baseTag);
     }
 
     // Compatibilidade reversa com chamadas anteriores
@@ -3582,7 +3680,10 @@
         let currentState = item.currentState;
         
         const compNames = currentState.componentNames || getAssetDefaultComponents(item.baseTag, item.record);
-        const activeTab = currentState.activeTab || compNames[0] || 'Motor';
+        const availComps = (currentState.availableComponents && currentState.availableComponents.length > 0)
+          ? currentState.availableComponents
+          : compNames;
+        const activeTab = compNames.includes(currentState.activeTab) ? currentState.activeTab : (compNames[0] || 'Motor');
         const compData = (currentState.components && currentState.components[activeTab]) || {
           statusVal: 'NORMAL',
           falhas: [],
@@ -3608,12 +3709,14 @@
 
         let compTabsHtml = `
           <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800 gap-2">
-            <div class="flex items-center space-x-2 overflow-x-auto py-0.5">
-              <span class="text-[10px] text-slate-400 font-bold font-mono uppercase tracking-wider whitespace-nowrap"><i class="fa-solid fa-layer-group text-amber-400 mr-1"></i>Componentes:</span>
-              ${compNames.map((cName, idx) => {
+            <div class="flex items-center flex-wrap gap-1.5 py-0.5">
+              <span class="text-[10px] text-slate-400 font-bold font-mono uppercase tracking-wider whitespace-nowrap mr-1"><i class="fa-solid fa-layer-group text-amber-400 mr-1"></i>Componentes:</span>
+              ${availComps.map((cName) => {
+                const isSelected = compNames.includes(cName);
+                const slotIdx = compNames.indexOf(cName);
                 const cD = (currentState.components && currentState.components[cName]) || {};
                 const cSt = (cD.statusVal || 'NORMAL').toUpperCase();
-                const isActive = cName === activeTab;
+                const isActive = isSelected && cName === activeTab;
                 let icon = 'fa-gear';
                 const cLow = cName.toLowerCase();
                 if (cLow.includes('motor')) icon = 'fa-bolt';
@@ -3630,15 +3733,28 @@
                 else if (cSt === 'ALERTA') dotColor = 'bg-amber-400';
                 else if (cSt === 'OBSERVAÇÃO' || cSt === 'OBSERVACAO') dotColor = 'bg-blue-400';
 
+                if (!isSelected) {
+                  return `
+                    <label class="inline-flex items-center space-x-1.5 px-2 py-1 rounded-xl border border-slate-800/70 bg-slate-900/40 text-slate-500 hover:text-slate-300 hover:border-slate-700 cursor-pointer text-xs transition opacity-70" title="Marque para incluir ${cName} no laudo">
+                      <input type="checkbox" onchange="toggleRelComponentActive('${item.baseTag}', '${cName}', this.checked)" class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0 cursor-pointer">
+                      <i class="fa-solid ${icon} text-[10px]"></i>
+                      <span class="font-semibold line-through">${cName}</span>
+                    </label>
+                  `;
+                }
+
                 return `
                   <div class="inline-flex items-center rounded-xl border transition ${isActive ? 'bg-amber-500/25 border-amber-500 shadow-md ring-1 ring-amber-500/30 text-amber-300' : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'}">
-                    <button type="button" onclick="switchRelComponentTab('${item.baseTag}', '${cName}')" class="px-2.5 py-1 text-xs font-semibold flex items-center space-x-1.5 focus:outline-none ${isActive ? 'text-amber-300' : 'text-slate-300 hover:text-white'}" title="Clique para abrir e preencher a análise de ${cName}">
+                    <label class="pl-2 pr-0.5 py-1 flex items-center cursor-pointer" title="Desmarque para retirar ${cName} do laudo">
+                      <input type="checkbox" checked onchange="toggleRelComponentActive('${item.baseTag}', '${cName}', this.checked)" class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0 cursor-pointer">
+                    </label>
+                    <button type="button" onclick="switchRelComponentTab('${item.baseTag}', '${cName}')" class="px-2 py-1 text-xs font-semibold flex items-center space-x-1.5 focus:outline-none ${isActive ? 'text-amber-300' : 'text-slate-300 hover:text-white'}" title="Clique para abrir e preencher a análise de ${cName}">
                       <i class="fa-solid ${icon} text-[11px] ${isActive ? 'text-amber-400' : 'text-slate-400'}"></i>
                       <span class="font-bold tracking-wide">${cName}</span>
                       <span class="w-2 h-2 rounded-full ${dotColor} inline-block ml-0.5"></span>
                     </button>
                     <div class="border-l border-slate-800/80 pr-1 pl-0.5 py-0.5 flex items-center" title="Trocar componente deste campo (Motor, Elemento, Bomba, Redutor, Mancal...)">
-                      <select onchange="changeRelComponentSlot('${item.baseTag}', ${idx}, this.value)" class="bg-slate-950 text-[10px] font-bold text-amber-400 hover:text-amber-300 rounded px-1.5 py-0.5 border border-slate-800 focus:outline-none cursor-pointer">
+                      <select onchange="changeRelComponentSlot('${item.baseTag}', ${slotIdx}, this.value)" class="bg-slate-950 text-[10px] font-bold text-amber-400 hover:text-amber-300 rounded px-1.5 py-0.5 border border-slate-800 focus:outline-none cursor-pointer">
                         <option value="${cName}" selected>▾ Mudar</option>
                         <option value="Motor" ${cName === 'Motor' ? 'disabled' : ''}>Motor</option>
                         <option value="Elemento" ${cName === 'Elemento' ? 'disabled' : ''}>Elemento</option>
@@ -3651,14 +3767,14 @@
                         <option value="__CUSTOM__">+ Outro...</option>
                       </select>
                     </div>
-                    ${compNames.length > 2 ? `
-                      <button type="button" onclick="removeRelComponentSlot('${item.baseTag}', ${idx})" class="text-rose-400 hover:text-rose-300 px-1 py-0.5 text-[10px] pr-1.5" title="Remover componente"><i class="fa-solid fa-xmark"></i></button>
+                    ${compNames.length > 1 ? `
+                      <button type="button" onclick="removeRelComponentSlot('${item.baseTag}', ${slotIdx})" class="text-rose-400 hover:text-rose-300 px-1 py-0.5 text-[10px] pr-1.5" title="Desselecionar componente"><i class="fa-solid fa-xmark"></i></button>
                     ` : ''}
                   </div>
                 `;
               }).join('')}
             </div>
-            <button type="button" onclick="promptAddRelComponent('${item.baseTag}')" title="Adicionar Componente a este equipamento" class="text-[10px] text-amber-400 hover:text-amber-300 font-mono px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/50 flex items-center whitespace-nowrap">
+            <button type="button" onclick="promptAddRelComponent('${item.baseTag}')" title="Adicionar Componente a este equipamento" class="text-[10px] text-amber-400 hover:text-amber-300 font-mono px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/50 flex items-center whitespace-nowrap shrink-0">
               <i class="fa-solid fa-plus mr-1"></i>Componente
             </button>
           </div>
@@ -3945,7 +4061,11 @@
         osList.push(String(state.os).trim());
       }
       if (state.components) {
-        Object.values(state.components).forEach(c => {
+        const activeCompNames = (state.componentNames && state.componentNames.length > 0)
+          ? state.componentNames
+          : Object.keys(state.components);
+        activeCompNames.forEach(cName => {
+          const c = state.components[cName];
           if (c && c.os && String(c.os).trim() && String(c.os).trim() !== '-' && !osList.includes(String(c.os).trim())) {
             osList.push(String(c.os).trim());
           }
