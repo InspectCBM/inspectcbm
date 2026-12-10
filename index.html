@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v3.5</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v3.6</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -369,9 +369,6 @@
             <h2 class="text-xs font-bold text-cyan-400 uppercase tracking-widest flex items-center font-mono">
               <i class="fa-solid fa-gears mr-2 text-sm"></i> 2. Parâmetros Mecânicos <span id="tag-mechanic-badge-label" class="ml-2 text-amber-400 font-mono text-xs"></span>
             </h2>
-            <button type="button" onclick="saveOnlyTagRegistration()" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-500/30 text-xs px-3 py-1 rounded-xl transition flex items-center font-semibold">
-              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Salvar Parâmetros
-            </button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -428,6 +425,11 @@
               <div><label class="block text-[11px] text-slate-400 mb-1">Rolamento Ponto A</label><input type="text" id="mancal_rol1" placeholder="Ex: 22211 EK" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono"></div>
               <div><label class="block text-[11px] text-slate-400 mb-1">Rolamento Ponto B</label><input type="text" id="mancal_rol2" placeholder="Ex: 22211 EK" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono"></div>
             </div>
+          </div>
+          <div class="flex justify-end pt-1">
+            <button type="button" onclick="saveOnlyTagRegistration()" class="bg-cyan-600 hover:bg-cyan-500 text-white border border-cyan-400/40 text-xs px-5 py-2.5 rounded-xl transition flex items-center font-bold shadow-lg shadow-cyan-600/20">
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Salvar Parâmetros
+            </button>
           </div>
         </div>
 
@@ -2316,7 +2318,10 @@
     function handleTagSelection(tag) {
       updateFullTagPreview();
       loadTagData(tag);
-      // Mantém as medições inseridas para não perder informações ao navegar
+      // Coleta nova para cada TAG: campos de inspeção começam vazios,
+      // sem herdar medições da TAG anterior. Cadastro/parâmetros da
+      // TAG selecionada continuam carregando normalmente.
+      resetInspectionFields();
     }
 
     async function confirmResetInspection() {
@@ -2431,6 +2436,10 @@
 
     function resetInspectionFields() {
       document.getElementById('carga_valor').value = '';
+      const cargaUnidade = document.getElementById('carga_unidade');
+      if (cargaUnidade) cargaUnidade.selectedIndex = 0;
+      const dataColeta = document.getElementById('data_coleta');
+      if (dataColeta) { const agora = new Date(); agora.setMinutes(agora.getMinutes() - agora.getTimezoneOffset()); dataColeta.value = agora.toISOString().slice(0,16); }
       document.getElementById('status_operacao').selectedIndex = 0;
       document.getElementById('rpm_real_strobo').value = '';
       document.getElementById('acoplamento_status').selectedIndex = 0;
@@ -2447,6 +2456,7 @@
         toggleNokObs(prefix, false);
       });
       document.getElementById('observacoes').value = '';
+      ['temp_la','temp_loa','temp_c2_p1','temp_c2_p2'].forEach(id => { const el = document.getElementById(id); if (el) el.dispatchEvent(new Event('input')); });
     }
 
     async function saveOnlyTagRegistration() {
