@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v3.6</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v4.7</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -124,6 +124,9 @@
         </button>
         <button id="btn-tab-relatorio" onclick="switchTab('relatorio')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-file-pdf mr-1 text-amber-400 text-[11px] lg:text-[10px]"></i> Laudo Técnico
+        </button>
+        <button id="btn-tab-individual" onclick="switchTab('individual')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
+          <i class="fa-solid fa-file-lines mr-1 text-rose-400 text-[11px] lg:text-[10px]"></i> Laudo Individual
         </button>
         <button id="btn-tab-supervisorio" onclick="switchTab('supervisorio')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-network-wired mr-1 text-emerald-400 text-[11px] lg:text-[10px]"></i> Supervisório
@@ -815,6 +818,84 @@
       </div>
     </div>
 
+
+    <style>
+      #tab-individual > div { border-radius: 28px; }
+      #tab-individual input, #tab-individual select, #tab-individual textarea { border-radius: 16px !important; }
+      #tab-individual button { border-radius: 999px !important; }
+      #tab-individual label { border-radius: 999px; }
+      #ind_equip_resumo, #tab-individual .bg-slate-950\/70 { border-radius: 24px !important; }
+      #ind_graficos_lista > div, #ind_fotos_lista > div, #ind_historico > div { border-radius: 22px !important; }
+      #ind_graficos_lista img, #ind_fotos_lista img, #ind_equip_resumo img { border-radius: 18px !important; }
+    </style>
+    <!-- SEÇÃO: LAUDO INDIVIDUAL DE EQUIPAMENTO -->
+    <div id="tab-individual" class="hidden space-y-6">
+      <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-6 border border-slate-800 shadow-2xl space-y-5 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1 h-full bg-rose-600"></div>
+        <div class="flex flex-col md:flex-row justify-between items-center gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center font-mono uppercase tracking-wider">
+              <i class="fa-solid fa-file-lines text-rose-500 mr-2 text-base"></i> Laudo Individual de Equipamento
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">Relatório completo de um único ativo crítico, com gráficos de vibração, fotos, diagnóstico e recomendação, no mesmo padrão do laudo técnico.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="limparLaudoIndividual()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl transition shadow flex items-center"><i class="fa-solid fa-eraser mr-1.5"></i> Limpar</button>
+            <button onclick="salvarLaudoIndividual()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs px-3.5 py-2 rounded-xl transition shadow flex items-center font-bold"><i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar na Nuvem</button>
+            <button onclick="exportLaudoIndividualPDF()" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs px-4 py-2 rounded-xl transition shadow-lg shadow-rose-600/20 flex items-center"><i class="fa-solid fa-file-pdf mr-1.5 text-sm"></i> Gerar PDF</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Rota / Área *</label><select id="ind_rota" onchange="onIndRotaChange()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"></select></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">TAG do Equipamento *</label><select id="ind_tag" onchange="onIndTagChange()" class="w-full bg-slate-950 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-xs text-amber-400 font-mono font-bold"></select></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Severidade *</label><select id="ind_severidade" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-bold"><option>NORMAL</option><option>OBSERVAÇÃO</option><option>ALERTA</option><option selected>ALARME</option><option>EMERGÊNCIA</option></select></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Técnica de Detecção</label><select id="ind_deteccao" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"><option>Análise de Vibração</option><option>Termografia</option><option>Inspeção Sensorial</option><option>Estroboscopia</option><option>Análise de Óleo</option><option>Ultrassom</option></select></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Data da Coleta</label><input type="date" id="ind_data_coleta" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono"></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Data da Análise</label><input type="date" id="ind_data_analise" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono"></div>
+          <div><label class="block text-xs font-semibold text-amber-400 mb-1">Resp. Técnico *</label><input type="text" id="ind_responsavel" list="lista-tecnicos-laudo" placeholder="Nome do técnico" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3.5 py-2.5 text-xs text-amber-300 font-semibold"></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Nº da OS / Nota SAP</label><input type="text" id="ind_os" placeholder="Ex: 12345678" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono"></div>
+        </div>
+
+        <div id="ind_equip_resumo" class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 text-xs text-slate-300">Selecione a rota e a TAG. Só a foto cadastrada do equipamento é carregada automaticamente.</div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Falhas Identificadas</label>
+          <div id="ind_falhas" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Diagnóstico Detalhado *</label><textarea id="ind_diagnostico" rows="5" placeholder="Descreva o que foi encontrado, em qual componente/ponto e a causa provável..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Evidências da Inspeção</label><textarea id="ind_evidencias" rows="5" placeholder="Ruído, temperatura, vazamento, folga, condição do acoplamento, observações de campo..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Risco / Impacto se não Intervir</label><textarea id="ind_riscos" rows="4" placeholder="Risco de quebra, parada de linha, dano secundário, segurança..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Recomendação / Ação Corretiva *</label><textarea id="ind_recomendacao" rows="4" placeholder="O que deve ser feito, peças, alinhamento, balanceamento, troca de rolamento..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white"></textarea></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Prazo Recomendado</label><select id="ind_prazo" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"><option>Imediato</option><option>Até 7 dias</option><option selected>Até 15 dias</option><option>Até 30 dias</option><option>Próxima parada programada</option><option>Monitorar na próxima rota</option></select></div>
+          <div><label class="block text-xs font-semibold text-slate-300 mb-1">Observações Complementares</label><input type="text" id="ind_obs" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-950/70 border border-cyan-500/20 rounded-xl p-4 space-y-3">
+            <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-wider font-mono"><i class="fa-solid fa-chart-area mr-2"></i>Gráficos de Vibração</h3>
+            <p class="text-[11px] text-slate-400">Envie os prints do coletor/analisador: espectro, forma de onda, envelope, tendência.</p>
+            <input type="file" id="ind_graficos_input" accept="image/*" multiple onchange="adicionarImagensInd(event,'graficos')" class="text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-cyan-400 hover:file:bg-slate-700 file:cursor-pointer border border-slate-800 rounded-xl bg-slate-950 w-full">
+            <div id="ind_graficos_lista" class="space-y-3"></div>
+          </div>
+          <div class="bg-slate-950/70 border border-amber-500/20 rounded-xl p-4 space-y-3">
+            <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider font-mono"><i class="fa-solid fa-camera mr-2"></i>Fotos do Equipamento</h3>
+            <p class="text-[11px] text-slate-400">Foto geral, ponto de medição, defeito, vazamento, acoplamento, base, termografia.</p>
+            <input type="file" id="ind_fotos_input" accept="image/*" multiple onchange="adicionarImagensInd(event,'fotos')" class="text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-amber-400 hover:file:bg-slate-700 file:cursor-pointer border border-slate-800 rounded-xl bg-slate-950 w-full">
+            <div id="ind_fotos_lista" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-6 border border-slate-800 shadow-2xl space-y-4 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1 h-full bg-amber-500"></div>
+        <h3 class="text-xs font-bold text-amber-400 uppercase tracking-widest flex items-center font-mono"><i class="fa-solid fa-clock-rotate-left mr-2 text-sm"></i> Laudos Individuais Salvos na Nuvem</h3>
+        <div id="ind_historico" class="space-y-2.5 max-h-72 overflow-y-auto"><p class="text-xs text-slate-500 italic">Nenhum laudo individual salvo ainda.</p></div>
+      </div>
+    </div>
+
     <!-- SEÇÃO: GESTÃO E SELEÇÃO DE FÁBRICAS / UNIDADES -->
     <div id="tab-fabricas" class="hidden space-y-6">
       <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-slate-800 shadow-2xl flex flex-col md:flex-row justify-between items-center gap-4">
@@ -1102,18 +1183,21 @@
       const formTab = document.getElementById('tab-form');
       const dashTab = document.getElementById('tab-dashboard');
       const relTab = document.getElementById('tab-relatorio');
+      const indTab = document.getElementById('tab-individual');
       const fabTab = document.getElementById('tab-fabricas');
       
       const btnSup = document.getElementById('btn-tab-supervisorio');
       const btnForm = document.getElementById('btn-tab-form');
       const btnDash = document.getElementById('btn-tab-dashboard');
       const btnRel = document.getElementById('btn-tab-relatorio');
+      const btnInd = document.getElementById('btn-tab-individual');
       const btnFab = document.getElementById('btn-tab-fabricas');
       
       if (supTab) supTab.classList.add('hidden');
       if (formTab) formTab.classList.add('hidden');
       if (dashTab) dashTab.classList.add('hidden');
       if (relTab) relTab.classList.add('hidden');
+      if (indTab) indTab.classList.add('hidden');
       if (fabTab) fabTab.classList.add('hidden');
       
       const defaultBtnClass = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0";
@@ -1121,6 +1205,7 @@
       if (btnForm) btnForm.className = defaultBtnClass;
       if (btnDash) btnDash.className = defaultBtnClass;
       if (btnRel) btnRel.className = defaultBtnClass;
+      if (btnInd) btnInd.className = defaultBtnClass;
       if (btnFab) btnFab.className = defaultBtnClass;
       
       let activeBtn = null;
@@ -1153,6 +1238,13 @@
         }
         renderRelatorioTab();
         fetchSavedLaudosHistory();
+      } else if(tab === 'individual') {
+        if (indTab) indTab.classList.remove('hidden');
+        if (btnInd) {
+          btnInd.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-rose-600 text-white transition flex items-center shadow-sm whitespace-nowrap shrink-0";
+          activeBtn = btnInd;
+        }
+        renderLaudoIndividualTab();
       } else if(tab === 'fabricas') {
         if (fabTab) fabTab.classList.remove('hidden');
         if (btnFab) {
@@ -1176,6 +1268,8 @@
       if (supTab && !supTab.classList.contains('hidden')) return 'supervisorio';
       if (dashTab && !dashTab.classList.contains('hidden')) return 'dashboard';
       if (relTab && !relTab.classList.contains('hidden')) return 'relatorio';
+      const indTab = document.getElementById('tab-individual');
+      if (indTab && !indTab.classList.contains('hidden')) return 'individual';
       if (fabTab && !fabTab.classList.contains('hidden')) return 'fabricas';
       return 'form';
     }
@@ -1185,6 +1279,7 @@
       if (active === 'supervisorio') renderSupervisorioTab();
       else if (active === 'dashboard') { renderDashboard(); fetchSavedPreLaudosHistory(); }
       else if (active === 'relatorio') { renderRelatorioTab(); fetchSavedLaudosHistory(); }
+      else if (active === 'individual') { renderLaudoIndividualTab(false); }
       else if (active === 'fabricas') { renderFabricasTab(); }
     }
 
@@ -3564,6 +3659,7 @@
 
     function updateRelAnalysisField(baseTag, field, value) {
       const s = initOrGetRelState(baseTag);
+      if (field === 'obsNaoMedido') { s.obsNaoMedido = value; return; }
       const activeTab = s.activeTab || (s.componentNames && s.componentNames[0]) || 'Motor';
       updateRelComponentField(baseTag, activeTab, field, value);
     }
@@ -3973,8 +4069,10 @@
                 </div>
               </div>
             ` : `
-              <div class="text-slate-500 text-xs italic bg-slate-950 p-3 rounded-xl border border-slate-800">
-                Equipamento marcado como não medido.
+              <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+                <div class="text-slate-400 text-xs italic">Equipamento marcado como não medido.</div>
+                <label class="block text-[10px] text-slate-400 font-bold font-mono">MOTIVO / OBSERVAÇÃO (NÃO MEDIDO):</label>
+                <textarea rows="2" oninput="updateRelAnalysisField('${item.baseTag}', 'obsNaoMedido', this.value)" placeholder="Ex: Não medido devido ao equipamento em manutenção." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-300 focus:outline-none focus:border-amber-500">${(currentState.obsNaoMedido || '').replace(/</g,'&lt;')}</textarea>
               </div>
             `}
           </td>
@@ -4165,6 +4263,199 @@
       }
     }
 
+
+    function historicoEquipamentoItens(baseTag, statusAtual, isMedidoAtual, falhasAtuais) {
+      const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+      const porMes = {};
+      (cloudLaudos || []).forEach(l => {
+        if ((l.fabrica || 'Planta Curitiba') !== currentFabrica) return;
+        const st = l.state && l.state[baseTag];
+        if (!st || !st.isMedido) return;
+        const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
+        const mes = data.slice(0,7);
+        if (!porMes[mes] || data > porMes[mes].data) {
+          const falhasMes = [];
+          if (st.components) Object.values(st.components).forEach(c => (c.falhas || []).forEach(f => { if (!falhasMes.includes(f)) falhasMes.push(f); }));
+          (st.falhas || []).forEach(f => { if (!falhasMes.includes(f)) falhasMes.push(f); });
+          porMes[mes] = { data, status: (st.statusVal || 'NORMAL').toUpperCase(), falhas: falhasMes };
+        }
+      });
+      const dataAtual = (document.getElementById('rel_data_coleta') || {}).value || new Date().toISOString().slice(0,10);
+      if (isMedidoAtual && /^\d{4}-\d{2}-\d{2}$/.test(dataAtual)) {
+        porMes[dataAtual.slice(0,7)] = { data: dataAtual, status: (statusAtual || 'NORMAL').toUpperCase(), falhas: falhasAtuais || [] };
+      }
+      return Object.keys(porMes).sort().slice(-8).map(mes => {
+        const [ano, mm] = mes.split('-');
+        return { mes: `${meses[Number(mm)-1]}/${ano.slice(2)}`, status: porMes[mes].status, falhas: porMes[mes].falhas || [] };
+      });
+    }
+
+    function mesesHistoricoLaudo(dataColetaInput, qtd) {
+      const base = /^\d{4}-\d{2}/.test(dataColetaInput || '') ? dataColetaInput.slice(0,7) : new Date().toISOString().slice(0,7);
+      let [ano, mes] = base.split('-').map(Number);
+      const nomes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+      const out = [];
+      for (let i = qtd - 1; i >= 0; i--) {
+        let a = ano, m = mes - i;
+        while (m <= 0) { m += 12; a--; }
+        out.push({ chave: `${a}-${String(m).padStart(2,'0')}`, rotulo: `${nomes[m-1]}/${String(a).slice(2)}` });
+      }
+      return out;
+    }
+
+    function statusTagNoMes(baseTag, mesChave, filtered, mesAtualChave) {
+      if (mesChave === mesAtualChave) {
+        const item = (filtered || []).find(f => f.baseTag === baseTag);
+        if (item && item.analysisState && item.analysisState.isMedido) return (item.analysisState.statusVal || 'NORMAL').toUpperCase();
+      }
+      let melhor = null;
+      (cloudLaudos || []).forEach(l => {
+        if ((l.fabrica || 'Planta Curitiba') !== currentFabrica) return;
+        const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
+        if (!data.startsWith(mesChave)) return;
+        const st = l.state && l.state[baseTag];
+        if (!st || !st.isMedido) return;
+        if (!melhor || data > melhor.data) melhor = { data, status: (st.statusVal || 'NORMAL').toUpperCase() };
+      });
+      return melhor ? melhor.status : 'N/M';
+    }
+
+    function cabecalhoFolhaLaudo(doc, titulo, subtitulo) {
+      doc.setFillColor(15, 23, 42); doc.rect(12, 8, 186, 14, 'F');
+      doc.setFillColor(245, 158, 11); doc.rect(12, 8, 3, 14, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255,255,255);
+      doc.text(titulo, 18, 14);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(203,213,225);
+      doc.text(subtitulo, 18, 19);
+    }
+
+    function renderGraficosRota(doc, filtered, rotas, dataColetaInput) {
+      const meses = mesesHistoricoLaudo(dataColetaInput, 6);
+      const mesAtual = meses[meses.length-1].chave;
+      const statusList = ['NORMAL','OBSERVAÇÃO','ALERTA','ALARME','EMERGÊNCIA','N/M'];
+      let contagens = meses.map(mes => {
+        const c = {}; statusList.forEach(s => c[s] = 0);
+        filtered.forEach(f => { const st = statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual); c[st] = (c[st] || 0) + 1; });
+        return c;
+      });
+      const idxComMedicao = meses.map((mes, i) => i).filter(i => (contagens[i]['N/M'] || 0) < filtered.length);
+      const mesesGraf = idxComMedicao.length ? idxComMedicao.map(i => meses[i]) : [meses[meses.length-1]];
+      contagens = idxComMedicao.length ? idxComMedicao.map(i => contagens[i]) : [contagens[contagens.length-1]];
+      const maxV = Math.max(1, filtered.length);
+      cabecalhoFolhaLaudo(doc, 'RESUMO DA ROTA - GRÁFICOS DAS MEDIÇÕES', ('ROTAS: ' + rotas.join(', ')).slice(0,90).toUpperCase());
+      const desenharBarras = (y, titulo, seriesFn) => {
+        doc.setDrawColor(203,213,225); doc.setLineWidth(0.25); doc.rect(12, y, 186, 74, 'D');
+        doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30,41,59);
+        doc.text(titulo, 105, y + 6, { align: 'center' });
+        const base = y + 60;
+        mesesGraf.forEach((mes, gi) => {
+          const passo = 168 / mesesGraf.length;
+          const gx = 18 + gi * passo + (passo - 26) / 2;
+          const vals = seriesFn(gi).filter(v => v.valor > 0);
+          const bw = 7, totalW = vals.length * (bw + 1.5) - 1.5;
+          let sx = gx + (26 - totalW) / 2;
+          vals.forEach(v => {
+            const h = v.valor / maxV * 42;
+            doc.setFillColor(v.cor[0], v.cor[1], v.cor[2]);
+            doc.rect(sx, base - h, bw, h, 'F');
+            doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(30,41,59);
+            doc.text(String(v.valor), sx + bw/2, base - h - 1.5, { align: 'center' });
+            sx += bw + 1.5;
+          });
+          doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,116,139);
+          doc.text(mes.rotulo, gx + 13, base + 4.5, { align: 'center' });
+        });
+        doc.setDrawColor(148,163,184); doc.line(18, base, 192, base);
+      };
+      desenharBarras(26, 'CONDIÇÃO DOS EQUIPAMENTOS', gi => statusList.map(s => ({ valor: contagens[gi][s] || 0, cor: s === 'N/M' ? [148,163,184] : getStatusRgbColor(s) })));
+      let lx = 22;
+      doc.setFontSize(6.5);
+      statusList.forEach(s => {
+        const cor = s === 'N/M' ? [148,163,184] : getStatusRgbColor(s);
+        doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(lx, 103, 3.5, 3.5, 'F');
+        doc.setFont('helvetica','normal'); doc.setTextColor(30,41,59); doc.text(s, lx + 4.5, 106);
+        lx += 29;
+      });
+      desenharBarras(112, 'PLANEJADO X REALIZADO', gi => [
+        { valor: filtered.length, cor: [15,118,110] },
+        { valor: filtered.length - (contagens[gi]['N/M'] || 0), cor: [96,165,250] }
+      ]);
+      doc.setFontSize(7);
+      doc.setFillColor(15,118,110); doc.rect(66, 189, 3.5, 3.5, 'F');
+      doc.setTextColor(30,41,59); doc.text('PLANEJADO', 71, 192);
+      doc.setFillColor(96,165,250); doc.rect(108, 189, 3.5, 3.5, 'F');
+      doc.text('REALIZADO (MEDIDOS)', 113, 192);
+      const atual = contagens[contagens.length-1];
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+      doc.text(`ANÁLISE POR TIPO DE STATUS - ${meses[meses.length-1].rotulo.toUpperCase()}`, 105, 204, { align: 'center' });
+      let bx = 12;
+      statusList.forEach(s => {
+        const v = atual[s] || 0; if (!v) return;
+        const w = v / filtered.length * 186;
+        const cor = s === 'N/M' ? [148,163,184] : getStatusRgbColor(s);
+        doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(bx, 208, w, 13, 'F');
+        if (w > 22) {
+          doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(255,255,255);
+          doc.text(`${s} ${Math.round(v/filtered.length*100)}%`, bx + w/2, 216, { align: 'center' });
+        }
+        bx += w;
+      });
+      let legX = 16;
+      doc.setFontSize(7);
+      statusList.forEach(s => {
+        const v = atual[s] || 0; if (!v) return;
+        const cor = s === 'N/M' ? [148,163,184] : getStatusRgbColor(s);
+        doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(legX, 224, 3.5, 3.5, 'F');
+        doc.setFont('helvetica','bold'); doc.setTextColor(30,41,59);
+        const rotulo = `${s} ${Math.round(v/filtered.length*100)}% (${v})`;
+        doc.text(rotulo, legX + 4.5, 227);
+        legX += doc.getTextWidth(rotulo) + 12;
+      });
+      doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,116,139);
+      doc.text('Calculado automaticamente a partir dos laudos salvos e do laudo atual.', 105, 236, { align: 'center' });
+    }
+
+    function renderGradeHistorico(doc, filtered, rotas, dataColetaInput) {
+      const meses = mesesHistoricoLaudo(dataColetaInput, 6);
+      const mesAtual = meses[meses.length-1].chave;
+      const porFolha = 30;
+      let folhas = 0;
+      for (let ini = 0; ini < filtered.length; ini += porFolha) {
+        if (ini > 0) doc.addPage();
+        folhas++;
+        cabecalhoFolhaLaudo(doc, 'HISTÓRICO DA ROTA - STATUS MÊS A MÊS', ('ROTAS: ' + rotas.join(', ')).slice(0,90).toUpperCase());
+        const linhas = filtered.slice(ini, ini + porFolha).map(f => {
+          const nome = f.equipamento_nome && f.equipamento_nome !== '-' ? ` - ${f.equipamento_nome}` : '';
+          return [`${f.baseTag}${nome}`.slice(0, 42), ...meses.map(mes => statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual))];
+        });
+        doc.autoTable({
+          startY: 26,
+          margin: { left: 12, right: 12 },
+          head: [['Equipamento', ...meses.map(m => m.rotulo)]],
+          body: linhas,
+          theme: 'grid',
+          styles: { font: 'helvetica', fontSize: 7, cellPadding: 1.6, halign: 'center', lineColor: [203,213,225], lineWidth: 0.2 },
+          headStyles: { fillColor: [15,23,42], textColor: [245,158,11], fontStyle: 'bold', fontSize: 7.5 },
+          columnStyles: { 0: { cellWidth: 66, halign: 'left', fontStyle: 'bold', fillColor: [248,250,252] } },
+          didParseCell: function(data) {
+            if (data.section === 'body' && data.column.index > 0) {
+              const st = String(data.cell.raw || 'N/M');
+              const cor = st === 'N/M' ? [148,163,184] : getStatusRgbColor(st);
+              data.cell.styles.fillColor = cor;
+              data.cell.styles.textColor = [255,255,255];
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.fontSize = st.length > 8 ? 6 : 7;
+            }
+          }
+        });
+        const fimY = (doc.lastAutoTable && doc.lastAutoTable.finalY) || 260;
+        doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,116,139);
+        doc.text('N/M = não medido naquele mês. Cores conforme a severidade do laudo de cada mês.', 12, Math.min(288, fimY + 7));
+      }
+      return folhas;
+    }
+
     function drawMachineCard(doc, r, startY, respTecnico) {
       const state = r.analysisState || {};
       const sevStatus = state.isMedido ? (state.statusVal || 'NORMAL').toUpperCase() : 'NÃO MEDIDO';
@@ -4206,6 +4497,7 @@
       if (!state.isMedido) {
         blocoParecer = 
           `• STATUS: Equipamento não medido na coleta de campo.\n` +
+          (state.obsNaoMedido && String(state.obsNaoMedido).trim() ? `• MOTIVO / OBSERVAÇÃO: ${String(state.obsNaoMedido).trim()}\n` : '') +
           `• PARECER: Pendente de medição física ou equipamento fora de operação / sem acesso.\n` +
           `• RESPONSÁVEL TÉCNICO: ${respTecnico.toUpperCase()}    |    STATUS: NÃO MEDIDO`;
       } else if (state.components && Object.keys(state.components).length > 0) {
@@ -4235,6 +4527,12 @@
           `• RECOMENDAÇÃO TÉCNICA: ${state.recomendacao ? state.recomendacao : 'Manter rotina de inspeção e monitoramento preditivo periódico.'}\n` +
           `• RESPONSÁVEL TÉCNICO: ${respTecnico.toUpperCase()}    |    STATUS: MEDIDO EM CAMPO`;
       }
+
+      const falhasModo = [];
+      if (state.components) Object.values(state.components).forEach(c => (c.falhas || []).forEach(f => { if (!falhasModo.includes(f)) falhasModo.push(f); }));
+      (state.falhas || []).forEach(f => { if (!falhasModo.includes(f)) falhasModo.push(f); });
+      const modoFalhaTexto = falhasModo.length ? falhasModo.join(', ') : 'Nenhuma anomalia identificada';
+      const historicoItens = historicoEquipamentoItens(tagCurta, sevStatus, state.isMedido, falhasModo);
 
       doc.autoTable({
         startY: startY,
@@ -4294,7 +4592,15 @@
                 fillColor: [255, 255, 255]
               } 
             }
-          ]
+          ],
+          ...(historicoItens.length ? [
+            [
+              { content: 'HISTÓRICO DO EQUIPAMENTO (LAUDOS ANTERIORES)', colSpan: 2, styles: { fillColor: [30, 41, 59], textColor: [245, 158, 11], fontStyle: 'bold', fontSize: 7.2, cellPadding: 1.5, minCellHeight: 4.2 } }
+            ],
+            [
+              { content: '\n\n', colSpan: 2, styles: { cellPadding: 2, fontSize: 7.5, fillColor: [248, 250, 252], minCellHeight: 30 } }
+            ]
+          ] : [])
         ],
         theme: 'grid',
         styles: { 
@@ -4335,6 +4641,46 @@
               doc.setTextColor(148, 163, 184);
               doc.text("Sem Registro Fotográfico", boxX + boxW / 2, boxY + boxH / 2, { align: "center" });
             }
+          }
+          if (data.section === 'body' && historicoItens.length && data.row.index === 4 && data.column.index === 0) {
+            const n = historicoItens.length;
+            const gap = 2;
+            const areaW = data.cell.width - 6;
+            const chipW = Math.min(24, (areaW - gap * (n - 1)) / n);
+            const totalW = chipW * n + gap * (n - 1);
+            let x = data.cell.x + (data.cell.width - totalW) / 2;
+            const y = data.cell.y + 2.5;
+            const chipH = Math.max(10, data.cell.height - 5);
+            historicoItens.forEach((item, idx) => {
+              const cor = getStatusRgbColor(item.status);
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(cor[0], cor[1], cor[2]);
+              doc.setLineWidth(0.35);
+              doc.roundedRect(x, y, chipW, chipH, 1.6, 1.6, 'FD');
+              doc.setFillColor(cor[0], cor[1], cor[2]);
+              doc.rect(x, y + 9.5, chipW, 2.6, 'F');
+              doc.setTextColor(100, 116, 139);
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(6);
+              doc.text(item.mes, x + chipW / 2, y + 3.4, { align: 'center' });
+              doc.setTextColor(30, 41, 59);
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(item.status.length > 8 ? 5.4 : 6.4);
+              doc.text(item.status, x + chipW / 2, y + 7.2, { align: 'center' });
+              if (item.falhas && item.falhas.length) {
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(5.2);
+                doc.setTextColor(30, 41, 59);
+                const linhasFalha = doc.splitTextToSize(item.falhas.join('\n'), chipW - 2).slice(0, 4);
+                doc.text(linhasFalha, x + chipW / 2, y + 15.5, { align: 'center', lineHeightFactor: 1.25 });
+              }
+              if (idx < n - 1) {
+                doc.setTextColor(148, 163, 184);
+                doc.setFontSize(7);
+                doc.text('›', x + chipW + gap / 2, y + chipH / 2 + 1, { align: 'center' });
+              }
+              x += chipW + gap;
+            });
           }
         }
       });
@@ -4431,7 +4777,7 @@
           chunkedItems.push(filtered.slice(i, i + 2));
         }
         const totalEquipPages = Math.max(1, chunkedItems.length);
-        const totalReportPages = 1 + 1 + totalEquipPages; // 1 Capa + 1 Guia Técnico + N Páginas de Equipamentos
+        const totalReportPages = 1 + 1 + 1 + Math.ceil(filtered.length / 30) + totalEquipPages; // Capa + Guia + Gráficos + Grade + Equipamentos
 
         const doc = new jsPDFClass('p', 'mm', 'a4');
 
@@ -4462,6 +4808,12 @@
         // ==========================================
         doc.addPage();
         renderTechnicalContracapa(doc);
+
+        doc.addPage();
+        renderGraficosRota(doc, filtered, rotasParaAnalisar, dataColetaInput);
+
+        doc.addPage();
+        renderGradeHistorico(doc, filtered, rotasParaAnalisar, dataColetaInput);
 
         // ==========================================
         // PÁGINAS SEGUINTES (3 a N): MATRIZ DE EQUIPAMENTOS (2 POR FOLHA)
@@ -4537,7 +4889,7 @@
           doc.setFont("helvetica", "normal");
           doc.setTextColor(100, 116, 139);
           doc.text(`MONDELEZ SCADA  •  Sistema de Monitoramento Preditivo CBM  |  Resp. Técnico: ${respTecnicoInput.toUpperCase()}`, 12, 288);
-          doc.text(`Folha ${pageIndex + 1} de ${totalEquipPages} (Equipamentos)  •  Pág. Geral ${pageIndex + 3} de ${totalReportPages}`, 198, 288, { align: "right" });
+          doc.text(`Folha ${pageIndex + 1} de ${totalEquipPages} (Equipamentos)  •  Pág. Geral ${pageIndex + 4 + Math.ceil(filtered.length / 30)} de ${totalReportPages}`, 198, 288, { align: "right" });
         });
 
         const safeFab = (currentFabrica || 'Mondelez').replace(/[\s\/\\]+/g, '_');
@@ -4654,7 +5006,7 @@
       doc.setFontSize(11.5);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(255, 255, 255);
-      doc.text("ÁREA: UTILIDADES", 130, 25.8);
+      doc.text(`ÁREA: ${(currentFabrica || "").toUpperCase()}`, 130, 25.8);
 
       // Linha sutil separando o cabeçalho
       doc.setDrawColor(226, 232, 240);
@@ -4729,7 +5081,7 @@
       doc.setFontSize(13);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(56, 16, 83); // Roxo Mondelēz
-      doc.text("UTILIDADES", 30, c1Y + 15.5);
+      doc.text((currentFabrica || "").toUpperCase(), 30, c1Y + 15.5);
 
       // Divisória vertical sutil
       doc.setDrawColor(226, 232, 240);
@@ -4870,7 +5222,7 @@
       doc.setFontSize(8);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(71, 85, 105);
-      doc.text("Técnico Responsável  •  Área de Utilidades", 105, sY + 23.5, { align: "center" });
+      doc.text(`Técnico Responsável  •  Área: ${currentFabrica || ""}`, 105, sY + 23.5, { align: "center" });
     }
 
     // Alias de compatibilidade
@@ -5114,6 +5466,349 @@
       doc.setFont("helvetica", "bold");
       doc.setTextColor(71, 85, 105);
       doc.text("RELATÓRIO DE ENGENHARIA - GUIA DO COLABORADOR  •  PÁGINA 2", 105, 283.5, { align: "center" });
+    }
+
+
+    // ================= LAUDO INDIVIDUAL =================
+    let indGraficos = [];
+    let indFotos = [];
+    let indHistoricoCache = [];
+    let indEditandoId = null;
+
+    function indVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+    function indSet(id, v) { const el = document.getElementById(id); if (el) el.value = (v === null || v === undefined) ? '' : v; }
+    function indEsc(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function indDataFmt(v) { if (!v) return new Date().toLocaleDateString('pt-BR'); const p = String(v).slice(0,10).split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : v; }
+
+    function renderLaudoIndividualTab(buscarHistorico = true) {
+      const rotaSel = document.getElementById('ind_rota');
+      if (!rotaSel) return;
+      const rotaAtual = rotaSel.value;
+      rotaSel.innerHTML = '';
+      (defaultRotas || []).forEach(r => { const o=document.createElement('option'); o.value=r; o.textContent=r; rotaSel.appendChild(o); });
+      if (rotaAtual && (defaultRotas||[]).includes(rotaAtual)) rotaSel.value = rotaAtual;
+      onIndRotaChange(true);
+      const falhasBox = document.getElementById('ind_falhas');
+      if (falhasBox && !falhasBox.children.length) {
+        (availableFalhaTypes || []).forEach(f => {
+          const label = document.createElement('label');
+          label.className = 'flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300 cursor-pointer hover:border-rose-500/50';
+          label.innerHTML = `<input type="checkbox" class="ind-falha-check accent-rose-500" value="${indEsc(f)}"> ${indEsc(f)}`;
+          falhasBox.appendChild(label);
+        });
+      }
+      const hoje = new Date(); hoje.setMinutes(hoje.getMinutes()-hoje.getTimezoneOffset());
+      if (!indVal('ind_data_coleta')) indSet('ind_data_coleta', hoje.toISOString().slice(0,10));
+      if (!indVal('ind_data_analise')) indSet('ind_data_analise', hoje.toISOString().slice(0,10));
+      if (!indVal('ind_responsavel')) indSet('ind_responsavel', localStorage.getItem('inspectcbm_last_resp_tecnico') || '');
+      renderImagensInd();
+      desenharEspectroInd();
+      if (buscarHistorico) fetchLaudosIndividuais();
+    }
+
+    function onIndRotaChange(manterTag) {
+      const rota = indVal('ind_rota');
+      const tagSel = document.getElementById('ind_tag');
+      if (!tagSel) return;
+      const tagAtual = tagSel.value;
+      tagSel.innerHTML = '<option value="">Selecione a TAG...</option>';
+      ((defaultTagMap || {})[rota] || []).forEach(t => { const o=document.createElement('option'); o.value=t; o.textContent=t; tagSel.appendChild(o); });
+      if (manterTag && tagAtual && ((defaultTagMap||{})[rota]||[]).includes(tagAtual)) tagSel.value = tagAtual;
+      onIndTagChange();
+    }
+
+    function ultimoRegistroInd(tag) {
+      const regs = (cloudRecords || []).filter(r => (r.fabrica || 'Planta Curitiba') === currentFabrica && (r.baseTag === tag || String(r.tag||'').startsWith(tag)));
+      regs.sort((a,b) => String(b.data_coleta||'').localeCompare(String(a.data_coleta||'')) || (b.id||0)-(a.id||0));
+      return regs[0] || null;
+    }
+
+    function onIndTagChange() {
+      const tag = indVal('ind_tag');
+      const box = document.getElementById('ind_equip_resumo');
+      if (!box) return;
+      if (!tag) { box.innerHTML = 'Selecione a rota e a TAG. Só a foto cadastrada do equipamento é carregada automaticamente.'; return; }
+      const td = cloudTagRegistry[tag] || {};
+      const foto = td.photo || '';
+      box.innerHTML = `<div class="flex gap-4 items-center">
+        ${foto ? `<img src="${foto}" class="w-24 h-24 object-cover rounded-xl border border-slate-700 shrink-0">` : '<div class="w-24 h-24 rounded-xl border border-slate-800 bg-slate-900 flex items-center justify-center text-slate-600 shrink-0"><i class="fa-solid fa-camera text-xl"></i></div>'}
+        <div>
+          <div class="text-sm font-bold text-amber-400 font-mono">${indEsc(tag)}</div>
+          <div class="text-slate-400 mt-1">${foto ? 'Foto cadastrada do equipamento carregada.' : 'Esta TAG ainda não tem foto cadastrada.'} Os demais campos você preenche manualmente neste laudo.</div>
+        </div></div>`;
+    }
+
+    function comprimirImagemInd(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const max = 1100;
+            const escala = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * escala);
+            canvas.height = Math.round(img.height * escala);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function adicionarImagensInd(event, tipo) {
+      const arquivos = Array.from(event.target.files || []);
+      const lista = tipo === 'graficos' ? indGraficos : indFotos;
+      for (const file of arquivos) {
+        if (lista.length >= 8) { showToast('Limite de 8 imagens por seção.', 'info'); break; }
+        try {
+          const img = await comprimirImagemInd(file);
+          lista.push({ img, legenda: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ') });
+        } catch(e) { showToast('Não consegui ler uma das imagens.', 'error'); }
+      }
+      event.target.value = '';
+      renderImagensInd();
+    }
+
+    function renderImagensInd() {
+      [['graficos', indGraficos, 'ind_graficos_lista'], ['fotos', indFotos, 'ind_fotos_lista']].forEach(([tipo, lista, boxId]) => {
+        const box = document.getElementById(boxId);
+        if (!box) return;
+        box.innerHTML = lista.length ? '' : '<p class="text-[11px] text-slate-500 italic">Nenhuma imagem adicionada.</p>';
+        lista.forEach((item, idx) => {
+          const div = document.createElement('div');
+          div.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2 space-y-2';
+          div.innerHTML = `<img src="${item.img}" class="w-full max-h-48 object-contain rounded-lg bg-black">
+            <div class="flex gap-2"><input type="text" value="${indEsc(item.legenda||'')}" placeholder="Legenda da imagem" oninput="atualizarLegendaInd('${tipo}',${idx},this.value)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <button onclick="removerImagemInd('${tipo}',${idx})" class="text-rose-400 hover:text-rose-300 px-2" title="Remover"><i class="fa-solid fa-trash-can"></i></button></div>`;
+          box.appendChild(div);
+        });
+      });
+    }
+    function atualizarLegendaInd(tipo, idx, valor) { (tipo==='graficos'?indGraficos:indFotos)[idx].legenda = valor; }
+    function removerImagemInd(tipo, idx) { (tipo==='graficos'?indGraficos:indFotos).splice(idx,1); renderImagensInd(); }
+
+    function parseEspectroInd() {
+      return indVal('ind_espectro').split(/\n+/).map(linha => {
+        const partes = linha.split(/[;,\t ]+/).filter(Boolean).map(v => parseFloat(String(v).replace(',','.')));
+        return partes.length >= 2 && !isNaN(partes[0]) && !isNaN(partes[1]) ? { f: partes[0], a: partes[1] } : null;
+      }).filter(Boolean).sort((a,b)=>a.f-b.f);
+    }
+
+    function desenharEspectroInd() {
+      const canvas = document.getElementById('ind_espectro_canvas');
+      if (!canvas) return;
+      const pontos = parseEspectroInd();
+      canvas.classList.toggle('hidden', pontos.length === 0);
+      if (!pontos.length) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height, m = {l:60,r:20,t:25,b:45};
+      ctx.fillStyle = '#020617'; ctx.fillRect(0,0,W,H);
+      const fMax = Math.max(...pontos.map(p=>p.f)) * 1.1 || 1;
+      const aMax = Math.max(...pontos.map(p=>p.a)) * 1.15 || 1;
+      ctx.strokeStyle = '#334155'; ctx.fillStyle = '#94a3b8'; ctx.font = '13px monospace';
+      for (let i=0;i<=4;i++) {
+        const y = m.t + (H-m.t-m.b) * i/4;
+        ctx.beginPath(); ctx.moveTo(m.l,y); ctx.lineTo(W-m.r,y); ctx.stroke();
+        ctx.fillText((aMax*(1-i/4)).toFixed(1), 8, y+4);
+        const x = m.l + (W-m.l-m.r) * i/4;
+        ctx.fillText(Math.round(fMax*i/4), x-10, H-22);
+      }
+      ctx.fillText('mm/s', 8, 16); ctx.fillText('Hz', W-42, H-6);
+      pontos.forEach(p => {
+        const x = m.l + (W-m.l-m.r) * p.f/fMax;
+        const y = m.t + (H-m.t-m.b) * (1-p.a/aMax);
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x,H-m.b); ctx.lineTo(x,y); ctx.stroke();
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#e2e8f0'; ctx.fillText(p.a.toFixed(1), x-10, y-9);
+      });
+    }
+
+    function coletarLaudoIndividual() {
+      const tag = indVal('ind_tag');
+      const td = cloudTagRegistry[tag] || {};
+      return {
+        id: indEditandoId || Date.now(),
+        fabrica: currentFabrica,
+        rota: indVal('ind_rota'), tag,
+        equipamento_nome: '',
+        sap_number: '',
+        setor: '', area: '',
+        conjunto: '',
+        rotacao_rpm: '', potencia: '',
+        rolamento_la: '', rolamento_loa: '',
+        foto_equipamento: td.photo || '',
+        severidade: indVal('ind_severidade'), deteccao: indVal('ind_deteccao'),
+        falhas: Array.from(document.querySelectorAll('.ind-falha-check:checked')).map(c=>c.value),
+        data_coleta: indVal('ind_data_coleta'), data_analise: indVal('ind_data_analise'),
+        responsavel: indVal('ind_responsavel'), os: indVal('ind_os'), prazo: indVal('ind_prazo'),
+        diagnostico: indVal('ind_diagnostico'), evidencias: indVal('ind_evidencias'),
+        riscos: indVal('ind_riscos'), recomendacao: indVal('ind_recomendacao'), obs: indVal('ind_obs'),
+        medicoes: {
+          vib_la: indVal('ind_vib_la'), vib_loa: indVal('ind_vib_loa'), vib_p1: indVal('ind_vib_p1'), vib_p2: indVal('ind_vib_p2'),
+          temp_la: indVal('ind_temp_la'), temp_loa: indVal('ind_temp_loa'), temp_p1: indVal('ind_temp_p1'), temp_p2: indVal('ind_temp_p2'),
+          carga: '', rpm_strobo: '',
+          status_operacao: '', acoplamento: ''
+        },
+        espectro: indVal('ind_espectro'),
+        graficos: indGraficos, fotos: indFotos
+      };
+    }
+
+    function validarLaudoIndividual(d) {
+      if (!d.tag) { alert('Selecione a TAG do equipamento.'); return false; }
+      if (!d.responsavel) { alert('Informe o responsável técnico.'); return false; }
+      if (!d.diagnostico) { alert('Descreva o diagnóstico detalhado.'); return false; }
+      if (!d.recomendacao) { alert('Descreva a recomendação / ação corretiva.'); return false; }
+      return true;
+    }
+
+    async function salvarLaudoIndividual() {
+      const d = coletarLaudoIndividual();
+      if (!validarLaudoIndividual(d)) return;
+      const tamanho = JSON.stringify(d).length;
+      if (tamanho > 900000) { alert('O laudo ficou pesado demais para salvar na nuvem por causa das imagens. Remova alguma imagem ou reduza a quantidade e tente de novo. O PDF continua podendo ser gerado.'); return; }
+      try {
+        if (indEditandoId) {
+          const existente = indHistoricoCache.find(x => x.id === indEditandoId);
+          if (existente && existente.docId) await db.collection('inspectcbm_laudos_individuais').doc(existente.docId).set(d);
+          else await db.collection('inspectcbm_laudos_individuais').add(d);
+        } else {
+          await db.collection('inspectcbm_laudos_individuais').add(d);
+        }
+        indEditandoId = d.id;
+        localStorage.setItem('inspectcbm_last_resp_tecnico', d.responsavel);
+        showToast(`Laudo individual da TAG ${d.tag} salvo na nuvem!`, 'success');
+        fetchLaudosIndividuais();
+      } catch(e) { alert('Erro ao salvar laudo individual: ' + e.message); }
+    }
+
+    async function fetchLaudosIndividuais() {
+      const box = document.getElementById('ind_historico');
+      if (!box) return;
+      try {
+        const snap = await db.collection('inspectcbm_laudos_individuais').get();
+        indHistoricoCache = [];
+        snap.forEach(doc => indHistoricoCache.push({ docId: doc.id, ...doc.data() }));
+        indHistoricoCache = indHistoricoCache.filter(x => (x.fabrica || 'Planta Curitiba') === currentFabrica).sort((a,b)=>(b.id||0)-(a.id||0));
+      } catch(e) { /* mantém cache */ }
+      if (!indHistoricoCache.length) { box.innerHTML = '<p class="text-xs text-slate-500 italic">Nenhum laudo individual salvo ainda.</p>'; return; }
+      box.innerHTML = '';
+      indHistoricoCache.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-xl px-4 py-3 text-xs';
+        div.innerHTML = `<div><span class="font-bold text-amber-400 font-mono">${indEsc(item.tag)}</span> <span class="text-slate-300">${indEsc(item.equipamento_nome||'')}</span>
+          <span class="ml-2 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${getStatusBgColor(item.severidade)}">${indEsc(item.severidade||'')}</span>
+          <div class="text-slate-500 mt-0.5">${indEsc(item.rota||'')} · Análise ${indEsc(indDataFmt(item.data_analise))} · ${indEsc(item.responsavel||'')} · ${(item.graficos||[]).length} gráfico(s), ${(item.fotos||[]).length} foto(s)</div></div>
+          <div class="flex gap-1.5 shrink-0">
+            <button onclick="carregarLaudoIndividual(${item.id})" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 font-semibold px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-arrow-rotate-left mr-1"></i>Carregar</button>
+            <button onclick="exportLaudoIndividualSalvoPDF(${item.id})" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-2.5 py-1.5 rounded-lg"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>
+            <button onclick="excluirLaudoIndividual('${item.docId}')" class="text-rose-400 hover:text-rose-300 px-2 py-1.5" title="Excluir"><i class="fa-solid fa-trash-can"></i></button>
+          </div>`;
+        box.appendChild(div);
+      });
+    }
+
+    function carregarLaudoIndividual(id) {
+      const d = indHistoricoCache.find(x => x.id === id);
+      if (!d) return;
+      indEditandoId = d.id;
+      indSet('ind_rota', d.rota); onIndRotaChange(false);
+      indSet('ind_tag', d.tag);
+      indSet('ind_severidade', d.severidade || 'ALARME'); indSet('ind_deteccao', d.deteccao || 'Análise de Vibração');
+      indSet('ind_data_coleta', d.data_coleta); indSet('ind_data_analise', d.data_analise);
+      indSet('ind_responsavel', d.responsavel); indSet('ind_os', d.os); indSet('ind_prazo', d.prazo || 'Até 15 dias');
+      indSet('ind_diagnostico', d.diagnostico); indSet('ind_evidencias', d.evidencias);
+      indSet('ind_riscos', d.riscos); indSet('ind_recomendacao', d.recomendacao); indSet('ind_obs', d.obs);
+      indSet('ind_espectro', d.espectro);
+      y = indSecaoPDF(doc, '1. DIAGNÓSTICO DETALHADO', d.diagnostico, y);
+      y = indSecaoPDF(doc, '2. EVIDÊNCIAS DA INSPEÇÃO', d.evidencias, y);
+      if (y > 225) { indRodapePDF(doc,d,pagina,totalPaginas); doc.addPage(); pagina++; indCabecalhoPDF(doc,d); y = 34; }
+      y = indSecaoPDF(doc, '3. RISCO / IMPACTO SE NÃO INTERVIR', d.riscos, y);
+      y = indSecaoPDF(doc, '4. RECOMENDAÇÃO / AÇÃO CORRETIVA', d.recomendacao, y);
+      if (d.obs) y = indSecaoPDF(doc, '5. OBSERVAÇÕES COMPLEMENTARES', d.obs, y);
+      indRodapePDF(doc,d,pagina,totalPaginas);
+
+      // Espectro manual
+      const pontos = parseEspectroIndDe(d.espectro);
+      if (pontos.length) {
+        doc.addPage(); pagina++; indCabecalhoPDF(doc,d,'MONDELEZ  |  ESPECTRO DE VIBRAÇÃO');
+        let yy = 40;
+        doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,23,42);
+        doc.text(`Espectro de vibração — ${d.tag}`, 12, yy); yy += 8;
+        const gx=22, gy=yy, gw=170, gh=95;
+        const fMax = Math.max(...pontos.map(p=>p.f))*1.1 || 1;
+        const aMax = Math.max(...pontos.map(p=>p.a))*1.15 || 1;
+        doc.setDrawColor(148,163,184); doc.rect(gx,gy,gw,gh,'D');
+        doc.setFontSize(7); doc.setFont('helvetica','normal'); doc.setTextColor(100,116,139);
+        for (let i=0;i<=4;i++) {
+          const ly = gy + gh*i/4;
+          doc.setDrawColor(226,232,240); doc.line(gx,ly,gx+gw,ly);
+          doc.text((aMax*(1-i/4)).toFixed(1), gx-3, ly+2, {align:'right'});
+          doc.text(String(Math.round(fMax*i/4)), gx+gw*i/4, gy+gh+5, {align:'center'});
+        }
+        doc.text('mm/s RMS', gx-3, gy-3, {align:'right'}); doc.text('Frequência (Hz)', gx+gw, gy+gh+10, {align:'right'});
+        pontos.forEach(p => {
+          const x = gx + gw*p.f/fMax;
+          const topo = gy + gh*(1-p.a/aMax);
+          doc.setDrawColor(8,145,178); doc.setLineWidth(0.7); doc.line(x,gy+gh,x,topo);
+          doc.setFillColor(245,158,11); doc.circle(x,topo,1.2,'F');
+          doc.setTextColor(15,23,42); doc.setFontSize(7.5);
+          doc.text(p.a.toFixed(1), x, topo-3, {align:'center'});
+          doc.setTextColor(100,116,139);
+        });
+        yy = gy + gh + 18;
+        doc.autoTable({ startY: yy, margin:{left:12,right:12},
+          head: [['Frequência (Hz)','Amplitude (mm/s RMS)']],
+          body: pontos.map(p=>[p.f, p.a]), theme:'grid',
+          styles:{fontSize:8.5,halign:'center'}, headStyles:{fillColor:[15,23,42],textColor:[245,158,11]} });
+        indRodapePDF(doc,d,pagina,totalPaginas+1);
+      }
+
+      // Gráficos e fotos, 2 por página
+      const anexos = [
+        ...(d.graficos||[]).map(g=>({...g, tipo:'Gráfico de vibração'})),
+        ...(d.fotos||[]).map(f=>({...f, tipo:'Foto do equipamento'}))
+      ];
+      for (let i=0;i<anexos.length;i+=2) {
+        doc.addPage(); pagina++;
+        indCabecalhoPDF(doc,d,'MONDELEZ  |  ANEXOS — GRÁFICOS E FOTOS');
+        anexos.slice(i,i+2).forEach((item, idx) => {
+          const yy = idx===0 ? 34 : 158;
+          doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(15,23,42);
+          doc.text(`${item.tipo}: ${item.legenda||''}`.slice(0,95), 12, yy);
+          try { doc.addImage(item.img, 'JPEG', 12, yy+3, 186, 108); } catch(e) {}
+        });
+        indRodapePDF(doc,d,pagina,totalPaginas+(pontos.length?1:0));
+      }
+
+      const nome = `Laudo_Individual_${String(d.tag||'equipamento').replace(/[^\w-]+/g,'_')}_${indDataFmt(d.data_analise).replace(/\//g,'-')}.pdf`;
+      doc.save(nome);
+      showToast(`Laudo individual da TAG ${d.tag} gerado com sucesso!`, 'success');
+    }
+
+    function parseEspectroIndDe(texto) {
+      return String(texto||'').split(/\n+/).map(linha => {
+        const partes = linha.split(/[;,\t ]+/).filter(Boolean).map(v=>parseFloat(String(v).replace(',','.')));
+        return partes.length>=2 && !isNaN(partes[0]) && !isNaN(partes[1]) ? {f:partes[0],a:partes[1]} : null;
+      }).filter(Boolean).sort((a,b)=>a.f-b.f);
+    }
+
+    async function exportLaudoIndividualPDF() {
+      const d = coletarLaudoIndividual();
+      if (!validarLaudoIndividual(d)) return;
+      localStorage.setItem('inspectcbm_last_resp_tecnico', d.responsavel);
+      await gerarLaudoIndividualPDF(d);
+    }
+
+    async function exportLaudoIndividualSalvoPDF(id) {
+      const d = indHistoricoCache.find(x=>x.id===id);
+      if (d) await gerarLaudoIndividualPDF(d);
     }
 
   </script>
