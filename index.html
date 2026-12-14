@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v4.7</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v5.4</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -990,7 +990,8 @@
         <label class="block text-xs text-slate-400 font-mono">Tags na Rota Selecionada:</label>
         <div id="lista-tags-cadastradas" class="max-h-40 overflow-y-auto space-y-1.5 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs"></div>
       </div>
-      <div class="flex justify-end pt-2">
+      <div class="flex justify-between pt-2 gap-2">
+        <button onclick="limparDuplicadasDaRota()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold px-3 py-2 rounded-xl text-xs border border-rose-500/40">Limpar duplicadas de outras rotas</button>
         <button onclick="closeTagsModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700">Concluído</button>
       </div>
     </div>
@@ -1145,6 +1146,7 @@
     let fabricaTagMap = {};
     let deletedRotas = [];
     let deletedTags = [];
+    let deletedRouteTags = []; // 'fabrica|rota|tag' removidas só daquela rota
     let deletedFabricas = [];
     let deletedInspetores = [];
     let cloudConfigLoaded = false;
@@ -1513,7 +1515,7 @@
         if (rFab === currentFabrica && r.rota && r.baseTag && !deletedRotas.includes(r.rota)) {
           if (defaultRotas.includes(r.rota)) {
             if (!defaultTagMap[r.rota]) defaultTagMap[r.rota] = [];
-            if (!defaultTagMap[r.rota].includes(r.baseTag)) {
+            if (!defaultTagMap[r.rota].includes(r.baseTag) && !deletedRouteTags.includes(routeTagKey(currentFabrica, r.rota, r.baseTag))) {
               defaultTagMap[r.rota].push(r.baseTag);
             }
           }
@@ -1561,7 +1563,8 @@
           if (!ensureFab(fab) || !rota || deletedRotas.includes(rota)) return;
           if (!fabricaRotasMap[fab].includes(rota)) { fabricaRotasMap[fab].push(rota); changed = true; }
           if (!fabricaTagMap[fab][rota]) fabricaTagMap[fab][rota] = [];
-          if (tag && !deletedTags.includes(tag) && !fabricaTagMap[fab][rota].includes(tag)) {
+          const jaEmOutraRota = tag && Object.keys(fabricaTagMap[fab] || {}).some(r => r !== rota && (fabricaTagMap[fab][r] || []).includes(tag));
+          if (tag && !jaEmOutraRota && !deletedTags.includes(tag) && !deletedRouteTags.includes(routeTagKey(fab, rota, tag)) && !fabricaTagMap[fab][rota].includes(tag)) {
             fabricaTagMap[fab][rota].push(tag); changed = true;
           }
         };
@@ -1700,6 +1703,7 @@
               });
             }
             if (Array.isArray(data.deletedTags)) deletedTags = [...new Set([...deletedTags, ...data.deletedTags])];
+            if (Array.isArray(data.deletedRouteTags)) deletedRouteTags = [...new Set([...deletedRouteTags, ...data.deletedRouteTags])];
             if (Array.isArray(data.deletedFabricas)) deletedFabricas = [...new Set([...deletedFabricas, ...data.deletedFabricas])];
             if (Array.isArray(data.deletedInspetores)) deletedInspetores = [...new Set([...deletedInspetores, ...data.deletedInspetores])];
             // Mescla (união) nuvem + local: uma configuração truncada na
@@ -1713,7 +1717,7 @@
               fabricaRotasMap[fab] = unionStrings(cloudRoutes, fabricaRotasMap[fab])
                 .filter(r => !_delR.has(r));
               const cloudTags = (data.fabricaTagMap || {})[fab] || (fab === currentFabrica ? data.tagMap : {});
-              fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT);
+              fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT, fab);
               fabricaRotasMap[fab].forEach(r => { if (!fabricaTagMap[fab][r]) fabricaTagMap[fab][r] = []; });
             });
             if (!availableFabricas.includes(currentFabrica)) {
@@ -1861,13 +1865,15 @@
       return [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(Boolean))];
     }
 
-    function mergeTagMaps(cloudMap, localMap, deletedRouteSet, deletedTagSet) {
+    function routeTagKey(fab, rota, tag) { return fab + '|' + rota + '|' + tag; }
+    function mergeTagMaps(cloudMap, localMap, deletedRouteSet, deletedTagSet, fab) {
       const out = {};
       const routes = unionStrings(Object.keys(cloudMap || {}), Object.keys(localMap || {}));
       routes.forEach(rota => {
         if (deletedRouteSet.has(rota)) return;
         out[rota] = unionStrings((cloudMap || {})[rota], (localMap || {})[rota])
-          .filter(tag => !deletedTagSet.has(tag));
+          .filter(tag => !deletedTagSet.has(tag))
+          .filter(tag => !fab || !deletedRouteTags.includes(routeTagKey(fab, rota, tag)));
       });
       return out;
     }
@@ -1900,6 +1906,9 @@
             .filter(r => !localRoutesAll.includes(r));
           const mergedDeletedTags = unionStrings(cloud.deletedTags, deletedTags)
             .filter(t => !localTagsAll.includes(t));
+          const mergedDeletedRouteTags = unionStrings(cloud.deletedRouteTags, deletedRouteTags)
+            .filter(k => { const [f, r, t] = k.split('|'); const m = (fabricaTagMap[f] || {})[r] || []; return !m.includes(t); });
+          deletedRouteTags = mergedDeletedRouteTags;
           const mergedDeletedFabricas = unionStrings(cloud.deletedFabricas, deletedFabricas)
             .filter(f => !availableFabricas.includes(f));
           const mergedDeletedInspetores = unionStrings(cloud.deletedInspetores, deletedInspetores)
@@ -1924,7 +1933,7 @@
               (fab === currentFabrica ? cloud.tagMap : {});
             const localTags = (fabricaTagMap || {})[fab] ||
               (fab === currentFabrica ? defaultTagMap : {});
-            mergedFabricaTags[fab] = mergeTagMaps(cloudTags, localTags, deletedRouteSet, deletedTagSet);
+            mergedFabricaTags[fab] = mergeTagMaps(cloudTags, localTags, deletedRouteSet, deletedTagSet, fab);
             mergedFabricaRotas[fab].forEach(r => {
               if (!mergedFabricaTags[fab][r]) mergedFabricaTags[fab][r] = [];
             });
@@ -1941,6 +1950,7 @@
             fabricaTagMap: mergedFabricaTags,
             deletedRotas: mergedDeletedRotas,
             deletedTags: mergedDeletedTags,
+            deletedRouteTags: mergedDeletedRouteTags,
             deletedFabricas: mergedDeletedFabricas,
             deletedInspetores: mergedDeletedInspetores,
             updatedAt: new Date().toISOString()
@@ -2009,7 +2019,7 @@
               area: area || ''
             };
             try {
-              await db.collection("inspectcbm_tags").doc(cleanTag).set(tData, { merge: true });
+              await db.collection("inspectcbm_tags").doc(String(cleanTag).replace(/\//g, "_")).set(tData, { merge: true });
               cloudTagRegistry[cleanTag] = { ...cloudTagRegistry[cleanTag], ...tData };
               importedCount++;
             } catch (err) {
@@ -2311,6 +2321,7 @@
       if(!defaultTagMap[rota]) defaultTagMap[rota] = [];
       if(!defaultTagMap[rota].includes(tagVal)) {
         deletedTags = deletedTags.filter(t => t !== tagVal);
+        deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, tagVal));
         defaultTagMap[rota].push(tagVal);
         await saveConfigToCloud();
         document.getElementById('nova_tag_input').value = '';
@@ -2322,13 +2333,27 @@
 
     async function removeTag(rota, index) {
       const tagToRemove = defaultTagMap[rota][index];
+      const emOutrasRotas = Object.keys(defaultTagMap).some(r => r !== rota && (defaultTagMap[r] || []).includes(tagToRemove));
+      if (emOutrasRotas) {
+        const confirmed = await customConfirm(`Remover a Tag ${tagToRemove} somente da rota ${rota}? Ela continua existindo na rota dela, com todos os parâmetros.`);
+        if (!confirmed) return;
+        defaultTagMap[rota].splice(index, 1);
+        const k = routeTagKey(currentFabrica, rota, tagToRemove);
+        if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
+        await saveConfigToCloud();
+        renderTagsList();
+        onRotaChange(document.getElementById('rota_select').value);
+        populateFilters();
+        showToast(`Tag ${tagToRemove} removida da rota ${rota}.`, "success");
+        return;
+      }
       const confirmed = await customConfirm(`Deseja realmente EXCLUIR permanentemente a Tag ${tagToRemove} e todos os seus parâmetros salvos?`);
       if (confirmed) {
         defaultTagMap[rota].splice(index, 1);
         if (!deletedTags.includes(tagToRemove)) deletedTags.push(tagToRemove);
         await saveConfigToCloud();
         try {
-          await db.collection("inspectcbm_tags").doc(tagToRemove).delete();
+          await db.collection("inspectcbm_tags").doc(String(tagToRemove).replace(/\//g, "_")).delete();
           delete cloudTagRegistry[tagToRemove];
         } catch(e) {
           console.error("Erro ao remover tag da nuvem:", e);
@@ -2338,6 +2363,25 @@
         populateFilters();
         showToast(`Tag ${tagToRemove} excluída com sucesso!`, "success");
       }
+    }
+
+    async function limparDuplicadasDaRota() {
+      const rota = document.getElementById('modal_tag_rota_select').value;
+      const tags = defaultTagMap[rota] || [];
+      const duplicadas = tags.filter(tag => Object.keys(defaultTagMap).some(r => r !== rota && (defaultTagMap[r] || []).includes(tag)));
+      if (!duplicadas.length) { alert('Nenhuma tag desta rota está duplicada em outra rota.'); return; }
+      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) da rota ${rota} que já existem em outra rota? Elas continuam nas rotas delas, com todos os parâmetros.`);
+      if (!confirmed) return;
+      duplicadas.forEach(tag => {
+        const k = routeTagKey(currentFabrica, rota, tag);
+        if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
+      });
+      defaultTagMap[rota] = tags.filter(tag => !duplicadas.includes(tag));
+      await saveConfigToCloud();
+      renderTagsList();
+      onRotaChange(document.getElementById('rota_select').value);
+      populateFilters();
+      showToast(`${duplicadas.length} tag(s) duplicada(s) removida(s) da rota ${rota}.`, "success");
     }
 
     function manageInspetoresModal() {
@@ -2597,7 +2641,7 @@
         photo: currentPhotoBase64
       };
       try {
-        await db.collection("inspectcbm_tags").doc(tag).set(tData, { merge: true });
+        await db.collection("inspectcbm_tags").doc(String(tag).replace(/\//g, "_")).set(tData, { merge: true });
         cloudTagRegistry[tag] = { ...cloudTagRegistry[tag], ...tData };
         alert(`Dados individuais, parâmetros e foto da Tag "${tag}" salvos na nuvem com sucesso!`);
         document.getElementById('auto-fill-route-badge').classList.remove('hidden');
@@ -2609,7 +2653,7 @@
       if(!tag) { alert("Selecione uma Tag primeiro para salvar a foto."); return; }
       if(!currentPhotoBase64) { alert("Por favor, tire ou selecione uma foto antes de salvar."); return; }
       try {
-        await db.collection("inspectcbm_tags").doc(tag).set({ photo: currentPhotoBase64 }, { merge: true });
+        await db.collection("inspectcbm_tags").doc(String(tag).replace(/\//g, "_")).set({ photo: currentPhotoBase64 }, { merge: true });
         if(!cloudTagRegistry[tag]) cloudTagRegistry[tag] = {};
         cloudTagRegistry[tag].photo = currentPhotoBase64;
         alert(`Foto do equipamento da Tag "${tag}" salva com sucesso na nuvem!`);
@@ -4395,25 +4439,19 @@
         const w = v / filtered.length * 186;
         const cor = s === 'N/M' ? [148,163,184] : getStatusRgbColor(s);
         doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(bx, 208, w, 13, 'F');
-        if (w > 22) {
-          doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(255,255,255);
+        doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+        if (w > 30) {
+          doc.setFontSize(7);
           doc.text(`${s} ${Math.round(v/filtered.length*100)}%`, bx + w/2, 216, { align: 'center' });
+        } else {
+          doc.setFontSize(w > 16 ? 5.8 : 5);
+          doc.text(s, bx + w/2, 214, { align: 'center' });
+          doc.text(`${Math.round(v/filtered.length*100)}%`, bx + w/2, 218.5, { align: 'center' });
         }
         bx += w;
       });
-      let legX = 16;
-      doc.setFontSize(7);
-      statusList.forEach(s => {
-        const v = atual[s] || 0; if (!v) return;
-        const cor = s === 'N/M' ? [148,163,184] : getStatusRgbColor(s);
-        doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(legX, 224, 3.5, 3.5, 'F');
-        doc.setFont('helvetica','bold'); doc.setTextColor(30,41,59);
-        const rotulo = `${s} ${Math.round(v/filtered.length*100)}% (${v})`;
-        doc.text(rotulo, legX + 4.5, 227);
-        legX += doc.getTextWidth(rotulo) + 12;
-      });
       doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(100,116,139);
-      doc.text('Calculado automaticamente a partir dos laudos salvos e do laudo atual.', 105, 236, { align: 'center' });
+      doc.text('Calculado automaticamente a partir dos laudos salvos e do laudo atual.', 105, 228, { align: 'center' });
     }
 
     function renderGradeHistorico(doc, filtered, rotas, dataColetaInput) {
@@ -4482,7 +4520,9 @@
       const osVal = osList.join(' / ');
       const severidadeHeader = osVal 
         ? `SEVERIDADE: ${sevStatus}    |    OS: ${osVal}` 
-        : `SEVERIDADE: ${sevStatus}`;
+        : (!state.isMedido && state.obsNaoMedido && String(state.obsNaoMedido).trim()
+            ? `SEVERIDADE: NÃO MEDIDO  —  ${String(state.obsNaoMedido).trim().toUpperCase()}`
+            : `SEVERIDADE: ${sevStatus}`);
 
       const tagCurta = r.baseTag || (r.tag ? r.tag.split('(')[0].trim() : '-');
 
@@ -4497,7 +4537,6 @@
       if (!state.isMedido) {
         blocoParecer = 
           `• STATUS: Equipamento não medido na coleta de campo.\n` +
-          (state.obsNaoMedido && String(state.obsNaoMedido).trim() ? `• MOTIVO / OBSERVAÇÃO: ${String(state.obsNaoMedido).trim()}\n` : '') +
           `• PARECER: Pendente de medição física ou equipamento fora de operação / sem acesso.\n` +
           `• RESPONSÁVEL TÉCNICO: ${respTecnico.toUpperCase()}    |    STATUS: NÃO MEDIDO`;
       } else if (state.components && Object.keys(state.components).length > 0) {
@@ -4598,7 +4637,7 @@
               { content: 'HISTÓRICO DO EQUIPAMENTO (LAUDOS ANTERIORES)', colSpan: 2, styles: { fillColor: [30, 41, 59], textColor: [245, 158, 11], fontStyle: 'bold', fontSize: 7.2, cellPadding: 1.5, minCellHeight: 4.2 } }
             ],
             [
-              { content: '\n\n', colSpan: 2, styles: { cellPadding: 2, fontSize: 7.5, fillColor: [248, 250, 252], minCellHeight: 30 } }
+              { content: '\n\n', colSpan: 2, styles: { cellPadding: 2, fontSize: 7.5, fillColor: [248, 250, 252], minCellHeight: 25 } }
             ]
           ] : [])
         ],
@@ -4844,7 +4883,7 @@
           doc.setFont("helvetica", "normal");
           doc.setFontSize(7.2);
           doc.setTextColor(226, 232, 240);
-          doc.text(`EMISSÃO / ANÁLISE: ${dataAnaliseFmt}`, 195, 16.5, { align: "right" });
+          doc.text(`EMISSÃO / ANÁLISE: ${dataAnaliseFmt}`, 195, 19, { align: "right" });
           
           // 2. FAIXA DE METADADOS: ROTA, DATAS E RESPONSÁVEL TÉCNICO
           doc.setFillColor(241, 245, 249); // slate-100
@@ -4877,7 +4916,11 @@
           
           // 4. MÁQUINA 2 (SLOT INFERIOR DA FOLHA - SE EXISTIR NO PAR)
           if (pair[1]) {
-            drawMachineCard(doc, pair[1], 150, respTecnicoInput);
+            doc.setFillColor(249, 115, 22);
+            doc.rect(12, 148.5, 186, 3.2, 'F');
+            doc.setFillColor(15, 23, 42);
+            doc.rect(12, 151.7, 186, 1.2, 'F');
+            drawMachineCard(doc, pair[1], 157, respTecnicoInput);
           }
           
           // 5. RODAPÉ INSTITUCIONAL COM NUMERAÇÃO DE FOLHA & ASSINATURA TÉCNICA
