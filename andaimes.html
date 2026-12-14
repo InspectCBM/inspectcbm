@@ -97,8 +97,8 @@
   nav.tabs button.on{background:var(--amber);color:#020617;font-weight:800;border-color:transparent;box-shadow:0 4px 14px rgba(245,158,11,.3)}
   nav.tabs svg{width:15px;height:15px;flex:0 0 auto}
   nav.tabs .cnt{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;background:rgba(2,6,23,.35);padding:1px 6px;border-radius:999px}
-  @media(max-width:560px){nav.tabs{flex-wrap:nowrap;gap:4px}nav.tabs button{flex:1;justify-content:center;padding:7px 2px;font-size:10.5px;gap:3px;letter-spacing:-.02em}
-    nav.tabs svg{display:none}nav.tabs .cnt{font-size:9.5px;padding:1px 4px}}
+  @media(max-width:560px){nav.tabs{flex-wrap:nowrap;gap:3px}nav.tabs button{flex:1;justify-content:center;padding:7px 1px;font-size:10px;gap:2px;letter-spacing:-.03em;white-space:nowrap}
+    nav.tabs svg{display:none}nav.tabs .cnt{font-size:9px;padding:1px 3px}}
 
   main{max-width:1060px;margin:14px auto 0;padding:0 14px}
   .tabpane{display:none}
@@ -212,6 +212,11 @@
   .warn{display:none;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.45);color:#fecdd3;
         border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55}
   .warn.on{display:block}
+  .warn ul{margin:6px 0 0;padding-left:18px}
+  .req{color:var(--rose2);font-weight:800}
+  input.field-err{border-color:var(--rose)!important;box-shadow:0 0 0 2px rgba(244,63,94,.5)}
+  .crumb.field-err{border-color:var(--rose);box-shadow:0 0 0 2px rgba(244,63,94,.45)}
+  .seg.field-err{outline:2px solid var(--rose);outline-offset:3px;border-radius:12px}
   .savedbanner{display:none;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);color:#a7f3d0;
         border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .savedbanner.on{display:flex}
@@ -307,31 +312,31 @@
          display:flex;flex-direction:column;box-shadow:0 18px 40px rgba(0,0,0,.5);
          -webkit-print-color-adjust:exact;print-color-adjust:exact}
   .sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .sh-head{background:#0f172a;color:#fff;border-bottom:.76cqw solid #f59e0b;padding:4.2cqw 7.6cqw 3.2cqw;
+  .sh-head{background:#fff;color:#0f172a;border-bottom:.76cqw solid #f59e0b;padding:4.2cqw 7.6cqw 3.2cqw;
            display:flex;justify-content:space-between;gap:4cqw;align-items:flex-start}
   .sh-head .t{font-size:3.4cqw;font-weight:800;line-height:1.25}
-  .sh-head .s{font-size:2.05cqw;color:#94a3b8;margin-top:1cqw;line-height:1.4;word-break:break-word}
-  .sh-head .em{font-size:1.9cqw;color:#94a3b8;white-space:nowrap;padding-top:.6cqw}
+  .sh-head .s{font-size:2.05cqw;color:#64748b;margin-top:1cqw;line-height:1.4;word-break:break-word}
+  .sh-head .em{font-size:1.9cqw;color:#b45309;font-weight:800;white-space:nowrap;padding-top:.6cqw}
   .sh-body{flex:1;padding:4.5cqw 7.6cqw}
   .sh-foot{background:#ea580c;color:#fff;font-weight:800;font-size:1.9cqw;padding:2.2cqw 7.6cqw;
            display:flex;justify-content:space-between;gap:4cqw}
-  .sh-cover{background:#030712;color:#fff;border-left:2.4cqw solid #f59e0b;padding:17cqw 7.6cqw 8cqw 9.5cqw;flex:1;display:flex;flex-direction:column}
-  .sh-cover .brand2{color:#fbbf24;font-weight:800;font-size:2.6cqw;letter-spacing:.04em}
+  .sh-cover{background:#fff;color:#0f172a;border-left:2.4cqw solid #f59e0b;padding:17cqw 7.6cqw 8cqw 9.5cqw;flex:1;display:flex;flex-direction:column}
+  .sh-cover .brand2{color:#b45309;font-weight:800;font-size:2.6cqw;letter-spacing:.04em}
   .sh-cover .big{font-size:8.2cqw;font-weight:800;line-height:1.1;margin-top:4cqw}
-  .sh-cover .sub{font-size:4cqw;font-weight:700;color:#e2e8f0;line-height:1.3;margin-top:2.5cqw}
+  .sh-cover .sub{font-size:4cqw;font-weight:700;color:#334155;line-height:1.3;margin-top:2.5cqw}
   .sh-cover .bar{width:16cqw;height:1.05cqw;background:#ea580c;margin:5cqw 0}
-  .sh-cover .camp{font-size:2.9cqw;color:#cbd5e1;line-height:1.45}
+  .sh-cover .camp{font-size:2.9cqw;color:#475569;line-height:1.45}
   .sh-cover .rows{margin-top:6.5cqw}
   .sh-cover .row{display:flex;justify-content:space-between;gap:5cqw;align-items:baseline;
-                 border-bottom:1px solid #1e293b;padding:2.1cqw 0}
-  .sh-cover .row .l{font-size:2.3cqw;color:#94a3b8;text-transform:uppercase}
+                 border-bottom:1px solid #e2e8f0;padding:2.1cqw 0}
+  .sh-cover .row .l{font-size:2.3cqw;color:#64748b;text-transform:uppercase}
   .sh-cover .row .v{font-size:2.9cqw;font-weight:800;text-align:right}
-  .sh-cover .sys{margin-top:auto;padding-top:8cqw;font-size:2cqw;color:#64748b;letter-spacing:.06em}
+  .sh-cover .sys{margin-top:auto;padding-top:8cqw;font-size:2cqw;color:#94a3b8;letter-spacing:.06em}
   .sh-h{font-size:2.9cqw;font-weight:800;margin:0 0 2.5cqw}
   .sh-sumrow{display:flex;justify-content:space-between;gap:5cqw;font-size:2.5cqw;padding:1.1cqw 0}
   .sh-table{margin-top:2cqw}
   .sh-thead,.sh-trow{display:grid;grid-template-columns:11% 1fr 19% 21%;gap:2.5cqw;align-items:start}
-  .sh-thead{background:#0f172a;color:#fbbf24;font-weight:800;font-size:2cqw;padding:2cqw 2.4cqw}
+  .sh-thead{background:#fef3c7;color:#92400e;font-weight:800;font-size:2cqw;padding:2cqw 2.4cqw;border-bottom:.5cqw solid #f59e0b}
   .sh-trow{font-size:2.3cqw;padding:1.9cqw 2.4cqw;line-height:1.4}
   .sh-trow.alt{background:#f1f5f9}
   .sh-trow .et{font-weight:800}
@@ -345,10 +350,6 @@
   .sh-rows{margin-top:3cqw}
   .sh-rows.compact .row{padding:.78cqw 1cqw}
   .sh-rows.compact .v{font-size:2.35cqw}
-  .sh-prem{display:flex;justify-content:space-between;gap:4cqw;align-items:baseline;padding:.62cqw 1cqw;font-size:2.2cqw}
-  .sh-prem.alt{background:#f8fafc}
-  .sh-prem .l{font-weight:800;color:#64748b;text-transform:uppercase;font-size:2cqw}
-  .sh-prem .v{font-weight:700;text-align:right;max-width:64%}
   .sh-rows .row{display:flex;justify-content:space-between;gap:5cqw;align-items:baseline;padding:1.45cqw 1cqw}
   .sh-rows .row.alt{background:#f8fafc}
   .sh-rows .l{font-size:2.1cqw;font-weight:800;color:#64748b;text-transform:uppercase}
@@ -396,7 +397,7 @@
         <div>
           <h1>Mondelez <span class="amb">AIRScan</span>
             <span class="live"><span class="dot"></span>Caça-Vazamentos</span>
-            <span class="ver">v2.1 HTML</span>
+            <span class="ver">v2.3 HTML</span>
             <span class="cloud" id="cloudStatus" data-state="conectando" role="status" aria-live="polite" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span>
           </h1>
         </div>
@@ -412,13 +413,13 @@
     </div>
     <div class="topfields">
       <div class="routebar osbar">
-        <label for="f-os">OS</label>
+        <label for="f-os">OS <span class="req">*</span></label>
         <input type="text" id="f-os" autocomplete="off" aria-label="OS do plano de preditiva em execução"
                title="OS do plano de preditiva em execução — aparece no relatório"
                placeholder="Nº da OS" oninput="syncOS('f-os')">
       </div>
       <div class="routebar">
-        <label for="f-rota">Rota</label>
+        <label for="f-rota">Rota <span class="req">*</span></label>
         <input type="text" id="f-rota" list="rotaSugestoes" autocomplete="off"
                placeholder="Ex.: Balas e Gomas · Trident House" oninput="syncRota('f-rota')">
         <datalist id="rotaSugestoes">
@@ -433,6 +434,7 @@
       <button type="button" id="tab-coletas" onclick="switchTab('coletas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Coletas <span class="cnt" id="tab-coletas-count">0</span></button>
       <button type="button" id="tab-pontos" onclick="switchTab('pontos')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Pontos <span class="cnt" id="tab-count">0</span></button>
       <button type="button" id="tab-estrutura" onclick="switchTab('estrutura')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 21V8l6 4V8l6 4V4h4v17M2 21h20"/></svg>Estrutura</button>
+      <button type="button" id="tab-calculo" onclick="switchTab('calculo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5Z"/></svg>Cálculo</button>
       <button type="button" id="tab-relatorio" onclick="switchTab('relatorio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M9 14h6M9 17h4"/></svg>Relatório</button>
     </nav>
   </div>
@@ -454,7 +456,7 @@
         <div class="t2" id="tagBig">01</div>
       </div>
       <div class="edit">
-        <label class="fl" for="f-etiqueta" style="margin:0">Nº da etiqueta</label>
+        <label class="fl" for="f-etiqueta" style="margin:0">Nº da etiqueta <span class="req">*</span></label>
         <input type="text" id="f-etiqueta" inputmode="numeric" value="01" oninput="syncTag()">
       </div>
     </div>
@@ -467,7 +469,7 @@
   </div>
 
   <div class="card c-cyan">
-    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M5 16.6V9a3 3 0 0 1 3-3h8.6" stroke-dasharray="3 3"/></svg>2. Caminho até a peça</h2>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M5 16.6V9a3 3 0 0 1 3-3h8.6" stroke-dasharray="3 3"/></svg>2. Caminho até a peça <span class="req">*</span></h2>
     <div class="crumb" id="crumb" aria-live="polite"></div>
     <div id="pathLevels"></div>
     <div class="btnrow" style="margin-bottom:14px">
@@ -481,7 +483,7 @@
   </div>
 
   <div class="card c-rose">
-    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>3. Foto</h2>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>3. Foto <span style="text-transform:none;letter-spacing:0;color:var(--mut)">(opcional)</span></h2>
     <div class="photo-grid">
       <div class="photo-box" id="photoBox">
         <div class="ph" id="photoPh">
@@ -508,7 +510,7 @@
 
   <div class="card c-emerald">
     <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>4. Vazamento</h2>
-    <label class="fl">Tamanho</label>
+    <label class="fl">Tamanho <span class="req">*</span> <span class="opt">(obrigatório — toque para escolher)</span></label>
     <div class="seg" id="segSev" role="group" aria-label="Tamanho do vazamento">
       <button type="button" data-sev="Pequeno" onclick="setSev('Pequeno')">Pequeno<small>chiado leve</small></button>
       <button type="button" data-sev="Médio" onclick="setSev('Médio')">Médio<small>audível de perto</small></button>
@@ -567,7 +569,7 @@
 <div class="stack">
   <div class="card">
     <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Coletas salvas</h2>
-    <p class="hint">Cada coleta é uma sessão de rota, com Rota, OS e os pontos coletados. Começou hoje e não deu tempo de terminar? Toque em <b>Salvar e pausar</b> e amanhã em <b>Continuar coleta</b>: volta com tudo que já foi coletado e a etiqueta segue de onde parou. Coleta <b>concluída</b> fica guardada como relatório, para gerar, enviar ou baixar o PDF quando quiser — e dá para reabrir se precisar corrigir.</p>
+    <p class="hint">Cada coleta é uma sessão de rota, com Rota, OS e os pontos coletados. Começou hoje e não deu tempo de terminar? Toque em <b>Salvar e pausar</b> e amanhã em <b>Continuar coleta</b>: volta com tudo que já foi coletado e a etiqueta segue de onde parou. Coleta <b>concluída</b> fica guardada como relatório, para gerar, enviar ou baixar o PDF quando quiser — e dá para reabrir se precisar corrigir. Começou uma coleta de teste? <b>Excluir coleta</b> apaga ela e os pontos dela, sem mexer nas outras.</p>
     <div class="btnrow">
       <button type="button" class="btn amber" onclick="novaColeta()">+ Nova coleta</button>
     </div>
@@ -642,11 +644,12 @@
 </div>
 </section>
 
-<!-- ================= RELATÓRIO ================= -->
-<section id="pane-relatorio" class="tabpane">
+<!-- ================= CÁLCULO (energia e custo) ================= -->
+<section id="pane-calculo" class="tabpane">
 <div class="stack">
   <div class="card">
-    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5Z"/></svg>1. Dados do cálculo — energia e custo <span style="text-transform:none;letter-spacing:0;color:var(--mut)">(opcional)</span></h2>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5Z"/></svg>Dados do cálculo — energia e custo <span style="text-transform:none;letter-spacing:0;color:var(--mut)">(opcional)</span></h2>
+    <p class="hint">Estes dados são da planta e quase não mudam: ficam guardados nesta aba, fora do relatório, e o custo entra sozinho no resumo e no PDF. Só mexa aqui se a pressão da rede, a tarifa ou a frota de compressores mudarem.</p>
     <label class="semcalc" id="semCalcBox" for="e-semcalculo">
       <input type="checkbox" id="e-semcalculo" onchange="toggleSemCalculo()">
       <span>
@@ -664,8 +667,8 @@
       <div><label class="fl" for="e-horas">Horas/ano pressurizada</label>
         <input type="number" id="e-horas" inputmode="numeric" step="1" min="0" value="8760" oninput="updateEnergy()"></div>
       <div><label class="fl" for="e-potespec">Potência específica (kW por m³/h)</label>
-        <input type="number" id="e-potespec" inputmode="decimal" step="0.001" min="0" value="0.1083" oninput="updateEnergy()">
-        <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:5px">Placa: kW do compressor ÷ vazão (m³/h).</div></div>
+        <input type="number" id="e-potespec" inputmode="decimal" step="0.001" min="0" value="0.104" oninput="updateEnergy()">
+        <div style="font-size:11.5px;color:var(--dim);line-height:1.5;margin-top:5px">Valor calculado da frota da planta (placas dos compressores, rede a 6,3 bar). Editável: kW ÷ vazão (m³/h).</div></div>
       <div><label class="fl" for="e-compressores">Compressores <span class="opt">opcional</span></label>
         <input type="number" id="e-compressores" inputmode="numeric" step="1" min="0" placeholder="Ex: 4" oninput="updateEnergy()"></div>
       <div><label class="fl" for="e-vazaototal">Vazão total (m³/h) <span class="opt">opcional</span></label>
@@ -683,17 +686,23 @@
     <div class="energylive" id="energyLive" role="status"></div>
     </div>
   </div>
+</div>
+</section>
+
+<!-- ================= RELATÓRIO ================= -->
+<section id="pane-relatorio" class="tabpane">
+<div class="stack">
   <div class="card c-cyan">
-    <h2>2. Resumo</h2>
+    <h2>1. Resumo</h2>
     <div id="reportSummary"></div>
   </div>
   <div class="card c-emerald">
-    <h2>3. Pontos no relatório</h2>
+    <h2>2. Pontos no relatório</h2>
     <div id="reportList" class="stack" style="gap:12px"></div>
   </div>
   <div class="card">
-    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/></svg">4. Gerar relatório</h2>
-    <p class="hint">Capa, resumo e 1 folha por ponto. Ao gerar, o relatório completo aparece logo abaixo.</p>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/></svg>3. Gerar relatório</h2>
+    <p class="hint">Capa, resumo, energia e custo com o ranking dos 5 maiores desperdícios e 1 folha por ponto — tudo em fundo branco. Ao gerar, o relatório completo aparece logo abaixo.</p>
     <div class="grid g4" style="margin-bottom:16px">
       <div><label class="fl" for="r-os">OS do plano de preditiva</label><input type="text" id="r-os" autocomplete="off" placeholder="Nº da OS" oninput="syncOS('r-os')"></div>
       <div><label class="fl" for="r-rota">Rota</label><input type="text" id="r-rota" list="rotaSugestoes" placeholder="Ex.: Balas e Gomas" oninput="syncRota('r-rota')"></div>
@@ -734,7 +743,7 @@
 </section>
 </main>
 
-<footer>Mondelez AIRScan v2.1 · coletas salvas para pausar e continuar · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
+<footer>Mondelez AIRScan v2.3 · cálculo de energia em aba própria · relatório em fundo branco · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -742,8 +751,16 @@
    Mesmo padrão do InspectCBM, inclusive a nuvem: mesmo projeto Firebase,
    coleções separadas airscan_pontos, airscan_coletas e airscan_config.
    v2.1: coletas salvas (sessões de rota) para pausar num dia e continuar
-   no outro, com a etiqueta seguindo de onde parou. Cópia local
-   (localStorage) para coletar offline; sincroniza ao voltar a internet. */
+   no outro, com a etiqueta seguindo de onde parou.
+   v2.2: potência específica padrão calculada das placas da frota da
+   planta (0,104 kW por m³/h, rede a 6,3 bar).
+   v2.3: excluir coleta salva (com os pontos dela); campos obrigatórios
+   do ponto validados antes de salvar; dados do cálculo de energia em
+   aba própria (Cálculo), fora do Relatório; relatório sem a página de
+   premissas/custo por ponto, ranking só com os 5 maiores e todas as
+   páginas em fundo branco com letra escura, como o InspectCBM.
+   Cópia local (localStorage) para coletar offline; sincroniza ao
+   voltar a internet. */
 var LS_KEY = 'airscan_html_v1';
 var uid = function(){ return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); };
 var $ = function(id){ return document.getElementById(id); };
@@ -823,7 +840,7 @@ function syncInspetor(sourceId){
 }
 var selectedPath = [];      /* ids da árvore, do nível 1 até onde desceu */
 var photoData = '';         /* dataURL jpeg comprimido */
-var severity = 'Médio';
+var severity = '';   /* tamanho do vazamento: obrigatório, começa sem escolha */
 var editingId = null;
 var lastPath = null;        /* caminho do último ponto salvo */
 var toastTimer = null;
@@ -965,7 +982,7 @@ function configPayload(){
     energy:normalizeEnergy(state.energy), nextSeq:state.nextSeq||1,
     deletedNodes:(state.deletedNodes||[]).slice()
       .sort(function(a,b){return String(a.id)<String(b.id)?-1:1;}),
-    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.1'
+    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.3'
   };
 }
 function configHashOf(payload){
@@ -1007,9 +1024,12 @@ function cloudPush(){
   if(cloud.pointsReady){
     var tomb={};
     (state.deletedPoints||[]).forEach(function(d){ tomb[d.id]=Math.max(tomb[d.id]||0,d.at||0); });
+    var tombColetaPush={};
+    (state.deletedColetas||[]).forEach(function(d){ tombColetaPush[d.id]=1; });
     state.points.forEach(function(p){
       var clean=cleanPoint(p), h=stableStringify(clean);
       if(cloud.syncedPointHash[p.id]===h) return;
+      if(p.coletaId && tombColetaPush[p.coletaId]) return;    /* coleta excluída: ponto não volta */
       if(tomb[p.id] && tomb[p.id]>=pointTime(p)) return;      /* apagado: não ressuscita */
       var remoteT=cloud.remotePointTime[p.id]||0;
       if(remoteT && pointTime(p)<remoteT) return;            /* cópia velha não sobrescreve */
@@ -1042,7 +1062,7 @@ function cloudPush(){
     (state.coletas||[]).forEach(function(c){
       var clean=cleanColeta(c), h=stableStringify(clean);
       if(cloud.syncedColetaHash[c.id]===h) return;
-      if(tombC[c.id] && tombC[c.id]>=(c.updatedAt||0)) return;  /* apagada: não ressuscita */
+      if(tombC[c.id]) return;                                   /* excluída: não ressuscita */
       var remoteT=cloud.remoteColetaTime[c.id]||0;
       if(remoteT && (c.updatedAt||0)<remoteT) return;           /* cópia velha não sobrescreve */
       (function(id,hh,doc){
@@ -1244,9 +1264,24 @@ function applyRemotePoints(docs){
   var changed=false, prevSeq=state.nextSeq||1;
   var tomb={};
   (state.deletedPoints||[]).forEach(function(d){ tomb[d.id]=Math.max(tomb[d.id]||0,d.at||0); });
+  var tombColeta={};
+  (state.deletedColetas||[]).forEach(function(d){ tombColeta[d.id]=Math.max(tombColeta[d.id]||0,d.at||0); });
   docs.forEach(function(data){
     if(!data||!data.id) return;
     var id=String(data.id);
+    if(!data.deleted && data.coletaId && tombColeta[String(data.coletaId)]){
+      /* ponto de coleta excluída (ex.: teste): some junto, com lápide */
+      var atC=tombColeta[String(data.coletaId)];
+      if(!tomb[id] || atC>tomb[id]){
+        tomb[id]=atC;
+        state.deletedPoints=(state.deletedPoints||[]).filter(function(d){return d.id!==id;});
+        state.deletedPoints.push({id:id,at:atC});
+      }
+      var beforeC=state.points.length;
+      state.points=state.points.filter(function(p){ return p.id!==id; });
+      if(state.points.length!==beforeC) changed=true;
+      return;
+    }
     if(data.deleted){
       var at=Number(data.updatedAt)||0;
       cloud.remoteDeletedTime[id]=Math.max(cloud.remoteDeletedTime[id]||0,at);
@@ -1320,10 +1355,17 @@ function applyRemoteColetas(docs){
         state.deletedColetas.push({id:id,at:at});
       }
       cloud.syncedColetaHash[id]='deleted:'+at;
+      /* exclusão de coleta manda: ela e os pontos dela somem em todo
+         aparelho, mesmo se outro aparelho mexeu nela depois */
       var before=(state.coletas||[]).length;
-      state.coletas=(state.coletas||[]).filter(function(c){
-        return !(c.id===id && at>=(c.updatedAt||0)); });
-      if(state.coletas.length!==before){
+      state.coletas=(state.coletas||[]).filter(function(c){ return c.id!==id; });
+      var ptsAntes=state.points.length;
+      state.points.filter(function(p){ return p.coletaId===id; }).forEach(function(p){
+        state.deletedPoints=(state.deletedPoints||[]).filter(function(d){return d.id!==p.id;});
+        state.deletedPoints.push({id:p.id,at:at});
+      });
+      state.points=state.points.filter(function(p){ return p.coletaId!==id; });
+      if(state.coletas.length!==before || state.points.length!==ptsAntes){
         changed=true;
         if(state.activeColetaId===id) state.activeColetaId=null;
         if(typeof reportColetaId!=='undefined' && reportColetaId===id) reportColetaId=null;
@@ -1333,7 +1375,7 @@ function applyRemoteColetas(docs){
     var remote=cleanColeta(Object.assign({},data,{id:id}));
     var rt=remote.updatedAt||0;
     cloud.remoteColetaTime[id]=Math.max(cloud.remoteColetaTime[id]||0,rt);
-    if(tomb[id] && tomb[id]>=rt) return;   /* apagada aqui depois: lápide sobe */
+    if(tomb[id]) return;                    /* excluída aqui: lápide sobe, não ressuscita */
     var local=coletaById(id);
     if(!local){
       state.coletas.push(remote);
@@ -1436,8 +1478,11 @@ function todayIso(){ var d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezone
    ele não se converte em vazão, então não entra na conta. */
 function defaultEnergy(){
   /* Vazões em m³/h, como o dado de placa do compressor.
-     Potência específica padrão: 0,1083 kW por m³/h (= 6,5 kW por m³/min). */
-  return {pressao:'',tarifa:'',horas:'8760',potEspec:'0.1083',compressores:'',
+     Potência específica padrão: 0,104 kW por m³/h, calculada das placas
+     da frota da planta (todos os compressores rodando, rede a 6,3 bar):
+     ~1.688 kW de eixo e ~17.210 m³/h somados = 0,0981 kW por m³/h de
+     eixo; com rendimento de motor de 94%, ~0,1043 elétrico. */
+  return {pressao:'',tarifa:'',horas:'8760',potEspec:'0.104',compressores:'',
           vazaoTotal:'',orifP:'1',orifM:'2',orifG:'3',unidadeVazao:'m3h',semCalculo:false};
 }
 function normalizeEnergy(e){
@@ -1453,6 +1498,10 @@ function normalizeEnergy(e){
     var vaz=parseNum(out.vazaoTotal);
     if(vaz!=null) out.vazaoTotal=String(Math.round(vaz*60*10)/10);
   }
+  /* v2.2: quem ainda tem salvo o padrão antigo de referência (0,1083,
+     local ou nuvem) passa para o valor da frota da planta (0,104).
+     Qualquer outro valor digitado pelo usuário é preservado. */
+  if(parseNum(out.potEspec)===0.1083) out.potEspec='0.104';
   out.unidadeVazao='m3h';
   out.semCalculo=!!out.semCalculo;
   return out;
@@ -1485,7 +1534,7 @@ function energyParams(){
   var e=normalizeEnergy(state.energy);
   return {
     pressao:parseNum(e.pressao), tarifa:parseNum(e.tarifa),
-    horas:parseNum(e.horas)||8760, potEspec:parseNum(e.potEspec)||0.1083,
+    horas:parseNum(e.horas)||8760, potEspec:parseNum(e.potEspec)||0.104,
     compressores:parseNum(e.compressores), vazaoTotal:parseNum(e.vazaoTotal),
     orif:{'Pequeno':parseNum(e.orifP)||1,'Médio':parseNum(e.orifM)||2,'Grande':parseNum(e.orifG)||3}
   };
@@ -1524,23 +1573,6 @@ function energyTotals(list,par){
   t.pct=(par.vazaoTotal&&par.vazaoTotal>0&&t.calc)?t.flow/par.vazaoTotal*100:null;
   return t;
 }
-function energyPremissas(par){
-  var rows=[['Pressão da rede',par.pressao?fmtNum(par.pressao,1)+' bar (manométrica)':'a do ponto, quando informada'],
-    ['Tarifa de energia',par.tarifa?fmtBRL(par.tarifa)+'/kWh':'não informada'],
-    ['Rede pressurizada',fmtNum(par.horas,0)+' h/ano'],
-    ['Potência específica',fmtNum(par.potEspec,4)+' kW por m³/h (≈ '+fmtNum(par.potEspec*60,2)+' kW por m³/min)'],
-    ['Orifício equivalente','Pequeno '+fmtNum(par.orif.Pequeno,1)+' mm · Médio '+fmtNum(par.orif['Médio'],1)+
-      ' mm · Grande '+fmtNum(par.orif.Grande,1)+' mm (ou o do ponto)'],
-    ['Método','Escoamento estrangulado, Cd 0,65, ar a 20 °C']];
-  if(par.compressores) rows.push(['Compressores na planta',fmtNum(par.compressores,0)]);
-  if(par.vazaoTotal) rows.push(['Vazão total da planta',fmtFlowH(par.vazaoTotal)]);
-  return rows;
-}
-var ENERGY_NOTE='Vazões em m³/h, como o dado de placa do compressor (L/min é só referência secundária). '+
-  'Estimativa: a vazão de cada ponto vem do orifício equivalente do tamanho do vazamento '+
-  '(ou do informado no ponto) e da pressão da rede, por escoamento estrangulado (Cd 0,65). '+
-  'A leitura em dB do ultrassom é registro de campo: sozinha, sem calibração e distância do aparelho, '+
-  'ela não se converte em vazão e não entra nesta conta. Confira pressão, tarifa e horas antes de usar o valor para decisão.';
 function applySemCalculoUI(){
   var off=semCalculo(), box=$('e-semcalculo'), fields=$('energyFields');
   if(box) box.checked=off;
@@ -1597,14 +1629,14 @@ function renderEnergyLive(list){
 
 /* ---------- Abas ---------- */
 function switchTab(tab){
-  ['coleta','coletas','pontos','estrutura','relatorio'].forEach(function(t){
+  ['coleta','coletas','pontos','estrutura','calculo','relatorio'].forEach(function(t){
     $('pane-'+t).classList.toggle('on', t===tab);
     $('tab-'+t).classList.toggle('on', t===tab);
   });
   if(tab==='coletas') renderColetas();
   if(tab==='pontos') renderPoints();
   if(tab==='estrutura') renderTree();
-  if(tab==='relatorio') renderReport();
+  if(tab==='calculo' || tab==='relatorio') renderReport();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -1614,6 +1646,7 @@ var LEVEL_NAMES=['Fábrica / área','Área','Linha / máquina','Parte','Peça','
 function renderPath(){
   /* breadcrumb */
   var crumb=$('crumb');
+  if(selectedPath.length) crumb.classList.remove('field-err');
   if(!selectedPath.length){
     crumb.innerHTML='<span class="empty">Escolha a fábrica / área abaixo.</span>';
   }else{
@@ -1709,6 +1742,7 @@ function removePhoto(){ photoData=''; showPhoto(); }
 /* ---------- Coleta ---------- */
 function setSev(v){
   severity=v;
+  if(v && $('segSev')) $('segSev').classList.remove('field-err');
   var btns=$('segSev').querySelectorAll('button');
   btns.forEach(function(b){
     b.className = b.getAttribute('data-sev')===v ? ('on-'+(v==='Pequeno'?'p':v==='Médio'?'m':'g')) : '';
@@ -1722,11 +1756,40 @@ function syncTag(){
 }
 function warn(msg){ var w=$('formWarn'); if(msg){ w.textContent=msg; w.classList.add('on');
   w.scrollIntoView({behavior:'smooth',block:'center'}); } else w.classList.remove('on'); }
+function clearFieldErrs(){
+  document.querySelectorAll('.field-err').forEach(function(el){ el.classList.remove('field-err'); });
+}
+function missingRequired(){
+  /* Obrigatórios para salvar o ponto: etiqueta, OS, Rota, caminho até
+     a peça e tamanho do vazamento. Foto continua opcional, para não
+     travar a coleta em campo. */
+  var missing=[];
+  if(!($('f-etiqueta').value||'').trim()) missing.push({label:'Nº da etiqueta',el:$('f-etiqueta')});
+  if(!($('f-os').value||'').trim()) missing.push({label:'OS (no topo da tela)',el:$('f-os')});
+  if(!($('f-rota').value||'').trim()) missing.push({label:'Rota (no topo da tela)',el:$('f-rota')});
+  if(!selectedPath.length) missing.push({label:'Caminho até a peça (pelo menos a fábrica / área)',el:$('crumb')});
+  if(['Pequeno','Médio','Grande'].indexOf(severity)<0)
+    missing.push({label:'Tamanho do vazamento (Pequeno, Médio ou Grande)',el:$('segSev')});
+  return missing;
+}
 
 function savePoint(){
   var etiqueta=($('f-etiqueta').value||'').trim();
-  if(!etiqueta){ warn('Informe o número da etiqueta colada no ponto.'); return; }
-  if(!selectedPath.length){ warn('Escolha pelo menos a fábrica / área principal no caminho do ponto.'); return; }
+  clearFieldErrs();
+  var missing=missingRequired();
+  if(missing.length){
+    missing.forEach(function(m){ if(m.el) m.el.classList.add('field-err'); });
+    var w=$('formWarn');
+    w.innerHTML='<b>Não salvou: preencha os campos obrigatórios.</b> Falta:'+
+      '<ul>'+missing.map(function(m){ return '<li>'+esc(m.label)+'</li>'; }).join('')+'</ul>'+
+      'Os campos que faltam ficaram marcados em vermelho. A foto é opcional.';
+    w.classList.add('on');
+    w.scrollIntoView({behavior:'smooth',block:'center'});
+    var firstInput=missing.filter(function(m){ return m.el && m.el.tagName==='INPUT'; })[0];
+    if(firstInput) setTimeout(function(){ firstInput.el.focus(); },350);
+    toast('Preencha os campos obrigatórios para salvar o ponto.',4200);
+    return;
+  }
   /* o ponto pertence a uma coleta: a ativa (ou a do ponto editado) */
   var editingPoint=editingId
     ? state.points.filter(function(x){return x.id===editingId;})[0] : null;
@@ -1788,7 +1851,7 @@ function savePoint(){
   lastPath=data.pathIds.slice();
   if(!persist()) return;
   /* zera para o próximo ponto, mantendo OS/rota/inspetor/data */
-  selectedPath=[]; photoData=''; showPhoto(); setSev('Médio');
+  selectedPath=[]; photoData=''; showPhoto(); setSev(''); clearFieldErrs();
   $('f-ref').value=''; $('f-obs').value=''; $('f-db').value=''; $('f-orificio').value=''; $('f-status').value='aberto';
   $('f-etiqueta').value=pad2(state.nextSeq); syncTag(); renderPath(); renderKpis();
   var b=$('savedBanner');
@@ -1839,7 +1902,8 @@ function editPoint(id){
 }
 function cancelEdit(){
   editingId=null; $('editRow').style.display='none'; $('tagLabel').textContent='Etiqueta do ponto';
-  selectedPath=[]; photoData=''; showPhoto(); $('f-ref').value=''; $('f-obs').value=''; $('f-db').value=''; $('f-orificio').value='';
+  selectedPath=[]; photoData=''; showPhoto(); setSev(''); warn(''); clearFieldErrs();
+  $('f-ref').value=''; $('f-obs').value=''; $('f-db').value=''; $('f-orificio').value='';
   $('f-etiqueta').value=pad2(state.nextSeq); syncTag(); renderPath();
 }
 
@@ -1877,6 +1941,19 @@ function ensureLegacyColeta(fromCloud){
      Retorna a coleta se algum ponto foi vinculado agora. */
   var orphans=state.points.filter(function(p){ return !p.coletaId; });
   if(!orphans.length) return null;
+  if(coletaTombstoned('coleta-legada')){
+    /* a coleta legada foi excluída: ponto antigo sem coleta que ainda
+       chegar de outro aparelho some junto, sem recriar a coleta */
+    var nowLeg=Date.now(), orphanIds={};
+    orphans.forEach(function(p){
+      orphanIds[p.id]=1;
+      state.deletedPoints=(state.deletedPoints||[]).filter(function(d){return d.id!==p.id;});
+      state.deletedPoints.push({id:p.id,at:nowLeg});
+    });
+    state.points=state.points.filter(function(p){ return !orphanIds[p.id]; });
+    if(!fromCloud) persist(); else { saveLocalQuiet(); scheduleCloudSync(); }
+    return null;
+  }
   var c=coletaById('coleta-legada');
   if(!c){
     var times=orphans.map(function(p){ return pointTime(p)||Date.parse(p.data||'')||0; })
@@ -1910,6 +1987,8 @@ function ensureActiveColeta(){
   var c=coletaById(state.activeColetaId);
   if(c && c.status!=='concluida') return c;
   if(c && c.status==='concluida'){ state.activeColetaId=null; c=null; }
+  if(!c && state.activeColetaId && coletaTombstoned(state.activeColetaId))
+    state.activeColetaId=null;   /* coleta ativa foi excluída: começa outra */
   if(state.activeColetaId && !c){
     /* a coleta ativa veio da nuvem (config) mas o documento dela ainda
        não chegou: cria a sessão com o mesmo id, sem perder o vínculo */
@@ -1946,7 +2025,7 @@ function ensureActiveColeta(){
 function clearDraftForm(){
   editingId=null; $('editRow').style.display='none';
   $('tagLabel').textContent='Etiqueta do ponto';
-  selectedPath=[]; photoData=''; showPhoto(); setSev('Médio');
+  selectedPath=[]; photoData=''; showPhoto(); setSev(''); clearFieldErrs();
   $('f-ref').value=''; $('f-obs').value=''; $('f-db').value='';
   $('f-orificio').value=''; $('f-status').value='aberto';
   $('savedBanner').classList.remove('on'); warn('');
@@ -2046,6 +2125,36 @@ function touchColetaOfPoint(p){
   var c=p && coletaById(p.coletaId);
   if(c){ c.updatedAt=Date.now(); c.nextSeq=Math.max(c.nextSeq||1,coletaNextSeq(c)); }
 }
+function coletaTombstoned(id){
+  return (state.deletedColetas||[]).some(function(d){ return d.id===id; });
+}
+function deleteColeta(id,btn){
+  /* Excluir uma coleta salva (ex.: coleta de teste): apaga a coleta e
+     os pontos dela, com lápides na nuvem, sem tocar nas outras.
+     Confirmação em dois toques, como excluir ponto. */
+  var c=coletaById(id); if(!c) return;
+  var n=pointsOfColeta(id).length;
+  if(!btn.classList.contains('armed')){
+    btn.classList.add('armed');
+    btn.textContent='Confirmar: excluir esta coleta e '+n+' ponto(s)?';
+    setTimeout(function(){ if(btn.isConnected){btn.classList.remove('armed');btn.textContent='Excluir coleta';} },4500);
+    return;
+  }
+  var now=Date.now();
+  pointsOfColeta(id).forEach(function(p){
+    state.deletedPoints=(state.deletedPoints||[]).filter(function(d){return d.id!==p.id;});
+    state.deletedPoints.push({id:p.id,at:now});   /* lápides: somem da nuvem também */
+  });
+  state.points=state.points.filter(function(p){ return p.coletaId!==id; });
+  state.coletas=(state.coletas||[]).filter(function(x){ return x.id!==id; });
+  state.deletedColetas=(state.deletedColetas||[]).filter(function(d){return d.id!==id;});
+  state.deletedColetas.push({id:id,at:now});
+  if(state.activeColetaId===id) state.activeColetaId=null;
+  if(reportColetaId===id) reportColetaId=null;
+  if(editingId && !state.points.some(function(p){return p.id===editingId;})) clearDraftForm();
+  persist(); renderKpis(); renderColetas(); renderPoints(); renderReport();
+  toast('Coleta "'+coletaTitle(c)+'" excluída, com '+n+' ponto(s). As outras coletas não foram mexidas.',5200);
+}
 function coletaTitle(c){ return (c.rota||'').trim() || 'Coleta sem rota'; }
 function coletaStatusBadge(c){
   return c.status==='concluida'
@@ -2108,6 +2217,7 @@ function renderColetas(){
            '<button type="button" class="btn emerald" onclick="concluirColeta(\''+c.id+'\',false)">Concluir</button>'+
            '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF</button>';
     }
+    acts+='<button type="button" class="btn danger" onclick="deleteColeta(\''+c.id+'\',this)">Excluir coleta</button>';
     return '<article class="coleta'+(ativa?' active':'')+'">'+
       '<h3>'+esc(coletaTitle(c))+coletaStatusBadge(c)+
       (ativa?'<span class="badge b-ativa">Ativa agora</span>':'')+'</h3>'+
@@ -2346,7 +2456,7 @@ function resetHistory(btn){
   $('f-prioridade').selectedIndex=0; $('f-status').value='aberto';
   $('tagLabel').textContent='Etiqueta do ponto'; $('editRow').style.display='none';
   $('savedBanner').classList.remove('on'); $('savedBanner').innerHTML=''; warn('');
-  showPhoto(); setSev('Médio'); syncTag();
+  showPhoto(); setSev(''); clearFieldErrs(); syncTag();
   /* filtros dos pontos e campos do relatório também zeram */
   $('flt-busca').value=''; $('flt-sev').value=''; $('flt-status').value='';
   if($('flt-coleta')) $('flt-coleta').value='';
@@ -2436,7 +2546,7 @@ function downloadApp(){
   });
   /* O arquivo baixado abre como novo: aba Coleta, contadores em 0, etiqueta 01,
      sem OS/rota/inspetor nem resto da sessão de quem baixou. */
-  ['coleta','coletas','pontos','estrutura','relatorio'].forEach(function(t){
+  ['coleta','coletas','pontos','estrutura','calculo','relatorio'].forEach(function(t){
     var pane=clone.querySelector('#pane-'+t), tab=clone.querySelector('#tab-'+t);
     if(pane) pane.classList.toggle('on', t==='coleta');
     if(tab) tab.classList.toggle('on', t==='coleta');
@@ -2444,7 +2554,7 @@ function downloadApp(){
   ['kpi-total','kpi-open','kpi-done','tab-count','tab-coletas-count'].forEach(function(id){
     var el=clone.querySelector('#'+id); if(el) el.textContent='0';
   });
-  [['e-horas','8760'],['e-potespec','0.1083'],['e-orif-p','1'],['e-orif-m','2'],['e-orif-g','3']].forEach(function(pair){
+  [['e-horas','8760'],['e-potespec','0.104'],['e-orif-p','1'],['e-orif-m','2'],['e-orif-g','3']].forEach(function(pair){
     var el=clone.querySelector('#'+pair[0]); if(el) el.setAttribute('value',pair[1]);
   });
   var live=clone.querySelector('#energyLive'); if(live) live.innerHTML='';
@@ -2478,6 +2588,8 @@ function downloadApp(){
     if(sel) sel.innerHTML='<option value="">'+pair[1]+'</option>';
   });
   clone.querySelectorAll('.armed').forEach(function(b){ b.classList.remove('armed'); });
+  clone.querySelectorAll('.field-err').forEach(function(el){ el.classList.remove('field-err'); });
+  clone.querySelectorAll('#segSev button').forEach(function(b){ b.className=''; });
   var wipeBtn=clone.querySelector('#btnWipe');
   if(wipeBtn) wipeBtn.textContent='Zerar histórico';
   var html='<!doctype html>\n'+clone.outerHTML;
@@ -2552,7 +2664,7 @@ function renderReport(){
         fmtBRL(et.custoMes)+'/mês · '+fmtBRL(et.custoAno)+'/ano</b></div>';
     if(et.pct!=null)
       html+='<div class="rep-row"><span>Parte da vazão total da planta</span><b class="mono">'+fmtNum(et.pct,1)+'%</b></div>';
-    html+='<div class="rep-row"><span><b>Pontos mais caros</b></span><span style="text-align:right">'+
+    html+='<div class="rep-row"><span><b>5 pontos mais caros</b></span><span style="text-align:right">'+
       et.ranking.slice(0,5).map(function(r,i){
         return (i+1)+'º etiqueta '+esc(r.p.etiqueta)+' — '+
           (r.c.custoMes!=null?fmtBRL(r.c.custoMes)+'/mês':fmtFlowH(r.c.flow));
@@ -2703,38 +2815,18 @@ function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os){
       '<div class="sh-rows compact" style="margin-top:0">'+erows.map(function(r,i){
         return '<div class="row'+(i%2===0?' alt':'')+'"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+'</span></div>';
       }).join('')+'</div>'+
-      '<div class="sh-h" style="margin-top:3.2cqw">Ranking — pontos mais caros</div>'+
+      '<div class="sh-h" style="margin-top:3.2cqw">Ranking — os 5 maiores desperdícios</div>'+
       '<div class="sh-table"><div class="sh-thead" style="grid-template-columns:8% 12% 1fr 24%"><span>#</span><span>ETIQ.</span><span>CAMINHO</span><span style="text-align:right">CUSTO/MÊS</span></div>'+
-      et.ranking.slice(0,8).map(function(r,i){
+      et.ranking.slice(0,5).map(function(r,i){
         return '<div class="sh-trow'+(i%2===0?' alt':'')+'" style="grid-template-columns:8% 12% 1fr 24%;padding:1.15cqw 2.4cqw">'+
           '<span>'+(i+1)+'º</span><span class="et">'+esc(r.p.etiqueta)+'</span>'+
           '<span>'+esc((r.p.path||[]).join('  >  '))+'</span>'+
           '<span style="text-align:right;font-weight:800">'+
           (r.c.custoMes!=null?fmtBRL(r.c.custoMes):fmtFlowH(r.c.flow))+'</span></div>';
-      }).join('')+'</div>'+
-      '<div class="sh-note">Premissas, método e custo ponto a ponto na página seguinte.</div>';
+      }).join('')+'</div>';
     sheets.push({cap:'Energia e custo dos vazamentos',
       html:'<div class="sheet">'+sheetHead('Energia e custo dos vazamentos',rota,hoje)+
         '<div class="sh-body">'+ebody+'</div>'+sheetFoot('Energia e custo')+'</div>'});
-    var pbody='<div class="sh-h">Premissas do cálculo</div>'+
-      '<div>'+energyPremissas(et.par).map(function(r,i){
-        return '<div class="sh-prem'+(i%2===0?' alt':'')+'"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+'</span></div>';
-      }).join('')+'</div>'+
-      '<div class="sh-note">'+esc(ENERGY_NOTE)+'</div>'+
-      '<div class="sh-h" style="margin-top:4cqw">Custo por ponto</div>'+
-      '<div class="sh-table"><div class="sh-thead" style="grid-template-columns:10% 14% 22% 16% 28%">'+
-      '<span>ETIQ.</span><span>ORIFÍCIO</span><span>VAZÃO</span><span>POTÊNCIA</span><span style="text-align:right">CUSTO/MÊS</span></div>'+
-      et.ranking.slice(0,12).map(function(r,i){
-        return '<div class="sh-trow'+(i%2===0?' alt':'')+'" style="grid-template-columns:10% 14% 22% 16% 28%;padding:1.05cqw 2.4cqw">'+
-          '<span class="et">'+esc(r.p.etiqueta)+'</span><span>'+fmtNum(r.c.orif,1)+' mm</span>'+
-          '<span>'+fmtFlowH(r.c.flow)+'</span><span>'+fmtNum(r.c.kw,2)+' kW</span>'+
-          '<span style="text-align:right;font-weight:800">'+
-          (r.c.custoMes!=null?fmtBRL(r.c.custoMes):'—')+'</span></div>';
-      }).join('')+'</div>'+
-      (et.ranking.length>12?'<div class="sh-note">+ '+(et.ranking.length-12)+' ponto(s) calculados além dos 12 mais caros acima; o custo de cada um está na folha do ponto.</div>':'');
-    sheets.push({cap:'Premissas e custo por ponto',
-      html:'<div class="sheet">'+sheetHead('Premissas e custo por ponto',rota,hoje)+
-        '<div class="sh-body">'+pbody+'</div>'+sheetFoot('Premissas do cálculo')+'</div>'});
   }
 
   list.forEach(function(p){
@@ -2754,7 +2846,6 @@ function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os){
       rows.push(['Orifício equivalente',fmtNum(calc.orif,1)+' mm']);
       rows.push(['Vazão perdida (estimativa)',fmtFlowHL(calc.flow)]);
       rows.push(['Potência desperdiçada',fmtNum(calc.kw,2)+' kW']);
-      if(calc.custoMes!=null) rows.push(['Custo estimado',fmtBRL(calc.custoMes)+'/mês · '+fmtBRL(calc.custoAno)+'/ano']);
     }
     if(p.inspetor) rows.push(['Inspetor',p.inspetor]);
     var body='<div class="sh-path">'+esc((p.path||[]).join('  ›  '))+'</div>'+
@@ -3003,26 +3094,28 @@ function buildPdf(list){
     doc.text('Página '+n+' de '+total,W-M,H-3.6,{align:'right'});
   }
   function headerBar(title,sub){
-    doc.setFillColor(15,23,42); doc.rect(0,0,W,26,'F');
+    /* padrão InspectCBM: página branca, letra escura, faixa âmbar */
+    doc.setFillColor(255,255,255); doc.rect(0,0,W,26,'F');
     doc.setFillColor(245,158,11); doc.rect(0,26,W,1.6,'F');
-    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(14);
     doc.text(title,M,12);
-    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(148,163,184);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(100,116,139);
     doc.text(sub,M,19.5);
-    doc.setFontSize(8); doc.text('EMISSÃO: '+hoje,W-M,12,{align:'right'});
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(180,83,9);
+    doc.text('EMISSÃO: '+hoje,W-M,12,{align:'right'});
   }
 
-  /* Capa — mesmo espírito da capa do laudo CBM */
-  doc.setFillColor(3,7,18); doc.rect(0,0,W,H,'F');
+  /* Capa branca, no padrão do laudo CBM: letra escura, acentos âmbar/laranja */
+  doc.setFillColor(255,255,255); doc.rect(0,0,W,H,'F');
   doc.setFillColor(245,158,11); doc.rect(0,0,5,H,'F');
-  doc.setTextColor(251,191,36); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+  doc.setTextColor(180,83,9); doc.setFont('helvetica','bold'); doc.setFontSize(11);
   doc.text('MONDELEZ  •  PLANTA CURITIBA',M+4,42);
-  doc.setTextColor(255,255,255); doc.setFontSize(34);
+  doc.setTextColor(15,23,42); doc.setFontSize(34);
   doc.text('AIRScan',M+4,60);
-  doc.setFontSize(17); doc.setTextColor(226,232,240);
+  doc.setFontSize(17); doc.setTextColor(51,65,85);
   doc.text(doc.splitTextToSize('Caça-vazamentos de ar comprimido por ultrassom',W-2*M-8),M+4,71);
   doc.setFillColor(234,88,12); doc.rect(M+4,84,34,2.2,'F');
-  doc.setFontSize(12); doc.setTextColor(203,213,225);
+  doc.setFontSize(12); doc.setTextColor(71,85,105);
   doc.text(doc.splitTextToSize(campaign,W-2*M-8),M+4,96);
   var cy=118;
   [['OS do plano de preditiva',osTxt||'—'],
@@ -3033,14 +3126,14 @@ function buildPdf(list){
    ['Responsável',inspetor||'—'],
    ['Emissão',hoje]].concat(et.calc&&et.custoAno!=null
      ? [['Custo estimado dos vazamentos',fmtBRL(et.custoAno)+'/ano']] : []).forEach(function(row){
-    doc.setFontSize(10); doc.setTextColor(148,163,184); doc.setFont('helvetica','normal');
+    doc.setFontSize(10); doc.setTextColor(100,116,139); doc.setFont('helvetica','normal');
     doc.text(row[0].toUpperCase(),M+4,cy);
-    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(12);
+    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(12);
     doc.text(row[1],W-M-4,cy,{align:'right'});
-    doc.setDrawColor(30,41,59); doc.line(M+4,cy+3.2,W-M-4,cy+3.2);
+    doc.setDrawColor(226,232,240); doc.line(M+4,cy+3.2,W-M-4,cy+3.2);
     cy+=13;
   });
-  doc.setFontSize(8.5); doc.setTextColor(100,116,139); doc.setFont('helvetica','normal');
+  doc.setFontSize(8.5); doc.setTextColor(148,163,184); doc.setFont('helvetica','normal');
   doc.text('SUPERVISORY & CONDITION MONITORING SYSTEM',M+4,H-18);
 
   /* Resumo + lista geral */
@@ -3058,8 +3151,9 @@ function buildPdf(list){
   doc.setFontSize(12); doc.text('Lista geral de pontos',M,y); y+=4;
   /* cabeçalho da tabela */
   function tableHead(yy){
-    doc.setFillColor(15,23,42); doc.rect(M,yy,W-2*M,8,'F');
-    doc.setTextColor(251,191,36); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+    doc.setFillColor(254,243,199); doc.rect(M,yy,W-2*M,8,'F');
+    doc.setFillColor(245,158,11); doc.rect(M,yy+8,W-2*M,0.7,'F');
+    doc.setTextColor(146,64,14); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
     doc.text('ETIQ.',M+2,yy+5.4); doc.text('CAMINHO ATÉ O VAZAMENTO',M+18,yy+5.4);
     doc.text('TAM.',W-M-42,yy+5.4); doc.text('SITUAÇÃO',W-M-22,yy+5.4);
     return yy+8;
@@ -3115,14 +3209,15 @@ function buildPdf(list){
     });
     ey+=6;
     doc.setTextColor(15,23,42); doc.setFontSize(12);
-    doc.text('Ranking — pontos mais caros',M,ey); ey+=4;
-    doc.setFillColor(15,23,42); doc.rect(M,ey,W-2*M,8,'F');
-    doc.setTextColor(251,191,36); doc.setFontSize(8.5);
+    doc.text('Ranking — os 5 maiores desperdícios',M,ey); ey+=4;
+    doc.setFillColor(254,243,199); doc.rect(M,ey,W-2*M,8,'F');
+    doc.setFillColor(245,158,11); doc.rect(M,ey+8,W-2*M,0.7,'F');
+    doc.setTextColor(146,64,14); doc.setFontSize(8.5);
     doc.text('#',M+2,ey+5.4); doc.text('ETIQ.',M+10,ey+5.4);
     doc.text('CAMINHO ATÉ O VAZAMENTO',M+26,ey+5.4);
     doc.text(et.custoAno!=null?'CUSTO/MÊS':'VAZÃO',W-M-2,ey+5.4,{align:'right'});
     ey+=8;
-    et.ranking.slice(0,8).forEach(function(r,i){
+    et.ranking.slice(0,5).forEach(function(r,i){
       var pathTxt=doc.splitTextToSize((r.p.path||[]).join('  >  '),W-2*M-70);
       var rh=Math.max(8,pathTxt.length*4.6+3.4);
       if(i%2===0){ doc.setFillColor(241,245,249); doc.rect(M,ey,W-2*M,rh,'F'); }
@@ -3135,50 +3230,6 @@ function buildPdf(list){
       doc.text(r.c.custoMes!=null?fmtBRL(r.c.custoMes):fmtFlowH(r.c.flow),
         W-M-2,ey+5.6,{align:'right'});
       ey+=rh;
-    });
-    ey+=7;
-    doc.setFontSize(9); doc.setTextColor(71,85,105); doc.setFont('helvetica','normal');
-    doc.text('Premissas, método e custo ponto a ponto na página seguinte.',M,ey);
-
-    doc.addPage();
-    headerBar('Premissas e custo por ponto',campaign);
-    ey=40;
-    doc.setFontSize(12); doc.setTextColor(15,23,42); doc.setFont('helvetica','bold');
-    doc.text('Premissas do cálculo',M,ey); ey+=7;
-    doc.setFontSize(9.5);
-    energyPremissas(et.par).forEach(function(r){
-      doc.setFont('helvetica','bold'); doc.setTextColor(100,116,139);
-      doc.text(r[0],M,ey);
-      doc.setFont('helvetica','normal'); doc.setTextColor(15,23,42);
-      doc.text(r[1],W-M,ey,{align:'right'}); ey+=6;
-    });
-    ey+=3;
-    doc.setFontSize(9); doc.setTextColor(71,85,105);
-    var noteLines=doc.splitTextToSize(ENERGY_NOTE,W-2*M);
-    doc.text(noteLines,M,ey); ey+=noteLines.length*4.2+7;
-    doc.setFontSize(12); doc.setTextColor(15,23,42); doc.setFont('helvetica','bold');
-    doc.text('Custo por ponto',M,ey); ey+=4;
-    function costHead(yy){
-      doc.setFillColor(15,23,42); doc.rect(M,yy,W-2*M,8,'F');
-      doc.setTextColor(251,191,36); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
-      doc.text('ETIQ.',M+2,yy+5.4); doc.text('ORIFÍCIO',M+24,yy+5.4);
-      doc.text('VAZÃO',M+52,yy+5.4); doc.text('POTÊNCIA',M+88,yy+5.4);
-      doc.text('CUSTO/MÊS',W-M-2,yy+5.4,{align:'right'});
-      return yy+8;
-    }
-    ey=costHead(ey);
-    et.ranking.forEach(function(r,i){
-      if(ey+8>H-16){ doc.addPage(); headerBar('Custo por ponto (continuação)',campaign); ey=costHead(36); }
-      if(i%2===0){ doc.setFillColor(241,245,249); doc.rect(M,ey,W-2*M,8,'F'); }
-      doc.setTextColor(15,23,42); doc.setFontSize(10);
-      doc.setFont('helvetica','bold'); doc.text(String(r.p.etiqueta),M+2,ey+5.6);
-      doc.setFont('helvetica','normal');
-      doc.text(fmtNum(r.c.orif,1)+' mm',M+24,ey+5.6);
-      doc.text(fmtFlowH(r.c.flow),M+52,ey+5.6);
-      doc.text(fmtNum(r.c.kw,2)+' kW',M+88,ey+5.6);
-      doc.setFont('helvetica','bold');
-      doc.text(r.c.custoMes!=null?fmtBRL(r.c.custoMes):'—',W-M-2,ey+5.6,{align:'right'});
-      ey+=8;
     });
   }
 
@@ -3227,7 +3278,6 @@ function buildPdf(list){
       rows.push(['Orifício equivalente',fmtNum(calc.orif,1)+' mm']);
       rows.push(['Vazão perdida (estimativa)',fmtFlowHL(calc.flow)]);
       rows.push(['Potência desperdiçada',fmtNum(calc.kw,2)+' kW']);
-      if(calc.custoMes!=null) rows.push(['Custo estimado',fmtBRL(calc.custoMes)+'/mês · '+fmtBRL(calc.custoAno)+'/ano']);
     }
     if(p.inspetor) rows.push(['Inspetor',p.inspetor]);
     rows.forEach(function(r,i){
@@ -3286,7 +3336,10 @@ document.addEventListener('DOMContentLoaded',function(){
   $('f-inspetor').value=state.inspetor||'';
   $('f-etiqueta').value=pad2(state.nextSeq||1);
   fillEnergyInputs();
-  setSev('Médio'); syncTag(); renderPath(); renderKpis(); renderColetas();
+  setSev(''); syncTag(); renderPath(); renderKpis(); renderColetas();
+  ['f-etiqueta','f-os','f-rota'].forEach(function(id){
+    $(id).addEventListener('input',function(){ this.classList.remove('field-err'); });
+  });
   $('photoCam').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('photoGal').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('importFile').addEventListener('change',function(){ importBackup(this.files[0]); this.value=''; });
