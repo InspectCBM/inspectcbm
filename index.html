@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v5.4</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v5.6</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -124,6 +124,9 @@
         </button>
         <button id="btn-tab-relatorio" onclick="switchTab('relatorio')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-file-pdf mr-1 text-amber-400 text-[11px] lg:text-[10px]"></i> Laudo Técnico
+        </button>
+        <button id="btn-tab-laudos" onclick="switchTab('laudos')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
+          <i class="fa-solid fa-clock-rotate-left mr-1 text-amber-400 text-[11px] lg:text-[10px]"></i> Laudos Salvos
         </button>
         <button id="btn-tab-individual" onclick="switchTab('individual')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-file-lines mr-1 text-rose-400 text-[11px] lg:text-[10px]"></i> Laudo Individual
@@ -807,17 +810,21 @@
           </table>
         </div>
       </div>
+    </div>
+
+
+    <!-- SEÇÃO: LAUDOS SALVOS -->
+    <div id="tab-laudos" class="hidden space-y-6">
       <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-6 border border-slate-800 shadow-2xl space-y-4 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-1 h-full bg-amber-500"></div>
         <h3 class="text-xs font-bold text-amber-400 uppercase tracking-widest flex items-center font-mono">
-          <i class="fa-solid fa-clock-rotate-left mr-2 text-sm"></i> Histórico de Relatórios & Laudos Salvos na Nuvem
+          <i class="fa-solid fa-clock-rotate-left mr-2 text-sm"></i> Laudos Salvos na Nuvem
         </h3>
-        <div id="saved-laudos-list" class="space-y-2.5 max-h-60 overflow-y-auto">
+        <div id="saved-laudos-list" class="space-y-2.5">
           <p class="text-xs text-slate-500 italic">Nenhum laudo salvo no histórico ainda.</p>
         </div>
       </div>
     </div>
-
 
     <style>
       #tab-individual > div { border-radius: 28px; }
@@ -1186,6 +1193,7 @@
       const dashTab = document.getElementById('tab-dashboard');
       const relTab = document.getElementById('tab-relatorio');
       const indTab = document.getElementById('tab-individual');
+      const laudosTab = document.getElementById('tab-laudos');
       const fabTab = document.getElementById('tab-fabricas');
       
       const btnSup = document.getElementById('btn-tab-supervisorio');
@@ -1193,6 +1201,7 @@
       const btnDash = document.getElementById('btn-tab-dashboard');
       const btnRel = document.getElementById('btn-tab-relatorio');
       const btnInd = document.getElementById('btn-tab-individual');
+      const btnLaudos = document.getElementById('btn-tab-laudos');
       const btnFab = document.getElementById('btn-tab-fabricas');
       
       if (supTab) supTab.classList.add('hidden');
@@ -1200,6 +1209,7 @@
       if (dashTab) dashTab.classList.add('hidden');
       if (relTab) relTab.classList.add('hidden');
       if (indTab) indTab.classList.add('hidden');
+      if (laudosTab) laudosTab.classList.add('hidden');
       if (fabTab) fabTab.classList.add('hidden');
       
       const defaultBtnClass = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0";
@@ -1208,6 +1218,7 @@
       if (btnDash) btnDash.className = defaultBtnClass;
       if (btnRel) btnRel.className = defaultBtnClass;
       if (btnInd) btnInd.className = defaultBtnClass;
+      if (btnLaudos) btnLaudos.className = defaultBtnClass;
       if (btnFab) btnFab.className = defaultBtnClass;
       
       let activeBtn = null;
@@ -1239,6 +1250,12 @@
           activeBtn = btnRel;
         }
         renderRelatorioTab();
+      } else if(tab === 'laudos') {
+        if (laudosTab) laudosTab.classList.remove('hidden');
+        if (btnLaudos) {
+          btnLaudos.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-amber-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
+          activeBtn = btnLaudos;
+        }
         fetchSavedLaudosHistory();
       } else if(tab === 'individual') {
         if (indTab) indTab.classList.remove('hidden');
@@ -1272,6 +1289,8 @@
       if (relTab && !relTab.classList.contains('hidden')) return 'relatorio';
       const indTab = document.getElementById('tab-individual');
       if (indTab && !indTab.classList.contains('hidden')) return 'individual';
+      const laudosTab = document.getElementById('tab-laudos');
+      if (laudosTab && !laudosTab.classList.contains('hidden')) return 'laudos';
       if (fabTab && !fabTab.classList.contains('hidden')) return 'fabricas';
       return 'form';
     }
@@ -1280,7 +1299,8 @@
       const active = getActiveTabId();
       if (active === 'supervisorio') renderSupervisorioTab();
       else if (active === 'dashboard') { renderDashboard(); fetchSavedPreLaudosHistory(); }
-      else if (active === 'relatorio') { renderRelatorioTab(); fetchSavedLaudosHistory(); }
+      else if (active === 'relatorio') { renderRelatorioTab(); }
+      else if (active === 'laudos') { fetchSavedLaudosHistory(); }
       else if (active === 'individual') { renderLaudoIndividualTab(false); }
       else if (active === 'fabricas') { renderFabricasTab(); }
     }
@@ -2351,6 +2371,8 @@
       if (confirmed) {
         defaultTagMap[rota].splice(index, 1);
         if (!deletedTags.includes(tagToRemove)) deletedTags.push(tagToRemove);
+        const _k = routeTagKey(currentFabrica, rota, tagToRemove);
+        if (!deletedRouteTags.includes(_k)) deletedRouteTags.push(_k);
         await saveConfigToCloud();
         try {
           await db.collection("inspectcbm_tags").doc(String(tagToRemove).replace(/\//g, "_")).delete();
@@ -3820,7 +3842,7 @@
         syncRelResponsavelTecnico(laudo.responsavelTecnico);
       }
       relatorioAnalysisState = JSON.parse(JSON.stringify(laudo.state || {}));
-      renderRelatorioTab();
+      switchTab('relatorio');
       showToast("Laudo carregado com sucesso!", "success");
     }
 
