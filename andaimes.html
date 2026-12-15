@@ -361,6 +361,26 @@
   .sh-obs{margin-top:4cqw}
   .sh-obs .l{font-size:2.1cqw;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:1.4cqw}
   .sh-obs .v{font-size:2.5cqw;color:#1e293b;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+  /* Folha dos pontos (v2.4): 2 etiquetas por página, foto grande e só
+     4 dados embaixo dela; faixa laranja grossa separa os pontos. */
+  .sh-head.compact{padding:2.4cqw 6cqw 1.9cqw}
+  .sh-head.compact .t{font-size:3.2cqw}
+  .sh-head.compact .s{font-size:1.9cqw;margin-top:.5cqw}
+  .sh-points{flex:1;display:flex;flex-direction:column;min-height:0}
+  .sh-point{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:2.6cqw 6cqw 2cqw}
+  .sh-point + .sh-point{border-top:1.5cqw solid #ea580c;box-shadow:inset 0 .38cqw 0 #7c2d12}
+  .sh-point .etq{font-size:4.1cqw;font-weight:800;line-height:1.15;color:#0f172a}
+  .sh-steps{display:flex;flex-wrap:wrap;align-items:center;gap:1.1cqw 1.4cqw;margin-top:1.5cqw}
+  .sh-step{font-size:2.75cqw;font-weight:800;line-height:1.2;background:#fff7ed;color:#7c2d12;
+           border:1px solid #fdba74;border-radius:1.1cqw;padding:.75cqw 1.7cqw;word-break:break-word}
+  .sh-step.last{background:#f59e0b;border-color:#f59e0b;color:#020617}
+  .sh-steps .arr{font-size:3cqw;font-weight:800;color:#ea580c}
+  .sh-point .sh-ref{margin-top:1.4cqw;font-size:2.35cqw}
+  .sh-point .sh-photo{flex:1;min-height:0;height:auto;margin-top:2cqw;padding:1cqw}
+  .sh-infos{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6cqw;margin-top:2cqw}
+  .sh-info{background:#f8fafc;border-top:.65cqw solid #f59e0b;padding:1.3cqw 1.6cqw 1.5cqw;min-width:0}
+  .sh-info .l{font-size:1.75cqw;font-weight:800;color:#64748b;text-transform:uppercase;line-height:1.3}
+  .sh-info .v{font-size:2.9cqw;font-weight:800;color:#0f172a;line-height:1.25;margin-top:.5cqw;word-break:break-word}
   .toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
          z-index:90;background:#0f172a;border:1px solid rgba(245,158,11,.5);color:#fde68a;font-weight:700;font-size:13.5px;
          padding:13px 18px;border-radius:13px;box-shadow:0 20px 45px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
@@ -397,7 +417,7 @@
         <div>
           <h1>Mondelez <span class="amb">AIRScan</span>
             <span class="live"><span class="dot"></span>Caça-Vazamentos</span>
-            <span class="ver">v2.3 HTML</span>
+            <span class="ver">v2.7 HTML</span>
             <span class="cloud" id="cloudStatus" data-state="conectando" role="status" aria-live="polite" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span>
           </h1>
         </div>
@@ -503,6 +523,7 @@
           Da galeria
           <input type="file" id="photoGal" accept="image/*" aria-label="Escolher foto da galeria">
         </label>
+        <button type="button" class="btn" id="btnRotatePhoto" onclick="rotatePhoto()" style="display:none">Girar foto 90°</button>
         <button type="button" class="btn danger" id="btnRemovePhoto" onclick="removePhoto()" style="display:none">Remover foto</button>
       </div>
     </div>
@@ -702,7 +723,7 @@
   </div>
   <div class="card">
     <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/></svg>3. Gerar relatório</h2>
-    <p class="hint">Capa, resumo, energia e custo com o ranking dos 5 maiores desperdícios e 1 folha por ponto — tudo em fundo branco. Ao gerar, o relatório completo aparece logo abaixo.</p>
+    <p class="hint">Capa, energia e custo com o ranking dos 5 maiores desperdícios, resumo da rota e os pontos 2 por folha — caminho até o vazamento, foto grande e só data, pressão, ultrassom e orifício embaixo dela, tudo em fundo branco. Ao gerar, o relatório completo aparece logo abaixo.</p>
     <div class="grid g4" style="margin-bottom:16px">
       <div><label class="fl" for="r-os">OS do plano de preditiva</label><input type="text" id="r-os" autocomplete="off" placeholder="Nº da OS" oninput="syncOS('r-os')"></div>
       <div><label class="fl" for="r-rota">Rota</label><input type="text" id="r-rota" list="rotaSugestoes" placeholder="Ex.: Balas e Gomas" oninput="syncRota('r-rota')"></div>
@@ -743,7 +764,7 @@
 </section>
 </main>
 
-<footer>Mondelez AIRScan v2.3 · cálculo de energia em aba própria · relatório em fundo branco · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
+<footer>Mondelez AIRScan v2.7 · cálculo de energia em aba própria · relatório em fundo branco, 2 pontos por folha · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -759,6 +780,21 @@
    aba própria (Cálculo), fora do Relatório; relatório sem a página de
    premissas/custo por ponto, ranking só com os 5 maiores e todas as
    páginas em fundo branco com letra escura, como o InspectCBM.
+   v2.4: folha do ponto enxuta para o manutentor achar o vazamento —
+   etiqueta em destaque, caminho destrinchado nível a nível, foto grande
+   e só data da coleta, pressão da rede, leitura do ultrassom e orifício
+   equivalente embaixo da foto; 2 pontos por página, separados por faixa
+   laranja, na prévia e no PDF.
+   v2.5: capa do relatório sem as linhas de abertos (aguardando reparo)
+   e reparados, na prévia e no PDF; situação dos pontos segue nas
+   outras telas.
+   v2.6: página de energia e custo (com o ranking dos 5 maiores) vem
+   logo após a capa, antes do resumo da rota, na prévia e no PDF;
+   sem cálculo, ela não aparece e o resumo segue após a capa.
+   v2.7: botão de girar a foto do ponto 90° (na coleta e ao editar);
+   reabrir coleta concluída preserva pontos, OS, rota e cálculo —
+   meta vazia nunca sobrescreve meta preenchida, nem na nuvem;
+   PDF de um ponto só a partir da aba Pontos (folha enxuta v2.4).
    Cópia local (localStorage) para coletar offline; sincroniza ao
    voltar a internet. */
 var LS_KEY = 'airscan_html_v1';
@@ -982,7 +1018,7 @@ function configPayload(){
     energy:normalizeEnergy(state.energy), nextSeq:state.nextSeq||1,
     deletedNodes:(state.deletedNodes||[]).slice()
       .sort(function(a,b){return String(a.id)<String(b.id)?-1:1;}),
-    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.3'
+    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.7'
   };
 }
 function configHashOf(payload){
@@ -1060,6 +1096,8 @@ function cloudPush(){
     var tombC={};
     (state.deletedColetas||[]).forEach(function(d){ tombC[d.id]=Math.max(tombC[d.id]||0,d.at||0); });
     (state.coletas||[]).forEach(function(c){
+      if(c.placeholder) return;   /* sessão vazia aguardando a nuvem: não sobrescreve nada */
+      backfillColetaMeta(c);
       var clean=cleanColeta(c), h=stableStringify(clean);
       if(cloud.syncedColetaHash[c.id]===h) return;
       if(tombC[c.id]) return;                                   /* excluída: não ressuscita */
@@ -1238,12 +1276,21 @@ function applyRemoteConfig(data){
   /* campos únicos (OS, rota, inspetor, energia, próxima etiqueta):
      vence quem gravou por último */
   if(cloud.remoteConfigAt>(state.configUpdatedAt||0)){
-    state.os=data.os||''; state.rota=data.rota||'';
-    state.inspetor=data.inspetor||'';
-    /* aparelho antigo (v2.0) grava config sem coleta ativa: não apaga a daqui */
-    if(data.activeColetaId!==undefined) state.activeColetaId=data.activeColetaId||null;
+    /* campo vazio vindo da nuvem não apaga o preenchido neste aparelho
+       (ex.: outro aparelho começou coleta nova e zerou o topo) */
+    if(data.os) state.os=data.os;
+    if(data.rota) state.rota=data.rota;
+    if(data.inspetor) state.inspetor=data.inspetor;
+    /* aparelho antigo (v2.0) grava config sem coleta ativa: não apaga a daqui;
+       idem coleta ativa local com pontos: null da nuvem não desativa */
+    if(data.activeColetaId) state.activeColetaId=data.activeColetaId;
+    else if(data.activeColetaId!==undefined){
+      var localActive=coletaById(state.activeColetaId);
+      if(!localActive || localActive.status==='concluida' ||
+         !pointsOfColeta(localActive.id).length) state.activeColetaId=null;
+    }
     if(data.energy) state.energy=normalizeEnergy(data.energy);
-    if(data.nextSeq) state.nextSeq=data.nextSeq;
+    if(data.nextSeq) state.nextSeq=Math.max(state.nextSeq||1,data.nextSeq);
     state.configUpdatedAt=cloud.remoteConfigAt;
     var active=document.activeElement&&document.activeElement.id;
     if(!/^e-/.test(active||'')) fillEnergyInputs();
@@ -1383,9 +1430,17 @@ function applyRemoteColetas(docs){
       changed=true; return;
     }
     var localDirty=cloud.syncedColetaHash[id]!==stableStringify(cleanColeta(local));
-    if(rt>(local.updatedAt||0) || (rt===(local.updatedAt||0) && !localDirty)){
-      Object.assign(local,remote);
-      cloud.syncedColetaHash[id]=stableStringify(cleanColeta(local));
+    if(local.placeholder || rt>(local.updatedAt||0) ||
+       (rt===(local.updatedAt||0) && !localDirty) ||
+       (!(remote.rota||'').trim() && (local.rota||'').trim()) ||
+       (!(remote.os||'').trim() && (local.os||'').trim())){
+      /* mescla sem perda: meta vazia da nuvem não apaga meta local
+         (e vice-versa); placeholder cede lugar ao documento real */
+      var mergedC=mergeColetaKeepData(local,remote);
+      delete local.placeholder;
+      Object.assign(local,mergedC);
+      backfillColetaMeta(local);
+      cloud.syncedColetaHash[id]=stableStringify(cleanColeta(remote));
       changed=true;
     }
   });
@@ -1733,11 +1788,30 @@ function handlePhoto(file){
 function showPhoto(){
   var img=$('photoImg');
   if(photoData){ img.src=photoData; img.style.display='block'; $('photoPh').style.display='none';
-    $('btnRemovePhoto').style.display=''; }
+    $('btnRemovePhoto').style.display=''; $('btnRotatePhoto').style.display=''; }
   else{ img.removeAttribute('src'); img.style.display='none'; $('photoPh').style.display='';
-    $('btnRemovePhoto').style.display='none'; }
+    $('btnRemovePhoto').style.display='none'; $('btnRotatePhoto').style.display='none'; }
 }
 function removePhoto(){ photoData=''; showPhoto(); }
+function rotatePhoto(){
+  /* Gira a foto do ponto 90° no sentido horário e já guarda girada:
+     a prévia, o ponto salvo e o PDF saem na posição certa. Vale para
+     foto recém-tirada/escolhida e para foto de ponto já salvo em edição. */
+  if(!photoData) return;
+  var img=new Image();
+  img.onload=function(){
+    var c=document.createElement('canvas');
+    c.width=img.naturalHeight; c.height=img.naturalWidth;
+    var ctx=c.getContext('2d');
+    ctx.translate(c.width/2,c.height/2); ctx.rotate(Math.PI/2);
+    ctx.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2);
+    photoData=c.toDataURL('image/jpeg',0.85);
+    showPhoto();
+    toast('Foto girada 90°. Toque de novo para girar mais.');
+  };
+  img.onerror=function(){ toast('Não consegui girar essa foto.'); };
+  img.src=photoData;
+}
 
 /* ---------- Coleta ---------- */
 function setSev(v){
@@ -1871,6 +1945,7 @@ function editPoint(id){
   if(!p.coletaId) ensureLegacyColeta(true);
   var pc=coletaById(p.coletaId);
   if(pc){
+    backfillColetaMeta(pc);
     if(pc.status==='concluida'){ pc.status='andamento'; pc.concludedAt=null; }
     pc.updatedAt=Date.now();
     state.activeColetaId=pc.id; reportColetaId=pc.id;
@@ -1972,10 +2047,44 @@ function ensureLegacyColeta(fromCloud){
   if(!fromCloud) persist();
   return c;
 }
+function backfillColetaMeta(c){
+  /* Completa rota/OS/inspetor vazios da coleta a partir dos pontos dela
+     (cada ponto guarda rota/OS/inspetor). Nunca apaga valor preenchido. */
+  if(!c) return c;
+  var pts=pointsOfColeta(c.id);
+  if(!c.rota){ var pr=pts.filter(function(p){return p.rota||p.campanha;})[0];
+    if(pr) c.rota=pr.rota||pr.campanha; }
+  if(!c.os){ var po=pts.filter(function(p){return p.os;})[0]; if(po) c.os=po.os; }
+  if(!c.inspetor){ var pi=pts.filter(function(p){return p.inspetor;})[0];
+    if(pi) c.inspetor=pi.inspetor; }
+  c.nextSeq=Math.max(c.nextSeq||1,coletaNextSeq(c));
+  return c;
+}
+function mergeColetaKeepData(local,remote){
+  /* Mescla de coleta sem perda: campo vazio (rota/OS/inspetor) nunca
+     sobrescreve campo preenchido, venha de onde vier — aparelho com
+     estado vazio, placeholder ou cópia antiga. Status/conclusão vêm
+     do registro mais novo; nextSeq e createdAt nunca regridem. */
+  var newer=(remote.updatedAt||0)>=(local.updatedAt||0)?remote:local;
+  var out=Object.assign({},local,remote);
+  ['rota','os','inspetor'].forEach(function(k){
+    out[k]=(newer[k]||'').trim()?newer[k]:(local[k]||remote[k]||'');
+  });
+  out.status=newer.status; out.concludedAt=newer.concludedAt||null;
+  out.nextSeq=Math.max(local.nextSeq||1,remote.nextSeq||1);
+  var created=[local.createdAt,remote.createdAt].filter(function(t){return t>0;});
+  out.createdAt=created.length?Math.min.apply(null,created):0;
+  out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
+  out.legada=!!(local.legada||remote.legada);
+  return out;
+}
 function syncActiveColetaMeta(){
   var c=coletaById(state.activeColetaId);
   if(!c || c.status==='concluida') return;
-  c.rota=state.rota||''; c.os=state.os||''; c.inspetor=state.inspetor||'';
+  /* campo do topo vazio não apaga a meta já salva da coleta */
+  if(state.rota) c.rota=state.rota;
+  if(state.os) c.os=state.os;
+  if(state.inspetor) c.inspetor=state.inspetor;
   c.updatedAt=Date.now();
   renderActiveColeta();
   if($('pane-coletas') && $('pane-coletas').classList.contains('on')) renderColetas();
@@ -1992,9 +2101,13 @@ function ensureActiveColeta(){
   if(state.activeColetaId && !c){
     /* a coleta ativa veio da nuvem (config) mas o documento dela ainda
        não chegou: cria a sessão com o mesmo id, sem perder o vínculo */
+    /* placeholder: updatedAt 0 e marca própria — ele NUNCA sobe para a
+       nuvem nem vence o documento real da coleta quando ele chegar;
+       sem isso, uma sessão vazia com data nova apagava rota/OS da
+       coleta concluída ao reabrir em outro aparelho/aba. */
     c={id:state.activeColetaId,rota:state.rota||'',os:state.os||'',
        inspetor:state.inspetor||'',status:'andamento',createdAt:Date.now(),
-       updatedAt:Date.now(),concludedAt:null,nextSeq:state.nextSeq||1};
+       updatedAt:0,concludedAt:null,nextSeq:state.nextSeq||1,placeholder:true};
     state.coletas.push(c);
     return c;
   }
@@ -2031,8 +2144,12 @@ function clearDraftForm(){
   $('savedBanner').classList.remove('on'); warn('');
 }
 function setTopFieldsFromColeta(c){
-  state.rota=c.rota||''; state.os=c.os||'';
+  backfillColetaMeta(c);
+  state.rota=c.rota||state.rota||''; state.os=c.os||state.os||'';
   state.inspetor=c.inspetor||state.inspetor||'';
+  if(!c.rota && state.rota) c.rota=state.rota;
+  if(!c.os && state.os) c.os=state.os;
+  if(!c.inspetor && state.inspetor) c.inspetor=state.inspetor;
   $('f-rota').value=state.rota; $('r-rota').value=state.rota;
   $('f-os').value=state.os; $('r-os').value=state.os;
   $('f-inspetor').value=state.inspetor; $('r-inspetor').value=state.inspetor;
@@ -2095,16 +2212,23 @@ function concluirColeta(id,irParaLista){
 }
 function continuarColeta(id){
   var c=coletaById(id); if(!c) return;
+  /* Reabrir só muda o status: pontos, rota, OS, inspetor e etiqueta
+     seguem exatamente como estavam salvos (meta completada a partir
+     dos pontos se algum campo estiver vazio). Nada é limpo aqui —
+     clearDraftForm abaixo limpa só o formulário do próximo ponto. */
+  backfillColetaMeta(c);
   var reabriu=c.status==='concluida';
   c.status='andamento'; c.concludedAt=null; c.updatedAt=Date.now();
+  delete c.placeholder;
   state.activeColetaId=c.id; reportColetaId=c.id;
   setTopFieldsFromColeta(c);
   state.nextSeq=coletaNextSeq(c);
   $('f-data').value=todayIso();
   clearDraftForm();
   $('f-etiqueta').value=pad2(state.nextSeq); syncTag(); renderPath(); renderKpis();
+  renderColetas(); renderPoints(); renderReport();
   persist(); switchTab('coleta');
-  toast((reabriu?'Coleta reaberta. ':'Continuando a coleta. ')+
+  toast((reabriu?'Coleta reaberta, com tudo que já estava salvo. ':'Continuando a coleta. ')+
         pointsOfColeta(c.id).length+' ponto(s) já coletados; próxima etiqueta: '+
         pad2(state.nextSeq)+'.',5200);
 }
@@ -2270,6 +2394,7 @@ function pointCard(p,actions){
       '<button type="button" class="btn small" onclick="editPoint(\''+p.id+'\')">Editar</button>'+
       '<button type="button" class="btn small" onclick="toggleStatus(\''+p.id+'\')">'+
         (p.status==='reparado'?'Reabrir':'Marcar reparado')+'</button>'+
+      '<button type="button" class="btn small amber" onclick="gerarPdfPonto(\''+p.id+'\')">PDF deste ponto</button>'+
       '<button type="button" class="btn small danger" onclick="deletePoint(\''+p.id+'\',this)">Excluir</button></div>';
   }
   return html+'</div></article>';
@@ -2573,6 +2698,7 @@ function downloadApp(){
   var formWarn=clone.querySelector('#formWarn'); if(formWarn){ formWarn.textContent=''; formWarn.className='warn'; }
   var ph=clone.querySelector('#photoPh'); if(ph) ph.style.display='';
   var rmPhoto=clone.querySelector('#btnRemovePhoto'); if(rmPhoto) rmPhoto.style.display='none';
+  var rotPhoto=clone.querySelector('#btnRotatePhoto'); if(rotPhoto) rotPhoto.style.display='none';
   var toastEl=clone.querySelector('#toast'); if(toastEl){ toastEl.textContent=''; toastEl.className='toast'; }
   var cloudEl=clone.querySelector('#cloudStatus');
   if(cloudEl){ cloudEl.textContent='Nuvem: conectando…'; cloudEl.setAttribute('data-state','conectando');
@@ -2689,6 +2815,11 @@ function pdfSignature(){
     .concat(reportPoints().map(function(p){
       return [p.id,p.etiqueta,p.os||'',p.status,p.severity,p.pressao,p.db,p.orificio].join(':'); })).join('|');
 }
+function singlePointSignature(p){
+  return 'ponto:'+[p.id,p.etiqueta,p.os||'',p.rota||'',p.status,p.severity,
+    p.pressao,p.db,p.orificio,p.ref||'',(p.path||[]).join('>'),
+    p.photo?p.photo.length:0,JSON.stringify(state.energy||{})].join(':');
+}
 function setPdfStatus(msg,blocked){
   ['pdfStatus','pdfStatus2'].forEach(function(id){
     var el=$(id); if(!el) return;
@@ -2703,7 +2834,11 @@ function readyPdf(){
     $('btnPdf').scrollIntoView({behavior:'smooth',block:'center'});
     return false;
   }
-  if(lastPdf.sig!==pdfSignature()){
+  var sigAtual=lastPdf.singleId
+    ? (function(){ var p=state.points.filter(function(x){return x.id===lastPdf.singleId;})[0];
+        return p?singlePointSignature(p):'sumiu'; })()
+    : pdfSignature();
+  if(lastPdf.sig!==sigAtual){
     setPdfStatus('O relatório mudou depois que o PDF foi gerado (escopo, OS, rota ou pontos). Toque em "Gerar PDF" de novo para atualizar a prévia e o arquivo.',true);
     $('btnPdf').scrollIntoView({behavior:'smooth',block:'center'});
     return false;
@@ -2749,55 +2884,38 @@ function sheetHead(title,sub,hoje){
 function sheetFoot(label){
   return '<div class="sh-foot"><span>MONDELEZ AIRSCAN — CAÇA-VAZAMENTOS</span><span>'+esc(label)+'</span></div>';
 }
-function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os){
+/* Os únicos 4 dados embaixo da foto na folha do ponto (v2.4), iguais na
+   prévia e no PDF. Pressão/orifício vêm do cálculo quando há; sem
+   cálculo, vale o que foi digitado no ponto; sem nada, travessão. */
+function pointSheetInfo(p,par){
+  var calc=pointCalc(p,par);
+  var pressao=calc?fmtNum(calc.pressao,1)+' bar'
+    :(p.pressao!=null&&p.pressao!==''?String(p.pressao).replace('.',',')+' bar':'—');
+  var ultra=(p.db!=null&&p.db!=='')?String(p.db).replace('.',',')+' dB':(p.leitura||'—');
+  var orif=calc?fmtNum(calc.orif,1)+' mm'
+    :(p.orificio!=null&&p.orificio!==''?String(p.orificio).replace('.',',')+' mm':'—');
+  return [['Data da coleta',fmtDate(p.data)],['Pressão da rede',pressao],
+          ['Leitura do ultrassom',ultra],['Orifício equivalente',orif]];
+}
+function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os,single){
   var sheets=[];
   var et=energyTotals(list);
   var coverRows=[['OS do plano de preditiva',os||'—'],
     ['Pontos no relatório',String(list.length)],
-    ['Abertos (aguardando reparo)',String(open)],
-    ['Reparados',String(list.length-open)],
     ['Grandes / médios / pequenos',bySev.Grande+' / '+bySev['Médio']+' / '+bySev.Pequeno],
     ['Responsável',inspetor||'—'],['Emissão',hoje]];
-  if(et.calc&&et.custoAno!=null) coverRows.splice(5,0,
+  if(et.calc&&et.custoAno!=null) coverRows.splice(3,0,
     ['Custo estimado dos vazamentos',fmtBRL(et.custoAno)+'/ano']);
-  sheets.push({cap:'Capa',html:'<div class="sheet"><div class="sh-cover">'+
+  if(!single) sheets.push({cap:'Capa',html:'<div class="sheet"><div class="sh-cover">'+
     '<div class="brand2">MONDELEZ &bull; PLANTA CURITIBA</div><div class="big">AIRScan</div>'+
     '<div class="sub">Caça-vazamentos de ar comprimido por ultrassom</div><div class="bar"></div>'+
     '<div class="camp">'+esc(rota)+'</div><div class="rows">'+
     coverRows.map(function(r){ return '<div class="row"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+'</span></div>'; }).join('')+
     '</div><div class="sys">SUPERVISORY &amp; CONDITION MONITORING SYSTEM</div></div></div>'});
 
-  /* Resumo + lista geral, quebrando em folhas como no PDF */
-  var chunks=[], cur=[], used=0, firstCap=Math.max(10,24-Object.keys(byRoot).length*1.7);
-  list.forEach(function(p){
-    var lines=Math.max(1,Math.ceil(((p.path||[]).join('  >  ')).length/50));
-    var cost=lines*1.15+1;
-    var cap=chunks.length?34:firstCap;
-    if(cur.length && used+cost>cap){ chunks.push(cur); cur=[]; used=0; }
-    cur.push(p); used+=cost;
-  });
-  if(cur.length||!chunks.length) chunks.push(cur);
-  chunks.forEach(function(chunk,ci){
-    var body='';
-    if(ci===0){
-      body+='<div class="sh-h">Pontos por fábrica / área</div>'+
-        Object.keys(byRoot).sort().map(function(r){
-          return '<div class="sh-sumrow"><span>'+esc(r)+'</span><b>'+byRoot[r]+'</b></div>'; }).join('')+
-        '<div class="sh-h" style="margin-top:5cqw">Lista geral de pontos</div>';
-    }
-    body+='<div class="sh-table"><div class="sh-thead"><span>ETIQ.</span><span>CAMINHO ATÉ O VAZAMENTO</span><span>TAM.</span><span>SITUAÇÃO</span></div>'+
-      chunk.map(function(p,i){
-        return '<div class="sh-trow'+(i%2===0?' alt':'')+'"><span class="et">'+esc(p.etiqueta)+'</span>'+
-          '<span>'+esc((p.path||[]).join('  >  '))+'</span>'+
-          '<span class="sev" style="color:'+sevColor(p.severity)+'">'+esc(String(p.severity).toUpperCase())+'</span>'+
-          '<span class="st" style="color:'+(p.status==='reparado'?'#64748b':'#0891b2')+'">'+(p.status==='reparado'?'REPARADO':'ABERTO')+'</span></div>';
-      }).join('')+'</div>';
-    sheets.push({cap:ci===0?'Resumo e lista geral':'Lista geral (continuação)',
-      html:'<div class="sheet">'+sheetHead(ci===0?'Resumo da rota':'Lista geral de pontos',rota,hoje)+
-        '<div class="sh-body">'+body+'</div>'+sheetFoot('Resumo')+'</div>'});
-  });
-
-  if(et.calc){
+  /* Energia e custo logo após a capa (v2.6), antes do resumo;
+     sem cálculo, a página não aparece e o resumo vem após a capa. */
+  if(et.calc && !single){
     var erows=[['Vazão perdida total',fmtFlowHL(et.flow)],
       ['Potência desperdiçada',fmtNum(et.kw,2)+' kW'],
       ['Energia com vazamentos',fmtNum(et.kwhAno,0)+' kWh/ano']];
@@ -2829,38 +2947,63 @@ function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os){
         '<div class="sh-body">'+ebody+'</div>'+sheetFoot('Energia e custo')+'</div>'});
   }
 
+  /* Resumo + lista geral, quebrando em folhas como no PDF */
+  var chunks=[], cur=[], used=0, firstCap=Math.max(10,24-Object.keys(byRoot).length*1.7);
   list.forEach(function(p){
-    var rows=[];
-    if(p.os||os) rows.push(['OS do plano de preditiva',p.os||os]);
-    if(p.rota||p.campanha) rows.push(['Rota',p.rota||p.campanha]);
-    rows=rows.concat([['Tamanho do vazamento',p.severity],['Onde está vazando',p.tipo||'—'],
-      ['Ação recomendada',p.acao||'—'],['Prioridade',p.prioridade||'Normal'],
-      ['Situação',p.status==='reparado'?'Reparado':'Aberto — aguardando reparo'],
-      ['Data da coleta',fmtDate(p.data)]]);
-    var calc=pointCalc(p,et.par);
-    if(calc) rows.push(['Pressão da rede',fmtNum(calc.pressao,1)+' bar']);
-    else if(p.pressao && !semCalculo()) rows.push(['Pressão da rede',String(p.pressao).replace('.',',')+' bar']);
-    if(p.db!=null&&p.db!=='') rows.push(['Leitura do ultrassom',String(p.db).replace('.',',')+' dB']);
-    else if(p.leitura) rows.push(['Leitura do ultrassom',p.leitura]);
-    if(calc){
-      rows.push(['Orifício equivalente',fmtNum(calc.orif,1)+' mm']);
-      rows.push(['Vazão perdida (estimativa)',fmtFlowHL(calc.flow)]);
-      rows.push(['Potência desperdiçada',fmtNum(calc.kw,2)+' kW']);
-    }
-    if(p.inspetor) rows.push(['Inspetor',p.inspetor]);
-    var body='<div class="sh-path">'+esc((p.path||[]).join('  ›  '))+'</div>'+
-      (p.ref?'<div class="sh-ref">Referência: '+esc(p.ref)+'</div>':'')+
-      '<div class="sh-photo">'+(p.photo
-        ? '<img src="'+esc(p.photo)+'" alt="Foto do ponto '+esc(p.etiqueta)+'">'
-        : '<span class="noph">SEM FOTO REGISTRADA</span>')+'</div>'+
-      '<div class="sh-rows compact">'+rows.map(function(r,i){
-        return '<div class="row'+(i%2===0?' alt':'')+'"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1])+'</span></div>';
-      }).join('')+'</div>'+
-      (p.obs?'<div class="sh-obs"><div class="l">Observação</div><div class="v">'+esc(p.obs)+'</div></div>':'');
-    sheets.push({cap:'Etiqueta '+p.etiqueta,
-      html:'<div class="sheet">'+sheetHead('Etiqueta '+p.etiqueta,(p.path||[]).join('  >  '),hoje)+
-        '<div class="sh-body">'+body+'</div>'+sheetFoot('Etiqueta '+p.etiqueta)+'</div>'});
+    var lines=Math.max(1,Math.ceil(((p.path||[]).join('  >  ')).length/50));
+    var cost=lines*1.15+1;
+    var cap=chunks.length?34:firstCap;
+    if(cur.length && used+cost>cap){ chunks.push(cur); cur=[]; used=0; }
+    cur.push(p); used+=cost;
   });
+  if(cur.length||!chunks.length) chunks.push(cur);
+  (single?[]:chunks).forEach(function(chunk,ci){
+    var body='';
+    if(ci===0){
+      body+='<div class="sh-h">Pontos por fábrica / área</div>'+
+        Object.keys(byRoot).sort().map(function(r){
+          return '<div class="sh-sumrow"><span>'+esc(r)+'</span><b>'+byRoot[r]+'</b></div>'; }).join('')+
+        '<div class="sh-h" style="margin-top:5cqw">Lista geral de pontos</div>';
+    }
+    body+='<div class="sh-table"><div class="sh-thead"><span>ETIQ.</span><span>CAMINHO ATÉ O VAZAMENTO</span><span>TAM.</span><span>SITUAÇÃO</span></div>'+
+      chunk.map(function(p,i){
+        return '<div class="sh-trow'+(i%2===0?' alt':'')+'"><span class="et">'+esc(p.etiqueta)+'</span>'+
+          '<span>'+esc((p.path||[]).join('  >  '))+'</span>'+
+          '<span class="sev" style="color:'+sevColor(p.severity)+'">'+esc(String(p.severity).toUpperCase())+'</span>'+
+          '<span class="st" style="color:'+(p.status==='reparado'?'#64748b':'#0891b2')+'">'+(p.status==='reparado'?'REPARADO':'ABERTO')+'</span></div>';
+      }).join('')+'</div>';
+    sheets.push({cap:ci===0?'Resumo e lista geral':'Lista geral (continuação)',
+      html:'<div class="sheet">'+sheetHead(ci===0?'Resumo da rota':'Lista geral de pontos',rota,hoje)+
+        '<div class="sh-body">'+body+'</div>'+sheetFoot('Resumo')+'</div>'});
+  });
+
+  /* Pontos: 2 etiquetas por folha (v2.4). Cada bloco tem só etiqueta,
+     caminho destrinchado nível a nível, referência, foto grande e os
+     4 dados embaixo da foto. */
+  for(var pi=0; pi<list.length; pi+=2){
+    var pair=list.slice(pi,pi+2);
+    var blocks=pair.map(function(p){
+      var steps=(p.path||[]).map(function(nivel,i,arr){
+        return (i?'<span class="arr">›</span>':'')+
+          '<span class="sh-step'+(i===arr.length-1?' last':'')+'">'+esc(nivel)+'</span>';
+      }).join('');
+      return '<div class="sh-point"><div class="etq">Etiqueta '+esc(p.etiqueta)+'</div>'+
+        '<div class="sh-steps">'+steps+'</div>'+
+        (p.ref?'<div class="sh-ref">Referência: '+esc(p.ref)+'</div>':'')+
+        '<div class="sh-photo">'+(p.photo
+          ? '<img src="'+esc(p.photo)+'" alt="Foto do ponto '+esc(p.etiqueta)+'">'
+          : '<span class="noph">SEM FOTO REGISTRADA</span>')+'</div>'+
+        '<div class="sh-infos">'+pointSheetInfo(p,et.par).map(function(r){
+          return '<div class="sh-info"><div class="l">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';
+        }).join('')+'</div></div>';
+    }).join('');
+    var etqs=pair.map(function(p){ return p.etiqueta; }).join(' e ');
+    sheets.push({cap:'Etiqueta'+(pair.length>1?'s ':' ')+etqs,
+      html:'<div class="sheet"><div class="sh-head compact"><div><div class="t">Pontos de vazamento</div>'+
+        '<div class="s">'+esc(rota)+'</div></div><div class="em">EMISSÃO: '+esc(hoje)+'</div></div>'+
+        '<div class="sh-points">'+blocks+'</div>'+
+        sheetFoot('Etiqueta'+(pair.length>1?'s ':' ')+etqs)+'</div>'});
+  }
 
   $('pdfPreview').innerHTML=sheets.map(function(s){
     return '<div class="sheetwrap"><p class="sheetcap">'+esc(s.cap)+'</p>'+s.html+'</div>';
@@ -3041,9 +3184,23 @@ MiniPDF.prototype.output=function(){
 };
 /*__MINIPDF_END__*/
 
-function generatePdf(){
+function gerarPdfPonto(id){
+  /* PDF só deste ponto (folha enxuta v2.4), a partir da aba Pontos:
+     mesma prévia + Enviar/Baixar do relatório, sem capa/resumo. */
+  var p=state.points.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  var c=p.coletaId?coletaById(p.coletaId):null;
+  if(c) backfillColetaMeta(c);
+  reportColetaId=p.coletaId||null;
+  $('r-os').value=p.os||(c&&c.os)||state.os||'';
+  $('r-rota').value=p.rota||p.campanha||(c&&c.rota)||state.rota||'';
+  $('r-inspetor').value=p.inspetor||(c&&c.inspetor)||state.inspetor||'';
+  switchTab('relatorio');
+  setTimeout(function(){ generatePdf([p],{single:true}); },80);
+}
+function generatePdf(listOverride,opts){
+  opts=opts||{};
   pdfWarn('');
-  var list=reportPoints();
+  var list=listOverride||reportPoints();
   if(!list.length){ pdfWarn('Nenhum ponto neste escopo: colete os pontos primeiro, ou troque o escopo do relatório.'); return; }
   var btn=$('btnPdf'); btn.disabled=true; btn.lastChild.textContent=' Gerando PDF…';
   /* Fotos antigas/importadas que não sejam JPEG são convertidas antes,
@@ -3066,13 +3223,14 @@ function generatePdf(){
       img.src=p.photo;
     });
   })).then(function(){
-    try{ buildPdf(copies); }
+    try{ buildPdf(copies,opts); }
     catch(e){ pdfWarn('Não consegui gerar o PDF: '+e.message+'. Confira se há pontos salvos e tente gerar de novo.'); }
     btn.disabled=false; btn.lastChild.textContent=' Gerar PDF';
   });
 }
 
-function buildPdf(list){
+function buildPdf(list,opts){
+  opts=opts||{}; var single=!!opts.single;
   var doc=new MiniPDF(); /* gerador embutido: funciona offline, sem CDN */
   var W=210,H=297,M=16, rotaTxt=$('r-rota').value.trim(),
       osTxt=$('r-os').value.trim()||$('f-os').value.trim()||state.os||'',
@@ -3105,7 +3263,9 @@ function buildPdf(list){
     doc.text('EMISSÃO: '+hoje,W-M,12,{align:'right'});
   }
 
-  /* Capa branca, no padrão do laudo CBM: letra escura, acentos âmbar/laranja */
+  /* Capa branca, no padrão do laudo CBM: letra escura, acentos âmbar/laranja
+     (PDF de ponto único pula capa, energia e resumo: só a folha do ponto) */
+  if(!single){
   doc.setFillColor(255,255,255); doc.rect(0,0,W,H,'F');
   doc.setFillColor(245,158,11); doc.rect(0,0,5,H,'F');
   doc.setTextColor(180,83,9); doc.setFont('helvetica','bold'); doc.setFontSize(11);
@@ -3118,14 +3278,14 @@ function buildPdf(list){
   doc.setFontSize(12); doc.setTextColor(71,85,105);
   doc.text(doc.splitTextToSize(campaign,W-2*M-8),M+4,96);
   var cy=118;
-  [['OS do plano de preditiva',osTxt||'—'],
+  var coverRowsPdf=[['OS do plano de preditiva',osTxt||'—'],
    ['Pontos no relatório',String(list.length)],
-   ['Abertos (aguardando reparo)',String(open)],
-   ['Reparados',String(list.length-open)],
    ['Grandes / médios / pequenos',bySev.Grande+' / '+bySev['Médio']+' / '+bySev.Pequeno],
    ['Responsável',inspetor||'—'],
-   ['Emissão',hoje]].concat(et.calc&&et.custoAno!=null
-     ? [['Custo estimado dos vazamentos',fmtBRL(et.custoAno)+'/ano']] : []).forEach(function(row){
+   ['Emissão',hoje]];
+  if(et.calc&&et.custoAno!=null) coverRowsPdf.splice(3,0,
+   ['Custo estimado dos vazamentos',fmtBRL(et.custoAno)+'/ano']);
+  coverRowsPdf.forEach(function(row){
     doc.setFontSize(10); doc.setTextColor(100,116,139); doc.setFont('helvetica','normal');
     doc.text(row[0].toUpperCase(),M+4,cy);
     doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(12);
@@ -3135,51 +3295,12 @@ function buildPdf(list){
   });
   doc.setFontSize(8.5); doc.setTextColor(148,163,184); doc.setFont('helvetica','normal');
   doc.text('SUPERVISORY & CONDITION MONITORING SYSTEM',M+4,H-18);
-
-  /* Resumo + lista geral */
-  doc.addPage();
-  headerBar('Resumo da rota',campaign);
-  var y=40;
-  doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(12);
-  doc.text('Pontos por fábrica / área',M,y); y+=7;
-  doc.setFontSize(10.5);
-  Object.keys(byRoot).sort().forEach(function(r){
-    doc.setFont('helvetica','normal'); doc.text(r,M,y);
-    doc.setFont('helvetica','bold'); doc.text(String(byRoot[r]),W-M,y,{align:'right'}); y+=6.5;
-  });
-  y+=5;
-  doc.setFontSize(12); doc.text('Lista geral de pontos',M,y); y+=4;
-  /* cabeçalho da tabela */
-  function tableHead(yy){
-    doc.setFillColor(254,243,199); doc.rect(M,yy,W-2*M,8,'F');
-    doc.setFillColor(245,158,11); doc.rect(M,yy+8,W-2*M,0.7,'F');
-    doc.setTextColor(146,64,14); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
-    doc.text('ETIQ.',M+2,yy+5.4); doc.text('CAMINHO ATÉ O VAZAMENTO',M+18,yy+5.4);
-    doc.text('TAM.',W-M-42,yy+5.4); doc.text('SITUAÇÃO',W-M-22,yy+5.4);
-    return yy+8;
   }
-  y=tableHead(y);
-  list.forEach(function(p,i){
-    var pathTxt=doc.splitTextToSize((p.path||[]).join('  >  '),W-2*M-66);
-    var rh=Math.max(8,pathTxt.length*4.6+3.4);
-    if(y+rh>H-16){ doc.addPage(); headerBar('Lista geral de pontos',campaign); y=tableHead(36); }
-    if(i%2===0){ doc.setFillColor(241,245,249); doc.rect(M,y,W-2*M,rh,'F'); }
-    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(10);
-    doc.text(String(p.etiqueta),M+2,y+5.6);
-    doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
-    doc.text(pathTxt,M+18,y+5.2);
-    doc.setFont('helvetica','bold'); doc.setFontSize(9);
-    doc.setTextColor(p.severity==='Grande'?190:p.severity==='Médio'?180:5,
-                     p.severity==='Grande'?18:p.severity==='Médio'?83:120,
-                     p.severity==='Grande'?60:9);
-    doc.text(p.severity.toUpperCase(),W-M-42,y+5.6);
-    doc.setTextColor(p.status==='reparado'?100:8,p.status==='reparado'?116:145,p.status==='reparado'?139:178);
-    doc.text(p.status==='reparado'?'REPARADO':'ABERTO',W-M-22,y+5.6);
-    y+=rh;
-  });
 
-  /* Energia e custo (só quando há pressão para estimar) */
-  if(et.calc){
+  /* Energia e custo logo após a capa (v2.6), antes do resumo;
+     só quando há pressão para estimar — sem cálculo, o resumo
+     vem logo após a capa. */
+  if(et.calc && !single){
     doc.addPage();
     headerBar('Energia e custo dos vazamentos',campaign);
     var ey=40;
@@ -3233,83 +3354,170 @@ function buildPdf(list){
     });
   }
 
-  /* Uma folha por ponto */
-  list.forEach(function(p){
-    doc.addPage();
-    headerBar('Etiqueta '+p.etiqueta,(p.path||[]).join('  >  '));
-    var yy=38;
-    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(13);
-    var pathLines=doc.splitTextToSize((p.path||[]).join('  ›  '),W-2*M);
-    doc.text(pathLines,M,yy); yy+=pathLines.length*6+3;
-    if(p.ref){ doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(71,85,105);
-      var refLines=doc.splitTextToSize('Referência: '+p.ref,W-2*M);
-      doc.text(refLines,M,yy); yy+=refLines.length*5+3; }
-    /* foto */
-    var boxH=88;
-    doc.setFillColor(241,245,249); doc.roundedRect(M,yy,W-2*M,boxH,3,3,'F');
+  /* Resumo + lista geral */
+  if(!single){
+  doc.addPage();
+  headerBar('Resumo da rota',campaign);
+  var y=40;
+  doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Pontos por fábrica / área',M,y); y+=7;
+  doc.setFontSize(10.5);
+  Object.keys(byRoot).sort().forEach(function(r){
+    doc.setFont('helvetica','normal'); doc.text(r,M,y);
+    doc.setFont('helvetica','bold'); doc.text(String(byRoot[r]),W-M,y,{align:'right'}); y+=6.5;
+  });
+  y+=5;
+  doc.setFontSize(12); doc.text('Lista geral de pontos',M,y); y+=4;
+  /* cabeçalho da tabela */
+  function tableHead(yy){
+    doc.setFillColor(254,243,199); doc.rect(M,yy,W-2*M,8,'F');
+    doc.setFillColor(245,158,11); doc.rect(M,yy+8,W-2*M,0.7,'F');
+    doc.setTextColor(146,64,14); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+    doc.text('ETIQ.',M+2,yy+5.4); doc.text('CAMINHO ATÉ O VAZAMENTO',M+18,yy+5.4);
+    doc.text('TAM.',W-M-42,yy+5.4); doc.text('SITUAÇÃO',W-M-22,yy+5.4);
+    return yy+8;
+  }
+  y=tableHead(y);
+  list.forEach(function(p,i){
+    var pathTxt=doc.splitTextToSize((p.path||[]).join('  >  '),W-2*M-66);
+    var rh=Math.max(8,pathTxt.length*4.6+3.4);
+    if(y+rh>H-16){ doc.addPage(); headerBar('Lista geral de pontos',campaign); y=tableHead(36); }
+    if(i%2===0){ doc.setFillColor(241,245,249); doc.rect(M,y,W-2*M,rh,'F'); }
+    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    doc.text(String(p.etiqueta),M+2,y+5.6);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+    doc.text(pathTxt,M+18,y+5.2);
+    doc.setFont('helvetica','bold'); doc.setFontSize(9);
+    doc.setTextColor(p.severity==='Grande'?190:p.severity==='Médio'?180:5,
+                     p.severity==='Grande'?18:p.severity==='Médio'?83:120,
+                     p.severity==='Grande'?60:9);
+    doc.text(p.severity.toUpperCase(),W-M-42,y+5.6);
+    doc.setTextColor(p.status==='reparado'?100:8,p.status==='reparado'?116:145,p.status==='reparado'?139:178);
+    doc.text(p.status==='reparado'?'REPARADO':'ABERTO',W-M-22,y+5.6);
+    y+=rh;
+  });
+
+  }
+  /* Pontos: 2 etiquetas por folha (v2.4), faixa laranja separando.
+     Cada bloco: etiqueta em destaque, caminho destrinchado nível a
+     nível, referência, foto o maior que couber (sem distorcer) e só
+     data, pressão, ultrassom e orifício embaixo da foto. */
+  var PM=12, PW=W-2*PM;
+  function pointHeader(){
+    doc.setFillColor(255,255,255); doc.rect(0,0,W,17,'F');
+    doc.setFillColor(245,158,11); doc.rect(0,17,W,1.6,'F');
+    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(13.5);
+    doc.text('Pontos de vazamento',PM,8.2);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(100,116,139);
+    var sub=doc.splitTextToSize(campaign,PW-42);
+    doc.text(sub[0]+(sub.length>1?'…':''),PM,14.2);
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(180,83,9);
+    doc.text('EMISSÃO: '+hoje,W-PM,8.2,{align:'right'});
+  }
+  function drawPoint(p,top,bottom){
+    doc.setTextColor(15,23,42); doc.setFont('helvetica','bold'); doc.setFontSize(16);
+    doc.text('Etiqueta '+p.etiqueta,PM,top+6.8);
+    /* caminho destrinchado: uma caixinha por nível, última em âmbar */
+    var niveis=(p.path&&p.path.length)?p.path:['—'];
+    var totalChars=niveis.join('').length;
+    var chipFs=(niveis.length>4||totalChars>64)?10:11;
+    var lh=chipFs*1.18/2.835, padX=3.2, arrowW=5.5, rowGap=2;
+    doc.setFont('helvetica','bold'); doc.setFontSize(chipFs);
+    var chips=niveis.map(function(nivel,i){
+      var lines=doc.splitTextToSize(nivel,PW-2*padX);
+      var w=Math.min(PW,Math.max.apply(null,lines.map(function(l){return doc.textWidthMm(l);})) + 2*padX);
+      return {lines:lines,w:w,h:Math.max(7.6,lines.length*lh+2.6),last:i===niveis.length-1};
+    });
+    var cx=PM, cy=top+9.4, rowH=0;
+    chips.forEach(function(ch,i){
+      var need=(cx>PM?arrowW:0)+ch.w;
+      if(cx>PM && cx+need>PM+PW){ cx=PM; cy+=rowH+rowGap; rowH=0; need=ch.w; }
+      if(cx>PM){
+        doc.setTextColor(234,88,12); doc.setFontSize(13);
+        doc.text('›',cx+arrowW/2,cy+ch.h/2+1.6,{align:'center'});
+        doc.setFontSize(chipFs); cx+=arrowW;
+      }
+      if(ch.last){ doc.setFillColor(245,158,11); doc.setDrawColor(245,158,11); }
+      else{ doc.setFillColor(255,247,237); doc.setDrawColor(253,186,116); }
+      doc.rect(cx,cy,ch.w,ch.h,'B');
+      doc.setTextColor(ch.last?2:124,ch.last?6:45,ch.last?23:18);
+      var ty=cy+(ch.h-ch.lines.length*lh)/2+lh*0.78;
+      ch.lines.forEach(function(l,li){ doc.text(l,cx+padX,ty+li*lh); });
+      cx+=ch.w; rowH=Math.max(rowH,ch.h);
+    });
+    var y=cy+rowH+2.2;
+    if(p.ref){
+      doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(71,85,105);
+      var refLines=doc.splitTextToSize('Referência: '+p.ref,PW);
+      doc.text(refLines,PM,y+4);
+      y+=refLines.length*4.6+2.4;
+    }
+    /* foto grande: ocupa todo o espaço até a faixa dos 4 dados */
+    var infoH=14.5, infoTop=bottom-infoH;
+    var photoTop=y, photoH=Math.max(20,infoTop-2.5-photoTop);
+    doc.setFillColor(241,245,249); doc.rect(PM,photoTop,PW,photoH,'F');
     if(p.photo){
       try{
         var props=doc.getImageProperties(p.photo);
-        var scale=Math.min((W-2*M-6)/props.width,(boxH-6)/props.height);
+        var scale=Math.min((PW-3)/props.width,(photoH-3)/props.height);
         var iw=props.width*scale, ih=props.height*scale;
-        doc.addImage(p.photo,'JPEG',M+(W-2*M-iw)/2,yy+(boxH-ih)/2,iw,ih);
-      }catch(e){ doc.setTextColor(100,116,139); doc.setFontSize(11);
-        doc.text('Foto não pôde ser incorporada',W/2,yy+boxH/2,{align:'center'}); }
+        doc.addImage(p.photo,'JPEG',PM+(PW-iw)/2,photoTop+(photoH-ih)/2,iw,ih);
+      }catch(e){ doc.setTextColor(100,116,139); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+        doc.text('Foto não pôde ser incorporada',W/2,photoTop+photoH/2,{align:'center'}); }
     }else{
       doc.setTextColor(100,116,139); doc.setFont('helvetica','bold'); doc.setFontSize(11);
-      doc.text('SEM FOTO REGISTRADA',W/2,yy+boxH/2,{align:'center'});
+      doc.text('SEM FOTO REGISTRADA',W/2,photoTop+photoH/2,{align:'center'});
     }
-    yy+=boxH+7;
-    var rows=[];
-    if(p.os||osTxt) rows.push(['OS do plano de preditiva',p.os||osTxt]);
-    if(p.rota||p.campanha) rows.push(['Rota',p.rota||p.campanha]);
-    rows=rows.concat([['Tamanho do vazamento',p.severity],
-      ['Onde está vazando',p.tipo||'—'],
-      ['Ação recomendada',p.acao||'—'],
-      ['Prioridade',p.prioridade||'Normal'],
-      ['Situação',p.status==='reparado'?'Reparado':'Aberto — aguardando reparo'],
-      ['Data da coleta',fmtDate(p.data)]]);
-    var calc=pointCalc(p,et.par);
-    if(calc) rows.push(['Pressão da rede',fmtNum(calc.pressao,1)+' bar']);
-    else if(p.pressao && !semCalculo()) rows.push(['Pressão da rede',String(p.pressao).replace('.',',')+' bar']);
-    if(p.db!=null&&p.db!=='') rows.push(['Leitura do ultrassom',String(p.db).replace('.',',')+' dB']);
-    else if(p.leitura) rows.push(['Leitura do ultrassom',p.leitura]);
-    if(calc){
-      rows.push(['Orifício equivalente',fmtNum(calc.orif,1)+' mm']);
-      rows.push(['Vazão perdida (estimativa)',fmtFlowHL(calc.flow)]);
-      rows.push(['Potência desperdiçada',fmtNum(calc.kw,2)+' kW']);
-    }
-    if(p.inspetor) rows.push(['Inspetor',p.inspetor]);
-    rows.forEach(function(r,i){
-      if(i%2===0){ doc.setFillColor(248,250,252); doc.rect(M,yy-4.2,W-2*M,7.2,'F'); }
-      doc.setFontSize(8.5); doc.setTextColor(100,116,139); doc.setFont('helvetica','bold');
-      doc.text(r[0].toUpperCase(),M+2,yy);
-      doc.setFontSize(10); doc.setTextColor(15,23,42); doc.setFont('helvetica','bold');
-      doc.text(String(r[1]),W-M-2,yy,{align:'right'});
-      yy+=7.2;
+    /* só os 4 dados, embaixo da foto */
+    var gap=3, boxW=(PW-3*gap)/4;
+    pointSheetInfo(p,et.par).forEach(function(r,i){
+      var x=PM+i*(boxW+gap);
+      doc.setFillColor(248,250,252); doc.rect(x,infoTop,boxW,infoH,'F');
+      doc.setFillColor(245,158,11); doc.rect(x,infoTop,boxW,0.9,'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(6.8); doc.setTextColor(100,116,139);
+      doc.text(r[0].toUpperCase(),x+2.5,infoTop+5.2);
+      doc.setFontSize(12.5); doc.setTextColor(15,23,42);
+      doc.text(String(r[1]),x+2.5,infoTop+11.4);
     });
-    if(p.obs){
-      yy+=4; doc.setFontSize(9); doc.setTextColor(100,116,139); doc.setFont('helvetica','bold');
-      doc.text('OBSERVAÇÃO',M,yy); yy+=5.5;
-      doc.setFontSize(10.5); doc.setTextColor(30,41,59); doc.setFont('helvetica','normal');
-      doc.text(doc.splitTextToSize(p.obs,W-2*M),M,yy);
+  }
+  for(var qi=0; qi<list.length; qi+=2){
+    var qpair=list.slice(qi,qi+2);
+    if(!(single && qi===0)) doc.addPage();
+    pointHeader();
+    var areaTop=23, areaBottom=H-11;
+    if(qpair.length===1){
+      drawPoint(qpair[0],areaTop,areaBottom);
+    }else{
+      var blockH=(areaBottom-areaTop-4.4)/2, firstBottom=areaTop+blockH;
+      drawPoint(qpair[0],areaTop,firstBottom);
+      doc.setFillColor(234,88,12); doc.rect(0,firstBottom+0.6,W,3.2,'F');
+      doc.setFillColor(124,45,18); doc.rect(0,firstBottom+3.8,W,0.6,'F');
+      drawPoint(qpair[1],firstBottom+4.4,areaBottom);
     }
-  });
+  }
 
   var total=doc.getNumberOfPages();
   for(var i=2;i<=total;i++){ doc.setPage(i); footer(i,total); }
 
   var osFile=osTxt.replace(/[^A-Za-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'');
-  var fname='airscan-relatorio'+(osFile?'-os-'+osFile:'')+'-'+todayIso()+'.pdf';
+  var fname=single
+    ? 'airscan-ponto-etiqueta-'+String(list[0].etiqueta).replace(/[^A-Za-z0-9_-]+/g,'-')+
+      (osFile?'-os-'+osFile:'')+'-'+todayIso()+'.pdf'
+    : 'airscan-relatorio'+(osFile?'-os-'+osFile:'')+'-'+todayIso()+'.pdf';
   var blob=doc.output('blob');
   var file=null;
   try{ file=new File([blob],fname,{type:'application/pdf'}); }catch(e){}
   if(lastPdf && lastPdf.url){ try{ URL.revokeObjectURL(lastPdf.url); }catch(e){} }
   lastPdf={blob:blob,file:file,name:fname,url:URL.createObjectURL(blob),os:osTxt,
-           pages:total,points:list.length,sig:pdfSignature()};
-  renderPreview(list,campaign,inspetor,hoje,bySev,byRoot,open,osTxt);
+           pages:total,points:list.length,
+           singleId:single?list[0].id:null,
+           sig:single?singlePointSignature(state.points.filter(function(x){
+                 return x.id===list[0].id; })[0]||list[0]):pdfSignature()};
+  renderPreview(list,campaign,inspetor,hoje,bySev,byRoot,open,osTxt,single);
   var ready=$('pdfReady');
-  ready.innerHTML='<b>PDF pronto, com prévia na tela:</b> '+list.length+' ponto(s), '+total+' páginas. '+
+  ready.innerHTML='<b>PDF pronto, com prévia na tela:</b> '+
+    (single?'só a etiqueta '+esc(list[0].etiqueta)+', 1 página. '
+           :list.length+' ponto(s), '+total+' páginas. ')+
     'Confira as páginas rolando logo abaixo. Para mandar o arquivo, toque em <b>Enviar PDF</b>; '+
     'o download é a alternativa.'+
     '<div class="btnrow pdfbtns" style="margin-top:12px">'+
