@@ -345,7 +345,7 @@
   .sh-ref{font-size:2.5cqw;color:#475569;margin-top:2cqw;line-height:1.45}
   .sh-photo{height:32cqw;background:#f1f5f9;border-radius:1.4cqw;margin-top:3.2cqw;padding:1.4cqw;
             display:flex;align-items:center;justify-content:center;overflow:hidden}
-  .sh-photo img{width:100%;height:100%;object-fit:contain;display:block}
+  .sh-photo img{width:100%;height:100%;object-fit:cover;display:block}
   .sh-photo .noph{font-size:2.6cqw;font-weight:800;color:#64748b}
   .sh-rows{margin-top:3cqw}
   .sh-rows.compact .row{padding:.78cqw 1cqw}
@@ -361,26 +361,26 @@
   .sh-obs{margin-top:4cqw}
   .sh-obs .l{font-size:2.1cqw;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:1.4cqw}
   .sh-obs .v{font-size:2.5cqw;color:#1e293b;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-  /* Folha dos pontos (v2.4): 2 etiquetas por página, foto grande e só
-     4 dados embaixo dela; faixa laranja grossa separa os pontos. */
+  /* Folha do ponto (v2.8): 1 etiqueta por página, foto bem grande
+     preenchendo o campo inteiro (cover, corte central leve)
+     e só 4 dados embaixo dela, para o mecânico achar o vazamento. */
   .sh-head.compact{padding:2.4cqw 6cqw 1.9cqw}
   .sh-head.compact .t{font-size:3.2cqw}
   .sh-head.compact .s{font-size:1.9cqw;margin-top:.5cqw}
   .sh-points{flex:1;display:flex;flex-direction:column;min-height:0}
-  .sh-point{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:2.6cqw 6cqw 2cqw}
-  .sh-point + .sh-point{border-top:1.5cqw solid #ea580c;box-shadow:inset 0 .38cqw 0 #7c2d12}
-  .sh-point .etq{font-size:4.1cqw;font-weight:800;line-height:1.15;color:#0f172a}
+  .sh-point{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:2.4cqw 4.5cqw 2cqw}
+  .sh-point .etq{font-size:4.4cqw;font-weight:800;line-height:1.15;color:#0f172a}
   .sh-steps{display:flex;flex-wrap:wrap;align-items:center;gap:1.1cqw 1.4cqw;margin-top:1.5cqw}
-  .sh-step{font-size:2.75cqw;font-weight:800;line-height:1.2;background:#fff7ed;color:#7c2d12;
+  .sh-step{font-size:2.6cqw;font-weight:800;line-height:1.2;background:#fff7ed;color:#7c2d12;
            border:1px solid #fdba74;border-radius:1.1cqw;padding:.75cqw 1.7cqw;word-break:break-word}
   .sh-step.last{background:#f59e0b;border-color:#f59e0b;color:#020617}
   .sh-steps .arr{font-size:3cqw;font-weight:800;color:#ea580c}
-  .sh-point .sh-ref{margin-top:1.4cqw;font-size:2.35cqw}
-  .sh-point .sh-photo{flex:1;min-height:0;height:auto;margin-top:2cqw;padding:1cqw}
-  .sh-infos{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6cqw;margin-top:2cqw}
-  .sh-info{background:#f8fafc;border-top:.65cqw solid #f59e0b;padding:1.3cqw 1.6cqw 1.5cqw;min-width:0}
-  .sh-info .l{font-size:1.75cqw;font-weight:800;color:#64748b;text-transform:uppercase;line-height:1.3}
-  .sh-info .v{font-size:2.9cqw;font-weight:800;color:#0f172a;line-height:1.25;margin-top:.5cqw;word-break:break-word}
+  .sh-point .sh-ref{margin-top:1.2cqw;font-size:2.3cqw}
+  .sh-point .sh-photo{flex:1;min-height:0;height:auto;margin-top:1.8cqw;padding:0}
+  .sh-infos{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw;margin-top:1.6cqw}
+  .sh-info{background:#f8fafc;border-top:.5cqw solid #f59e0b;padding:.9cqw 1.4cqw 1cqw;min-width:0}
+  .sh-info .l{font-size:1.45cqw;font-weight:800;color:#64748b;text-transform:uppercase;line-height:1.3}
+  .sh-info .v{font-size:2.35cqw;font-weight:800;color:#0f172a;line-height:1.2;margin-top:.3cqw;word-break:break-word}
   .toast{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
          z-index:90;background:#0f172a;border:1px solid rgba(245,158,11,.5);color:#fde68a;font-weight:700;font-size:13.5px;
          padding:13px 18px;border-radius:13px;box-shadow:0 20px 45px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
@@ -417,7 +417,7 @@
         <div>
           <h1>Mondelez <span class="amb">AIRScan</span>
             <span class="live"><span class="dot"></span>Caça-Vazamentos</span>
-            <span class="ver">v2.7 HTML</span>
+            <span class="ver">v2.8 HTML</span>
             <span class="cloud" id="cloudStatus" data-state="conectando" role="status" aria-live="polite" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span>
           </h1>
         </div>
@@ -723,7 +723,7 @@
   </div>
   <div class="card">
     <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/></svg>3. Gerar relatório</h2>
-    <p class="hint">Capa, energia e custo com o ranking dos 5 maiores desperdícios, resumo da rota e os pontos 2 por folha — caminho até o vazamento, foto grande e só data, pressão, ultrassom e orifício embaixo dela, tudo em fundo branco. Ao gerar, o relatório completo aparece logo abaixo.</p>
+    <p class="hint">Capa, energia e custo com o ranking dos 5 maiores desperdícios, resumo da rota e 1 ponto por folha, com a foto bem grande — caminho até o vazamento e só data, pressão, ultrassom e orifício embaixo dela, tudo em fundo branco. Ao gerar, o relatório completo aparece logo abaixo.</p>
     <div class="grid g4" style="margin-bottom:16px">
       <div><label class="fl" for="r-os">OS do plano de preditiva</label><input type="text" id="r-os" autocomplete="off" placeholder="Nº da OS" oninput="syncOS('r-os')"></div>
       <div><label class="fl" for="r-rota">Rota</label><input type="text" id="r-rota" list="rotaSugestoes" placeholder="Ex.: Balas e Gomas" oninput="syncRota('r-rota')"></div>
@@ -764,7 +764,7 @@
 </section>
 </main>
 
-<footer>Mondelez AIRScan v2.7 · cálculo de energia em aba própria · relatório em fundo branco, 2 pontos por folha · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
+<footer>Mondelez AIRScan v2.8 · cálculo de energia em aba própria · relatório em fundo branco, 1 ponto por folha com foto bem grande · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -795,6 +795,11 @@
    reabrir coleta concluída preserva pontos, OS, rota e cálculo —
    meta vazia nunca sobrescreve meta preenchida, nem na nuvem;
    PDF de um ponto só a partir da aba Pontos (folha enxuta v2.4).
+   v2.8: folha do ponto com 1 etiqueta por página e foto bem grande
+   preenchendo o campo inteiro (relatório, prévia e PDF de ponto
+   único), sem distorcer, com letras dos 4 dados menores, para o mecânico enxergar o
+   ponto de vazamento; antes eram 2 por folha e foto em retrato
+   ficava pequena no meio da caixa larga.
    Cópia local (localStorage) para coletar offline; sincroniza ao
    voltar a internet. */
 var LS_KEY = 'airscan_html_v1';
@@ -1018,7 +1023,7 @@ function configPayload(){
     energy:normalizeEnergy(state.energy), nextSeq:state.nextSeq||1,
     deletedNodes:(state.deletedNodes||[]).slice()
       .sort(function(a,b){return String(a.id)<String(b.id)?-1:1;}),
-    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.7'
+    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.8'
   };
 }
 function configHashOf(payload){
@@ -2977,11 +2982,11 @@ function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os,single){
         '<div class="sh-body">'+body+'</div>'+sheetFoot('Resumo')+'</div>'});
   });
 
-  /* Pontos: 2 etiquetas por folha (v2.4). Cada bloco tem só etiqueta,
-     caminho destrinchado nível a nível, referência, foto grande e os
-     4 dados embaixo da foto. */
-  for(var pi=0; pi<list.length; pi+=2){
-    var pair=list.slice(pi,pi+2);
+  /* Pontos: 1 etiqueta por folha (v2.8), foto bem grande. Cada bloco
+     tem só etiqueta, caminho destrinchado nível a nível, referência,
+     foto ocupando quase toda a folha e os 4 dados embaixo dela. */
+  for(var pi=0; pi<list.length; pi+=1){
+    var pair=list.slice(pi,pi+1);
     var blocks=pair.map(function(p){
       var steps=(p.path||[]).map(function(nivel,i,arr){
         return (i?'<span class="arr">›</span>':'')+
@@ -2998,11 +3003,11 @@ function renderPreview(list,rota,inspetor,hoje,bySev,byRoot,open,os,single){
         }).join('')+'</div></div>';
     }).join('');
     var etqs=pair.map(function(p){ return p.etiqueta; }).join(' e ');
-    sheets.push({cap:'Etiqueta'+(pair.length>1?'s ':' ')+etqs,
+    sheets.push({cap:'Etiqueta '+etqs,
       html:'<div class="sheet"><div class="sh-head compact"><div><div class="t">Pontos de vazamento</div>'+
         '<div class="s">'+esc(rota)+'</div></div><div class="em">EMISSÃO: '+esc(hoje)+'</div></div>'+
         '<div class="sh-points">'+blocks+'</div>'+
-        sheetFoot('Etiqueta'+(pair.length>1?'s ':' ')+etqs)+'</div>'});
+        sheetFoot('Etiqueta '+etqs)+'</div>'});
   }
 
   $('pdfPreview').innerHTML=sheets.map(function(s){
@@ -3203,23 +3208,28 @@ function generatePdf(listOverride,opts){
   var list=listOverride||reportPoints();
   if(!list.length){ pdfWarn('Nenhum ponto neste escopo: colete os pontos primeiro, ou troque o escopo do relatório.'); return; }
   var btn=$('btnPdf'); btn.disabled=true; btn.lastChild.textContent=' Gerando PDF…';
-  /* Fotos antigas/importadas que não sejam JPEG são convertidas antes,
-     porque o gerador embutido incorpora JPEG direto, sem internet. */
+  /* Cópia da foto recortada no centro para a proporção do campo da
+     folha (v2.8): preenche o campo inteiro sem distorcer, igual ao
+     cover da prévia. Também converte não-JPEG, porque o gerador
+     embutido incorpora JPEG direto, sem internet. A foto salva no
+     ponto não é alterada. */
   var copies=list.map(function(p){ return Object.assign({},p); });
   Promise.all(copies.map(function(p){
-    if(!p.photo || /^data:image\/jpe?g/i.test(p.photo)) return Promise.resolve();
+    if(!p.photo) return Promise.resolve();
     return new Promise(function(resolve){
       var img=new Image();
       img.onload=function(){
         try{
+          var alvo=0.88, w=img.naturalWidth, h=img.naturalHeight, cw=w, ch=h;
+          if(w/h>alvo) cw=Math.round(h*alvo); else ch=Math.round(w/alvo);
           var c=document.createElement('canvas');
-          c.width=img.naturalWidth; c.height=img.naturalHeight;
-          c.getContext('2d').drawImage(img,0,0);
-          p.photo=c.toDataURL('image/jpeg',0.85);
-        }catch(e){ p.photo=''; }
+          c.width=cw; c.height=ch;
+          c.getContext('2d').drawImage(img,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);
+          p.photo=c.toDataURL('image/jpeg',0.87);
+        }catch(e){ if(!/^data:image\/jpe?g/i.test(p.photo)) p.photo=''; }
         resolve();
       };
-      img.onerror=function(){ p.photo=''; resolve(); };
+      img.onerror=function(){ if(!/^data:image\/jpe?g/i.test(p.photo)) p.photo=''; resolve(); };
       img.src=p.photo;
     });
   })).then(function(){
@@ -3398,11 +3408,11 @@ function buildPdf(list,opts){
   });
 
   }
-  /* Pontos: 2 etiquetas por folha (v2.4), faixa laranja separando.
-     Cada bloco: etiqueta em destaque, caminho destrinchado nível a
-     nível, referência, foto o maior que couber (sem distorcer) e só
-     data, pressão, ultrassom e orifício embaixo da foto. */
-  var PM=12, PW=W-2*PM;
+  /* Pontos: 1 etiqueta por folha (v2.8). Cada folha: etiqueta em
+     destaque, caminho destrinchado nível a nível, referência, foto
+     bem grande preenchendo o campo inteiro (corte central leve,
+     sem distorcer) e só data, pressão, ultrassom e orifício embaixo. */
+  var PM=10, PW=W-2*PM;
   function pointHeader(){
     doc.setFillColor(255,255,255); doc.rect(0,0,W,17,'F');
     doc.setFillColor(245,158,11); doc.rect(0,17,W,1.6,'F');
@@ -3453,13 +3463,13 @@ function buildPdf(list,opts){
       y+=refLines.length*4.6+2.4;
     }
     /* foto grande: ocupa todo o espaço até a faixa dos 4 dados */
-    var infoH=14.5, infoTop=bottom-infoH;
+    var infoH=12.5, infoTop=bottom-infoH;
     var photoTop=y, photoH=Math.max(20,infoTop-2.5-photoTop);
     doc.setFillColor(241,245,249); doc.rect(PM,photoTop,PW,photoH,'F');
     if(p.photo){
       try{
         var props=doc.getImageProperties(p.photo);
-        var scale=Math.min((PW-3)/props.width,(photoH-3)/props.height);
+        var scale=Math.min(PW/props.width,photoH/props.height);
         var iw=props.width*scale, ih=props.height*scale;
         doc.addImage(p.photo,'JPEG',PM+(PW-iw)/2,photoTop+(photoH-ih)/2,iw,ih);
       }catch(e){ doc.setTextColor(100,116,139); doc.setFont('helvetica','bold'); doc.setFontSize(11);
@@ -3474,26 +3484,16 @@ function buildPdf(list,opts){
       var x=PM+i*(boxW+gap);
       doc.setFillColor(248,250,252); doc.rect(x,infoTop,boxW,infoH,'F');
       doc.setFillColor(245,158,11); doc.rect(x,infoTop,boxW,0.9,'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(6.8); doc.setTextColor(100,116,139);
-      doc.text(r[0].toUpperCase(),x+2.5,infoTop+5.2);
-      doc.setFontSize(12.5); doc.setTextColor(15,23,42);
-      doc.text(String(r[1]),x+2.5,infoTop+11.4);
+      doc.setFont('helvetica','bold'); doc.setFontSize(6.2); doc.setTextColor(100,116,139);
+      doc.text(r[0].toUpperCase(),x+2.5,infoTop+4.6);
+      doc.setFontSize(10.5); doc.setTextColor(15,23,42);
+      doc.text(String(r[1]),x+2.5,infoTop+10);
     });
   }
-  for(var qi=0; qi<list.length; qi+=2){
-    var qpair=list.slice(qi,qi+2);
+  for(var qi=0; qi<list.length; qi+=1){
     if(!(single && qi===0)) doc.addPage();
     pointHeader();
-    var areaTop=23, areaBottom=H-11;
-    if(qpair.length===1){
-      drawPoint(qpair[0],areaTop,areaBottom);
-    }else{
-      var blockH=(areaBottom-areaTop-4.4)/2, firstBottom=areaTop+blockH;
-      drawPoint(qpair[0],areaTop,firstBottom);
-      doc.setFillColor(234,88,12); doc.rect(0,firstBottom+0.6,W,3.2,'F');
-      doc.setFillColor(124,45,18); doc.rect(0,firstBottom+3.8,W,0.6,'F');
-      drawPoint(qpair[1],firstBottom+4.4,areaBottom);
-    }
+    drawPoint(list[qi],23,H-11);
   }
 
   var total=doc.getNumberOfPages();
