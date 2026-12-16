@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Nova aba Ordens SAP: gestão das ordens abertas a partir dos laudos">v5.8</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Ordens SAP: importar OS dos laudos salvos e de PDFs de laudos apagados">v5.9</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -951,13 +951,24 @@
         </div>
       </div>
     </div>
-    <!-- SEÇÃO: ORDENS SAP (v5.8) -->
+    <!-- SEÇÃO: ORDENS SAP (v5.9) -->
     <div id="tab-ordens" class="hidden space-y-4">
       <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-slate-800 shadow-2xl">
         <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center">
           <i class="fa-solid fa-screwdriver-wrench text-sky-400 mr-2 text-base"></i> Ordens SAP — Acompanhamento
         </h2>
         <p class="text-xs text-slate-400 mt-1">Gestão das ordens de serviço abertas no SAP a partir dos laudos da preditiva, divididas por rota. Toque na situação de cada ordem para atualizar.</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button type="button" onclick="importarOSDosLaudos()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition shadow flex items-center">
+            <i class="fa-solid fa-file-import mr-1.5"></i> Importar OS dos laudos
+          </button>
+          <button type="button" onclick="document.getElementById('ord-pdf-input').click()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-4 py-2.5 rounded-xl text-xs border border-rose-500/40 transition flex items-center">
+            <i class="fa-solid fa-file-pdf mr-1.5"></i> Importar OS de PDF
+          </button>
+          <input id="ord-pdf-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" onchange="importarOSDePDFs(this)">
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2">“Importar OS dos laudos” traz as OS registradas nos laudos salvos no aplicativo. “Importar OS de PDF” lê PDFs de laudos (inclusive apagados do aplicativo) e mostra uma prévia para conferir antes de gravar. Ordem já existente não é duplicada nem sobrescrita.</p>
+        <div id="ord-import-preview" class="hidden mt-3 bg-slate-950/70 border border-sky-500/30 rounded-2xl p-4 space-y-3"></div>
         <div id="ord-resumo" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
       </div>
 
@@ -3881,6 +3892,8 @@
       }
       populateSupLaudosFilter();
       fetchSavedLaudosHistory();
+      // v5.9: OS registradas no laudo entram na gestão de ordens (sem duplicar).
+      try { if (typeof importarOSDoLaudoColetivo === 'function') importarOSDoLaudoColetivo(laudoObj, true); } catch (e) { console.warn('Ordens: vínculo com laudo coletivo falhou:', e); }
 
       try {
         const docRef = await db.collection("inspectcbm_laudos").add(laudoObj);
@@ -5855,6 +5868,8 @@
         }
         indEditandoId = d.id;
         localStorage.setItem('inspectcbm_last_resp_tecnico', d.responsavel);
+        // v5.9: OS do laudo individual entra na gestão de ordens (sem duplicar).
+        try { if (typeof importarOSDoLaudoIndividual === 'function') importarOSDoLaudoIndividual(d, true); } catch (e) { console.warn('Ordens: vínculo com laudo individual falhou:', e); }
         showToast(`Laudo individual da TAG ${d.tag} salvo na nuvem!`, 'success');
         fetchLaudosIndividuais();
       } catch(e) { alert('Erro ao salvar laudo individual: ' + e.message); }
@@ -6021,7 +6036,7 @@
     })();
   </script>
   <script>
-    // ===== Ordens SAP (v5.8) =====
+    // ===== Ordens SAP (v5.9) =====
     // Coleção própria: inspectcbm_ordens. Não toca em config/tags/laudos.
     // Campos estáveis p/ futura planilha: ordem, fabrica, rota, tag,
     // abertura, falha, severidade, status, devolutiva, atualizadoEm.
@@ -6083,7 +6098,7 @@
           var novo = (Number(o.atualizadoEm) || 0) >= (Number(atual.atualizadoEm) || 0) ? o : atual;
           var velho = novo === o ? atual : o;
           var m = Object.assign({}, velho, novo);
-          ['ordem', 'fabrica', 'rota', 'tag', 'abertura', 'falha', 'severidade', 'status', 'devolutiva'].forEach(function (k) {
+          ['ordem', 'fabrica', 'rota', 'tag', 'abertura', 'falha', 'severidade', 'status', 'devolutiva', 'origem'].forEach(function (k) {
             if ((m[k] == null || String(m[k]).trim() === '') && velho[k]) m[k] = velho[k];
           });
           m.excluida = !!novo.excluida;
@@ -6326,6 +6341,7 @@
           severidade: el('ord-form-severidade').value || '',
           status: ordFormStatus,
           devolutiva: devolutiva,
+          origem: existente ? (existente.origem || 'manual') : 'manual',
           excluida: false,
           atualizadoEm: Date.now()
         };
@@ -6389,10 +6405,491 @@
         renderOrdensLista();
       };
 
+
+      // ===== Importação de OS: laudos salvos e PDFs (v5.9) =====
+      // Dedupe: mesma OS + mesma TAG + mesma rota = uma ordem só.
+      // Existente nunca tem status/devolutiva/campo preenchido sobrescrito;
+      // só campo vazio é completado. Tombstone não é recriado.
+      function normChave(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ' '); }
+      function chaveOrdem(o) { return normChave(o.ordem) + '|' + normChave(o.tag) + '|' + normChave(o.rota); }
+      function osValida(v) { var t = String(v == null ? '' : v).trim(); return t !== '' && t !== '-'; }
+      function hojeISO() { return new Date().toISOString().slice(0, 10); }
+      function dataParaISO(v) {
+        if (!v) return '';
+        var t = String(v).trim();
+        var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m) return m[1] + '-' + m[2] + '-' + m[3];
+        m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m) return m[3] + '-' + m[2] + '-' + m[1];
+        return '';
+      }
+      function severidadeOrdem(v) {
+        var t = normChave(v);
+        var mapa = { 'NORMAL': 'Normal', 'OBSERVAÇÃO': 'Observação', 'OBSERVACAO': 'Observação', 'ALERTA': 'Alerta', 'ALARME': 'Alarme', 'EMERGÊNCIA': 'Emergência', 'EMERGENCIA': 'Emergência' };
+        return mapa[t] || '';
+      }
+
+      // Grava candidatos [{ordem,tag,fabrica,rota,abertura,falha,severidade}]
+      // respeitando dedupe/tombstone/sem sobrescrever. Retorna contadores.
+      function gravarCandidatos(candidatos, origem) {
+        var res = { novas: 0, existentes: 0, ignoradas: 0, excluidas: 0 };
+        (candidatos || []).forEach(function (c) {
+          if (!c || !osValida(c.ordem) || !String(c.tag || '').trim()) { res.ignoradas++; return; }
+          var cand = {
+            ordem: String(c.ordem).trim(), tag: String(c.tag).trim(),
+            fabrica: String(c.fabrica || '').trim(), rota: String(c.rota || '').trim(),
+            abertura: dataParaISO(c.abertura) || hojeISO(),
+            falha: String(c.falha || '').trim(), severidade: severidadeOrdem(c.severidade) || String(c.severidade || '').trim()
+          };
+          var chave = chaveOrdem(cand);
+          var existente = ordens.find(function (o) { return chaveOrdem(o) === chave; });
+          if (existente && existente.excluida) { res.excluidas++; return; }
+          if (existente) {
+            res.existentes++;
+            var mudou = false;
+            var completado = Object.assign({}, existente);
+            ['fabrica', 'abertura', 'falha', 'severidade'].forEach(function (k) {
+              if ((!completado[k] || String(completado[k]).trim() === '') && cand[k]) { completado[k] = cand[k]; mudou = true; }
+            });
+            if (!completado.origem) { completado.origem = origem; mudou = true; }
+            if (mudou) {
+              completado.atualizadoEm = Date.now();
+              ordens = mesclarOrdens(ordens, [completado]);
+              enviarNuvem(completado);
+            }
+            return;
+          }
+          var registro = {
+            id: novoId(), ordem: cand.ordem, fabrica: cand.fabrica, rota: cand.rota, tag: cand.tag,
+            abertura: cand.abertura, falha: cand.falha, severidade: cand.severidade,
+            status: ORD_STATUS[0].valor, devolutiva: '', origem: origem,
+            excluida: false, atualizadoEm: Date.now()
+          };
+          ordens = mesclarOrdens(ordens, [registro]);
+          enviarNuvem(registro);
+          res.novas++;
+        });
+        persistirLocal();
+        renderOrdensLista();
+        return res;
+      }
+
+      function rotaDaTag(fabrica, tag, rotasLaudo) {
+        try {
+          var mapa = (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fabrica]) || {};
+          var rotas = Object.keys(mapa);
+          for (var i = 0; i < rotas.length; i++) {
+            if (Array.isArray(mapa[rotas[i]]) && mapa[rotas[i]].indexOf(tag) >= 0) return rotas[i];
+          }
+        } catch (e) {}
+        try {
+          if (typeof cloudRecords !== 'undefined' && Array.isArray(cloudRecords)) {
+            var rec = cloudRecords.find(function (r) {
+              return (r.baseTag === tag || String(r.tag || '').split('(')[0].trim() === tag) &&
+                     (!fabrica || (r.fabrica || 'Planta Curitiba') === fabrica) && r.rota;
+            });
+            if (rec) return rec.rota;
+          }
+        } catch (e) {}
+        if (Array.isArray(rotasLaudo) && rotasLaudo.length === 1) return rotasLaudo[0];
+        if (Array.isArray(rotasLaudo) && rotasLaudo.length > 1) return rotasLaudo[0];
+        return '';
+      }
+
+      function falhaResumo(falhas, problema) {
+        var lista = (falhas || []).filter(function (f) { return f && normChave(f) !== 'NENHUMA ANOMALIA IDENTIFICADA'; });
+        var texto = lista.join(', ');
+        var prob = String(problema || '').trim();
+        if (prob && normChave(prob).indexOf('SEM PENDÊNCIAS') !== 0 && normChave(prob).indexOf('SEM PENDENCIAS') !== 0) {
+          texto = texto ? texto + ' — ' + prob : prob;
+        }
+        return texto.slice(0, 300);
+      }
+
+      // Candidatos de um laudo coletivo salvo: state por TAG, OS geral e por componente.
+      function candidatosLaudoColetivo(laudo) {
+        var out = [], ignoradas = 0;
+        if (!laudo || !laudo.state) return { candidatos: out, ignoradas: 0 };
+        var fabrica = laudo.fabrica || 'Planta Curitiba';
+        var rotasLaudo = Array.isArray(laudo.rotas) ? laudo.rotas : (laudo.rota ? String(laudo.rota).split(',').map(function (x) { return x.trim(); }).filter(Boolean) : []);
+        var abertura = laudo.dataAnalise || laudo.dataColeta || '';
+        Object.keys(laudo.state).forEach(function (baseTag) {
+          var st = laudo.state[baseTag] || {};
+          var rota = rotaDaTag(fabrica, baseTag, rotasLaudo);
+          var vistos = {};
+          function empurrar(os, severidade, falhas, problema) {
+            if (!osValida(os)) { ignoradas++; return; }
+            var num = String(os).trim();
+            if (vistos[num]) return;
+            vistos[num] = true;
+            out.push({ ordem: num, tag: baseTag, fabrica: fabrica, rota: rota, abertura: abertura,
+                       severidade: severidade || st.statusVal || '', falha: falhaResumo(falhas, problema) });
+          }
+          empurrar(st.os, st.statusVal, st.falhas, st.problema);
+          var comps = st.components || {};
+          var nomes = (st.componentNames && st.componentNames.length) ? st.componentNames : Object.keys(comps);
+          nomes.forEach(function (nome) {
+            var c = comps[nome] || {};
+            empurrar(c.os, c.statusVal, c.falhas, c.problema);
+          });
+        });
+        return { candidatos: out, ignoradas: ignoradas };
+      }
+
+      function candidatosLaudoIndividual(d) {
+        if (!d) return { candidatos: [], ignoradas: 0 };
+        if (!osValida(d.os)) return { candidatos: [], ignoradas: 1 };
+        return { candidatos: [{
+          ordem: String(d.os).trim(), tag: d.tag || '', fabrica: d.fabrica || 'Planta Curitiba',
+          rota: d.rota || rotaDaTag(d.fabrica || 'Planta Curitiba', d.tag, []),
+          abertura: d.data_analise || d.data_coleta || '', severidade: d.severidade || '',
+          falha: falhaResumo(d.falhas, d.diagnostico)
+        }], ignoradas: 0 };
+      }
+
+      // Ganchos chamados ao salvar laudo (silenciosos, só avisam se entrou OS nova).
+      window.importarOSDoLaudoColetivo = function (laudo, silencioso) {
+        var r = candidatosLaudoColetivo(laudo);
+        var res = gravarCandidatos(r.candidatos, 'laudo');
+        if (res.novas > 0 && typeof showToast === 'function') {
+          showToast(res.novas + ' OS do laudo entrou(aram) na gestão de ordens (aba Ordens SAP).', 'success');
+        }
+        return res;
+      };
+      window.importarOSDoLaudoIndividual = function (d, silencioso) {
+        var r = candidatosLaudoIndividual(d);
+        var res = gravarCandidatos(r.candidatos, 'laudo');
+        if (res.novas > 0 && typeof showToast === 'function') {
+          showToast('OS ' + String(d.os).trim() + ' entrou na gestão de ordens (aba Ordens SAP).', 'success');
+        }
+        return res;
+      };
+
+      window.importarOSDosLaudos = async function () {
+        ligarListener();
+        var candidatos = [], ignoradas = 0;
+        var coletivos = (typeof cloudLaudos !== 'undefined' && Array.isArray(cloudLaudos)) ? cloudLaudos : [];
+        if (!coletivos.length) {
+          try {
+            var cached = localStorage.getItem('inspectcbm_cached_laudos');
+            if (cached) { var p = JSON.parse(cached); if (Array.isArray(p)) coletivos = p; }
+          } catch (e) {}
+        }
+        coletivos.forEach(function (laudo) {
+          var r = candidatosLaudoColetivo(laudo);
+          candidatos = candidatos.concat(r.candidatos); ignoradas += r.ignoradas;
+        });
+        // Laudos individuais: busca todos na nuvem (o cache da aba é só da fábrica ativa).
+        var individuais = (typeof indHistoricoCache !== 'undefined' && Array.isArray(indHistoricoCache)) ? indHistoricoCache.slice() : [];
+        if (typeof db !== 'undefined' && db) {
+          try {
+            var snap = await db.collection('inspectcbm_laudos_individuais').get();
+            var daNuvem = [];
+            snap.forEach(function (doc) { daNuvem.push(Object.assign({ docId: doc.id }, doc.data())); });
+            if (daNuvem.length) individuais = daNuvem;
+          } catch (e) { console.warn('Ordens: sem acesso aos laudos individuais na nuvem, usando cache:', e); }
+        }
+        individuais.forEach(function (d) {
+          var r = candidatosLaudoIndividual(d);
+          candidatos = candidatos.concat(r.candidatos); ignoradas += r.ignoradas;
+        });
+        if (!candidatos.length) {
+          alert('Nenhuma OS encontrada nos laudos salvos.\n\nForam verificados ' + coletivos.length + ' laudo(s) coletivo(s) e ' + individuais.length + ' individual(is). OS vazia ou "-" é ignorada (' + ignoradas + ' ignorada(s)).');
+          return;
+        }
+        var res = gravarCandidatos(candidatos, 'laudo');
+        alert('Importação dos laudos concluída:\n\n' +
+          '• ' + res.novas + ' OS nova(s) entrou(aram) na gestão\n' +
+          '• ' + res.existentes + ' já existia(m) (nada foi sobrescrito)\n' +
+          '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))\n' +
+          '• ' + (ignoradas + res.ignoradas) + ' ignorada(s) (OS vazia, "-" ou sem TAG)');
+      };
+
+      // ===== Leitura de PDF gerado pelo jsPDF (sem biblioteca nova) =====
+      // Extrai os streams de conteúdo (FlateDecode via DecompressionStream) e
+      // os operadores de texto Tj/TJ. Funciona offline no Chrome do celular.
+      var CP1252 = { 0x80:'€',0x82:'‚',0x83:'ƒ',0x84:'„',0x85:'…',0x86:'†',0x87:'‡',0x88:'ˆ',0x89:'‰',0x8A:'Š',0x8B:'‹',0x8C:'Œ',0x8E:'Ž',0x91:'‘',0x92:'’',0x93:'“',0x94:'”',0x95:'•',0x96:'–',0x97:'—',0x98:'˜',0x99:'™',0x9A:'š',0x9B:'›',0x9C:'œ',0x9E:'ž',0x9F:'Ÿ' };
+      function bytesParaTexto(bytes) {
+        var out = '';
+        for (var i = 0; i < bytes.length; i++) {
+          var b = bytes[i];
+          out += CP1252[b] || String.fromCharCode(b);
+        }
+        return out;
+      }
+      function desescaparPDF(txt) {
+        var bytes = [];
+        for (var i = 0; i < txt.length; i++) {
+          var c = txt[i];
+          if (c === '\\' && i + 1 < txt.length) {
+            var n = txt[++i];
+            if (n >= '0' && n <= '7') {
+              var oct = n;
+              while (oct.length < 3 && i + 1 < txt.length && txt[i + 1] >= '0' && txt[i + 1] <= '7') oct += txt[++i];
+              bytes.push(parseInt(oct, 8) & 0xff);
+            } else if (n === 'n') bytes.push(10);
+            else if (n === 'r') bytes.push(13);
+            else if (n === 't') bytes.push(9);
+            else if (n === '\n' || n === '\r') { /* continuação de linha */ }
+            else bytes.push(n.charCodeAt(0) & 0xff);
+          } else {
+            bytes.push(c.charCodeAt(0) & 0xff);
+          }
+        }
+        return bytesParaTexto(bytes);
+      }
+      function textoDoConteudoPDF(conteudo) {
+        var linhas = [], atual = '';
+        var re = /\((?:\\.|[^\\()])*\)\s*(?:Tj|'|")|\[(?:[^\]])*\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*Tj|\b(?:Td|TD|T\*)\b/g;
+        var m;
+        function empurrarLinha() { if (atual.trim() !== '') linhas.push(atual); atual = ''; }
+        while ((m = re.exec(conteudo)) !== null) {
+          var tok = m[0];
+          if (/^(Td|TD|T\*)$/.test(tok)) { empurrarLinha(); continue; }
+          if (tok[0] === '(') {
+            var interno = tok.slice(1, tok.lastIndexOf(')'));
+            var t = desescaparPDF(interno);
+            t.split('\n').forEach(function (parte, idx, arr) {
+              atual += parte;
+              if (idx < arr.length - 1) empurrarLinha();
+            });
+            empurrarLinha();
+          } else if (tok[0] === '[') {
+            var partes = tok.match(/\((?:\\.|[^\\()])*\)/g) || [];
+            atual += partes.map(function (p) { return desescaparPDF(p.slice(1, -1)); }).join('');
+            empurrarLinha();
+          } else if (tok[0] === '<' && m[1]) {
+            var hex = m[1].replace(/\s+/g, '');
+            var bytes = [];
+            for (var i = 0; i + 1 < hex.length; i += 2) bytes.push(parseInt(hex.substr(i, 2), 16));
+            atual += bytesParaTexto(bytes);
+            empurrarLinha();
+          }
+        }
+        empurrarLinha();
+        return linhas;
+      }
+      async function inflar(bytes) {
+        var formatos = ['deflate', 'deflate-raw'];
+        for (var i = 0; i < formatos.length; i++) {
+          try {
+            if (typeof DecompressionStream === 'undefined') return null;
+            var ds = new DecompressionStream(formatos[i]);
+            var stream = new Blob([bytes]).stream().pipeThrough(ds);
+            var buf = await new Response(stream).arrayBuffer();
+            return new Uint8Array(buf);
+          } catch (e) { /* tenta o próximo formato */ }
+        }
+        return null;
+      }
+      async function extrairLinhasPDF(arrayBuffer) {
+        var bytes = new Uint8Array(arrayBuffer);
+        var bruto = '';
+        for (var i = 0; i < bytes.length; i += 8192) {
+          bruto += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        if (bruto.indexOf('%PDF') !== 0) throw new Error('arquivo não é um PDF válido');
+        var linhas = [];
+        var reStream = /stream\r?\n/g;
+        var m;
+        while ((m = reStream.exec(bruto)) !== null) {
+          var inicio = m.index + m[0].length;
+          var fim = bruto.indexOf('endstream', inicio);
+          if (fim < 0) break;
+          var cabecalho = bruto.slice(Math.max(0, m.index - 400), m.index);
+          var dados = bytes.subarray(inicio, fim);
+          // Remove quebra de linha final do stream, se houver.
+          while (dados.length && (dados[dados.length - 1] === 10 || dados[dados.length - 1] === 13)) {
+            dados = dados.subarray(0, dados.length - 1);
+          }
+          var conteudo = null;
+          if (/FlateDecode/.test(cabecalho)) {
+            var inflado = await inflar(dados);
+            if (inflado) conteudo = bytesParaTexto(inflado);
+          } else if (/\/Type\s*\/Page|BT[\s\S]{0,40}Tj/.test(bruto.slice(inicio, Math.min(fim, inicio + 2000))) || bruto.slice(inicio, inicio + 50).indexOf('BT') >= 0) {
+            conteudo = bruto.slice(inicio, fim);
+          }
+          if (conteudo && /(Tj|TJ)/.test(conteudo)) {
+            linhas = linhas.concat(textoDoConteudoPDF(conteudo));
+          }
+          reStream.lastIndex = fim + 9;
+        }
+        return linhas;
+      }
+
+      // Extração a partir dos rótulos reais do gerador de PDF do app:
+      // capa: "ÁREA: X", "ROTA DE INSPEÇÃO:" + rota, "DATA DE EMISSÃO DO LAUDO:" + data;
+      // cartão: "ATIVO: TAG X", "SEVERIDADE: Y | OS: n1 / n2", "ROTA: X", "TAG: X",
+      // "• [COMP] SEVERIDADE: Y", "- Falhas: ...", "- Diagnóstico: ...".
+      function candidatosDoTextoPDF(linhas) {
+        var texto = linhas.join('\n');
+        var fabrica = '';
+        var mArea = texto.match(/ÁREA:\s*([^\n]+)/i) || texto.match(/AREA:\s*([^\n]+)/i);
+        if (mArea) {
+          var area = mArea[1].trim();
+          var conhecida = fabricas().find(function (f) { return normChave(f) === normChave(area); });
+          fabrica = conhecida || area.toLowerCase().replace(/(^|\s)(\S)/g, function (_, sp, c) { return sp + c.toUpperCase(); });
+        }
+        if (!fabrica && typeof currentFabrica !== 'undefined') fabrica = currentFabrica;
+        var rotaCapa = '';
+        var idxRota = linhas.findIndex(function (l) { return /ROTA DE INSPEÇÃO:/i.test(l); });
+        if (idxRota >= 0 && linhas[idxRota + 1]) rotaCapa = linhas[idxRota + 1].trim();
+        var abertura = '';
+        var mData = texto.match(/DATA DE EMISSÃO DO LAUDO:\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/i) ||
+                    texto.match(/EMISSÃO \/ ANÁLISE:\s*(\d{2}\/\d{2}\/\d{4})/i) ||
+                    texto.match(/DATA DE EMISSÃO:\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/i);
+        if (mData) abertura = dataParaISO(mData[1]);
+
+        var candidatos = [];
+        // Cartões de equipamento do laudo coletivo.
+        var indices = [];
+        linhas.forEach(function (l, i) { if (/^ATIVO:\s*TAG\s+/i.test(l.trim())) indices.push(i); });
+        indices.forEach(function (ini, k) {
+          var fim = (k + 1 < indices.length) ? indices[k + 1] : linhas.length;
+          var seg = linhas.slice(ini, fim);
+          var tag = seg[0].replace(/^ATIVO:\s*TAG\s+/i, '').trim();
+          var sev = '', oss = [], rota = '', falhas = [], diagnosticos = [];
+          seg.forEach(function (l) {
+            var t = l.trim();
+            var mSevOS = t.match(/^SEVERIDADE:\s*([^|]+?)(?:\s*\|\s*OS:\s*(.+))?$/i);
+            if (mSevOS && !/^\[/.test(t)) {
+              if (!sev) sev = mSevOS[1].trim();
+              if (mSevOS[2]) oss = oss.concat(mSevOS[2].split('/').map(function (x) { return x.trim(); }).filter(osValida));
+            }
+            var mRota = t.match(/^ROTA:\s*(.+)$/i);
+            if (mRota && mRota[1].trim() !== '-') rota = mRota[1].trim();
+            var mFalhas = t.match(/^-?\s*Falhas:\s*(.+)$/i) || t.match(/TIPOS DE FALHA:\s*(.+)$/i);
+            if (mFalhas) falhas.push(mFalhas[1].trim());
+            var mDiag = t.match(/^-?\s*Diagnóstico:\s*(.+)$/i) || t.match(/DIAGNÓSTICO \(PROBLEMA\):\s*(.+)$/i);
+            if (mDiag) diagnosticos.push(mDiag[1].trim());
+          });
+          oss.forEach(function (os) {
+            candidatos.push({ ordem: os, tag: tag, fabrica: fabrica, rota: rota || rotaCapa,
+                              abertura: abertura, severidade: sev,
+                              falha: falhaResumo(falhas, diagnosticos[0] || '') });
+          });
+        });
+        if (candidatos.length) return candidatos;
+
+        // Fallback (laudo individual e formatos antigos): OS próxima de TAG/SEVERIDADE/ROTA.
+        var tagG = '', sevG = '', rotaG = rotaCapa, falhaG = '';
+        linhas.forEach(function (l) {
+          var t = l.trim();
+          var mTag = t.match(/^(?:ATIVO:\s*)?TAG[:\s]+([A-Za-z0-9][\w\-/ ]*)$/i);
+          if (mTag && !tagG) tagG = mTag[1].trim();
+          var mSev = t.match(/SEVERIDADE:\s*([A-Za-zÀ-Ú ]+?)(?:\s*\||$)/i);
+          if (mSev && !sevG) sevG = mSev[1].trim();
+          var mRota2 = t.match(/^ROTA:\s*(.+)$/i);
+          if (mRota2 && mRota2[1].trim() !== '-') rotaG = mRota2[1].trim();
+          var mFalha2 = t.match(/^(?:-?\s*Falhas:|TIPOS DE FALHA:)\s*(.+)$/i);
+          if (mFalha2 && !falhaG) falhaG = mFalha2[1].trim();
+        });
+        var achadas = {};
+        var reOS = /(?:N[º°.]?\s*(?:da\s*)?OS(?:\s*\/\s*Nota SAP)?|OS)\s*:\s*([0-9][0-9A-Za-z\-/]*)/gi;
+        var mm;
+        while ((mm = reOS.exec(texto)) !== null) {
+          if (osValida(mm[1]) && !achadas[mm[1]]) {
+            achadas[mm[1]] = true;
+            candidatos.push({ ordem: mm[1], tag: tagG, fabrica: fabrica, rota: rotaG,
+                              abertura: abertura, severidade: sevG, falha: falhaG });
+          }
+        }
+        return candidatos;
+      }
+
+      var ordPdfPendentes = [];
+      window.importarOSDePDFs = async function (input) {
+        var arquivos = Array.from(input.files || []);
+        input.value = '';
+        if (!arquivos.length) return;
+        ligarListener();
+        var box = el('ord-import-preview');
+        if (box) {
+          box.classList.remove('hidden');
+          box.innerHTML = '<p class="text-xs text-slate-300">Lendo ' + arquivos.length + ' PDF(s), aguarde...</p>';
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        ordPdfPendentes = [];
+        var relatorio = [];
+        for (var i = 0; i < arquivos.length; i++) {
+          var arq = arquivos[i];
+          try {
+            var buf = await arq.arrayBuffer();
+            var linhas = await extrairLinhasPDF(buf);
+            if (!linhas.length) {
+              relatorio.push(arq.name + ': sem texto extraível (PDF escaneado/imagem?) — nada importado deste arquivo.');
+              continue;
+            }
+            var cands = candidatosDoTextoPDF(linhas);
+            if (!cands.length) {
+              relatorio.push(arq.name + ': nenhuma OS encontrada no texto — nada importado deste arquivo.');
+              continue;
+            }
+            cands.forEach(function (c) { ordPdfPendentes.push(Object.assign({ arquivo: arq.name }, c)); });
+            relatorio.push(arq.name + ': ' + cands.length + ' OS encontrada(s).');
+          } catch (e) {
+            relatorio.push(arq.name + ': não consegui ler (' + (e && e.message ? e.message : e) + ').');
+          }
+        }
+        renderPreviaPDF(relatorio);
+      };
+
+      function renderPreviaPDF(relatorio) {
+        var box = el('ord-import-preview');
+        if (!box) return;
+        box.classList.remove('hidden');
+        var itens = ordPdfPendentes.map(function (c, idx) {
+          var existente = ordens.find(function (o) { return chaveOrdem(o) === chaveOrdem(c); });
+          var jaExiste = existente && !existente.excluida;
+          var excluida = existente && existente.excluida;
+          var selo = jaExiste
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-800 text-slate-300 border-slate-600">já existe na gestão</span>'
+            : (excluida
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-500/15 text-rose-300 border-rose-500/40">excluída antes — não recria</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">nova</span>');
+          return '<label class="flex items-start gap-2.5 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2.5 cursor-pointer">' +
+            '<input type="checkbox" class="ord-pdf-check mt-0.5 accent-sky-500" data-idx="' + idx + '"' + (jaExiste || excluida ? ' disabled' : ' checked') + '>' +
+            '<span class="text-xs text-slate-200"><span class="font-mono font-bold text-white">OS ' + esc(c.ordem) + '</span> · ' +
+            '<span class="font-mono font-bold text-sky-300">' + esc(c.tag || 'sem TAG') + '</span> · ' + esc(c.rota || 'sem rota') +
+            (c.severidade ? ' · ' + esc(c.severidade) : '') + ' ' + selo +
+            '<span class="block text-[10.5px] text-slate-500 mt-0.5">' + esc(c.arquivo) + (c.falha ? ' — ' + esc(c.falha) : '') + '</span></span></label>';
+        }).join('');
+        box.innerHTML =
+          '<h3 class="text-xs font-bold text-sky-300 uppercase tracking-widest font-mono"><i class="fa-solid fa-file-pdf mr-1.5"></i> Prévia da importação de PDF</h3>' +
+          '<div class="text-[11px] text-slate-400 space-y-0.5">' + relatorio.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' +
+          (ordPdfPendentes.length
+            ? '<p class="text-[11px] text-slate-400">Confira e desmarque o que não quiser importar. Só grava ao confirmar.</p><div class="space-y-2 max-h-80 overflow-y-auto">' + itens + '</div>' +
+              '<div class="flex flex-wrap gap-2 pt-1">' +
+              '<button type="button" onclick="confirmarImportacaoPDF()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs shadow">Confirmar importação</button>' +
+              '<button type="button" onclick="cancelarImportacaoPDF()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Cancelar</button></div>'
+            : '<div class="flex pt-1"><button type="button" onclick="cancelarImportacaoPDF()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Fechar</button></div>');
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      window.cancelarImportacaoPDF = function () {
+        ordPdfPendentes = [];
+        var box = el('ord-import-preview');
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+      };
+      window.confirmarImportacaoPDF = function () {
+        var checks = document.querySelectorAll('.ord-pdf-check:checked');
+        var selecionados = Array.from(checks).map(function (chk) { return ordPdfPendentes[Number(chk.dataset.idx)]; }).filter(Boolean);
+        var res = gravarCandidatos(selecionados, 'pdf');
+        cancelarImportacaoPDF();
+        alert('Importação de PDF concluída:\n\n' +
+          '• ' + res.novas + ' OS nova(s) entrou(aram) na gestão\n' +
+          '• ' + res.existentes + ' já existia(m) (nada foi sobrescrito)\n' +
+          '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))\n' +
+          '• ' + res.ignoradas + ' ignorada(s) (sem número ou sem TAG)');
+      };
+
       carregarLocal();
       document.addEventListener('DOMContentLoaded', function () { ligarListener(); });
-      // Exposto só p/ teste local da mescla (sem dados reais).
-      window.__ordensTest = { mesclarOrdens: mesclarOrdens, ORD_STATUS: ORD_STATUS };
+      // Exposto só p/ teste local (sem dados reais).
+      window.__ordensTest = { mesclarOrdens: mesclarOrdens, ORD_STATUS: ORD_STATUS,
+        gravarCandidatos: gravarCandidatos, candidatosLaudoColetivo: candidatosLaudoColetivo,
+        candidatosLaudoIndividual: candidatosLaudoIndividual, candidatosDoTextoPDF: candidatosDoTextoPDF,
+        extrairLinhasPDF: extrairLinhasPDF, textoDoConteudoPDF: textoDoConteudoPDF,
+        getOrdens: function () { return ordens; }, setOrdens: function (v) { ordens = v; } };
     })();
   </script>
 </body>
