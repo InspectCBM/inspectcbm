@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Versão com salvamento protegido de rotas e tags">v5.6</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Nova aba Ordens SAP: gestão das ordens abertas a partir dos laudos">v5.8</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -133,6 +133,9 @@
         </button>
         <button id="btn-tab-supervisorio" onclick="switchTab('supervisorio')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-network-wired mr-1 text-emerald-400 text-[11px] lg:text-[10px]"></i> Supervisório
+        </button>
+        <button id="btn-tab-ordens" onclick="switchTab('ordens')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
+          <i class="fa-solid fa-screwdriver-wrench mr-1 text-sky-400 text-[11px] lg:text-[10px]"></i> Ordens SAP
         </button>
         <button id="btn-tab-fabricas" onclick="switchTab('fabricas')" class="px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0">
           <i class="fa-solid fa-industry mr-1 text-purple-400 text-[11px] lg:text-[10px]"></i> Fábricas
@@ -948,6 +951,95 @@
         </div>
       </div>
     </div>
+    <!-- SEÇÃO: ORDENS SAP (v5.8) -->
+    <div id="tab-ordens" class="hidden space-y-4">
+      <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-slate-800 shadow-2xl">
+        <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center">
+          <i class="fa-solid fa-screwdriver-wrench text-sky-400 mr-2 text-base"></i> Ordens SAP — Acompanhamento
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">Gestão das ordens de serviço abertas no SAP a partir dos laudos da preditiva, divididas por rota. Toque na situação de cada ordem para atualizar.</p>
+        <div id="ord-resumo" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
+      </div>
+
+      <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Fábrica</span>
+            <select id="ord-filtro-fabrica" onchange="onOrdFiltroFabrica()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold"></select>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Rota</span>
+            <select id="ord-filtro-rota" onchange="renderOrdensLista()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold"></select>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Situação</span>
+            <select id="ord-filtro-status" onchange="renderOrdensLista()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold">
+              <option value="">Todas</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Buscar</span>
+            <input id="ord-filtro-busca" type="search" placeholder="Ordem, TAG, falha..." oninput="renderOrdensLista()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold placeholder:text-slate-500">
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl space-y-3">
+        <h3 id="ord-form-titulo" class="text-xs font-bold text-sky-300 uppercase tracking-widest font-mono flex items-center">
+          <i class="fa-solid fa-plus-circle mr-2 text-sm"></i> Cadastrar ordem
+        </h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Nº da ordem SAP *</span>
+            <input id="ord-form-ordem" type="text" inputmode="numeric" placeholder="Ex: 99029771" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-mono font-semibold placeholder:text-slate-500">
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">TAG / Equipamento *</span>
+            <input id="ord-form-tag" type="text" list="ord-form-tag-list" placeholder="Ex: BO8030" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-mono font-semibold placeholder:text-slate-500">
+            <datalist id="ord-form-tag-list"></datalist>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Fábrica</span>
+            <select id="ord-form-fabrica" onchange="onOrdFormFabrica()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold"></select>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Rota</span>
+            <select id="ord-form-rota" onchange="atualizarOrdTagList()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold"></select>
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Data de abertura</span>
+            <input id="ord-form-abertura" type="date" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold">
+          </label>
+          <label class="block">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Severidade (opcional)</span>
+            <select id="ord-form-severidade" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold">
+              <option value="">—</option>
+              <option>Normal</option><option>Observação</option><option>Alerta</option><option>Alarme</option><option>Emergência</option>
+            </select>
+          </label>
+          <label class="block col-span-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Falha encontrada / descrição</span>
+            <input id="ord-form-falha" type="text" placeholder="Ex: Falha de rolamento, vibração alta" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold placeholder:text-slate-500">
+          </label>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Situação da ordem</span>
+          <div id="ord-form-status" class="flex flex-wrap gap-2 mt-1.5"></div>
+        </div>
+        <label class="block">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Devolutiva / o que foi feito</span>
+          <textarea id="ord-form-devolutiva" rows="2" placeholder="Ex: Aguardando peça; rolamento trocado; alinhado..." class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold placeholder:text-slate-500"></textarea>
+        </label>
+        <div class="flex gap-2 pt-1">
+          <button id="ord-form-salvar" onclick="salvarOrdem()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs transition shadow flex items-center">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar ordem
+          </button>
+          <button id="ord-form-cancelar" onclick="cancelarEdicaoOrdem()" class="hidden bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Cancelar edição</button>
+        </div>
+      </div>
+
+      <div id="ord-lista" class="space-y-5"></div>
+    </div>
   </main>
 
   <!-- MODAIS -->
@@ -1195,6 +1287,7 @@
       const indTab = document.getElementById('tab-individual');
       const laudosTab = document.getElementById('tab-laudos');
       const fabTab = document.getElementById('tab-fabricas');
+      const ordTab = document.getElementById('tab-ordens');
       
       const btnSup = document.getElementById('btn-tab-supervisorio');
       const btnForm = document.getElementById('btn-tab-form');
@@ -1203,6 +1296,7 @@
       const btnInd = document.getElementById('btn-tab-individual');
       const btnLaudos = document.getElementById('btn-tab-laudos');
       const btnFab = document.getElementById('btn-tab-fabricas');
+      const btnOrd = document.getElementById('btn-tab-ordens');
       
       if (supTab) supTab.classList.add('hidden');
       if (formTab) formTab.classList.add('hidden');
@@ -1211,6 +1305,7 @@
       if (indTab) indTab.classList.add('hidden');
       if (laudosTab) laudosTab.classList.add('hidden');
       if (fabTab) fabTab.classList.add('hidden');
+      if (ordTab) ordTab.classList.add('hidden');
       
       const defaultBtnClass = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center border border-slate-700/50 shadow-inner whitespace-nowrap shrink-0";
       if (btnSup) btnSup.className = defaultBtnClass;
@@ -1220,6 +1315,7 @@
       if (btnInd) btnInd.className = defaultBtnClass;
       if (btnLaudos) btnLaudos.className = defaultBtnClass;
       if (btnFab) btnFab.className = defaultBtnClass;
+      if (btnOrd) btnOrd.className = defaultBtnClass;
       
       let activeBtn = null;
       if(tab === 'supervisorio') {
@@ -1264,6 +1360,13 @@
           activeBtn = btnInd;
         }
         renderLaudoIndividualTab();
+      } else if(tab === 'ordens') {
+        if (ordTab) ordTab.classList.remove('hidden');
+        if (btnOrd) {
+          btnOrd.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-sky-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
+          activeBtn = btnOrd;
+        }
+        if (typeof renderOrdensTab === 'function') renderOrdensTab();
       } else if(tab === 'fabricas') {
         if (fabTab) fabTab.classList.remove('hidden');
         if (btnFab) {
@@ -1292,6 +1395,8 @@
       const laudosTab = document.getElementById('tab-laudos');
       if (laudosTab && !laudosTab.classList.contains('hidden')) return 'laudos';
       if (fabTab && !fabTab.classList.contains('hidden')) return 'fabricas';
+      const ordTab = document.getElementById('tab-ordens');
+      if (ordTab && !ordTab.classList.contains('hidden')) return 'ordens';
       return 'form';
     }
 
@@ -1303,6 +1408,7 @@
       else if (active === 'laudos') { fetchSavedLaudosHistory(); }
       else if (active === 'individual') { renderLaudoIndividualTab(false); }
       else if (active === 'fabricas') { renderFabricasTab(); }
+      else if (active === 'ordens') { if (typeof renderOrdensTab === 'function') renderOrdensTab(); }
     }
 
     function updateFabricaUI() {
@@ -2392,7 +2498,8 @@
       const tags = defaultTagMap[rota] || [];
       const duplicadas = tags.filter(tag => Object.keys(defaultTagMap).some(r => r !== rota && (defaultTagMap[r] || []).includes(tag)));
       if (!duplicadas.length) { alert('Nenhuma tag desta rota está duplicada em outra rota.'); return; }
-      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) da rota ${rota} que já existem em outra rota? Elas continuam nas rotas delas, com todos os parâmetros.`);
+      const lista = duplicadas.slice(0, 30).join(', ') + (duplicadas.length > 30 ? ` e mais ${duplicadas.length - 30}` : '');
+      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) da rota ${rota} que também existem em outra rota?\n\n${lista}\n\nATENÇÃO: se alguma tag desta lista for DESTA rota e só estiver duplicada na outra, cancele e limpe primeiro a outra rota, senão ela sai daqui.`);
       if (!confirmed) return;
       duplicadas.forEach(tag => {
         const k = routeTagKey(currentFabrica, rota, tag);
@@ -5911,6 +6018,381 @@
           if (label) label.style.textShadow = radio.checked ? '0 0 8px rgba(244,63,94,.8)' : '';
         });
       });
+    })();
+  </script>
+  <script>
+    // ===== Ordens SAP (v5.8) =====
+    // Coleção própria: inspectcbm_ordens. Não toca em config/tags/laudos.
+    // Campos estáveis p/ futura planilha: ordem, fabrica, rota, tag,
+    // abertura, falha, severidade, status, devolutiva, atualizadoEm.
+    (function () {
+      var ORD_STATUS = [
+        { valor: 'Aberta sem devolutiva', curto: 'Sem devolutiva', cor: 'rose' },
+        { valor: 'Aberta com devolutiva — aguardando peça', curto: 'Aguardando peça', cor: 'amber' },
+        { valor: 'Aberta com devolutiva — aguardando parada de máquina', curto: 'Aguardando parada', cor: 'orange' },
+        { valor: 'Fechada', curto: 'Fechada', cor: 'emerald' }
+      ];
+      var ORD_CORES = {
+        rose:    { badge: 'bg-rose-500/15 text-rose-300 border-rose-500/40',       ativo: 'bg-rose-500 text-white border-rose-400',       num: 'text-rose-400' },
+        amber:   { badge: 'bg-amber-500/15 text-amber-300 border-amber-500/40',    ativo: 'bg-amber-500 text-slate-950 border-amber-400', num: 'text-amber-400' },
+        orange:  { badge: 'bg-orange-500/15 text-orange-300 border-orange-500/40', ativo: 'bg-orange-500 text-slate-950 border-orange-400', num: 'text-orange-400' },
+        emerald: { badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40', ativo: 'bg-emerald-500 text-slate-950 border-emerald-400', num: 'text-emerald-400' }
+      };
+      var ordens = [];            // inclui tombstones (excluida: true)
+      var ordEditandoId = null;
+      var ordFormStatus = ORD_STATUS[0].valor;
+      var ordCloudVersoes = {};   // id -> atualizadoEm conhecido na nuvem
+      var ordListenerLigado = false;
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function el(id) { return document.getElementById(id); }
+      function statusInfo(valor) {
+        for (var i = 0; i < ORD_STATUS.length; i++) if (ORD_STATUS[i].valor === valor) return ORD_STATUS[i];
+        return ORD_STATUS[0];
+      }
+      function novoId() {
+        return 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+      }
+      // ID de documento seguro: derivado do id interno, nunca do nº da ordem
+      // (que pode ter barra etc.). Barra viraria caminho no Firestore (v5.3).
+      function docIdDe(o) { return String(o.id).replace(/\//g, '_'); }
+
+      function persistirLocal() {
+        try { localStorage.setItem('inspectcbm_ordens_cache', JSON.stringify(ordens)); } catch (e) {}
+      }
+      function carregarLocal() {
+        try {
+          var raw = localStorage.getItem('inspectcbm_ordens_cache');
+          if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) ordens = p; }
+        } catch (e) {}
+      }
+
+      // Mescla segura: por id vence o atualizadoEm maior; campo vazio nunca
+      // apaga campo preenchido; tombstone mais novo mantém excluída, e um
+      // registro vivo mais novo que o tombstone volta a valer.
+      function mesclarOrdens(a, b) {
+        var mapa = {};
+        (a || []).concat(b || []).forEach(function (o) {
+          if (!o || !o.id) return;
+          var atual = mapa[o.id];
+          if (!atual) { mapa[o.id] = Object.assign({}, o); return; }
+          var novo = (Number(o.atualizadoEm) || 0) >= (Number(atual.atualizadoEm) || 0) ? o : atual;
+          var velho = novo === o ? atual : o;
+          var m = Object.assign({}, velho, novo);
+          ['ordem', 'fabrica', 'rota', 'tag', 'abertura', 'falha', 'severidade', 'status', 'devolutiva'].forEach(function (k) {
+            if ((m[k] == null || String(m[k]).trim() === '') && velho[k]) m[k] = velho[k];
+          });
+          m.excluida = !!novo.excluida;
+          m.atualizadoEm = Math.max(Number(novo.atualizadoEm) || 0, Number(velho.atualizadoEm) || 0);
+          mapa[o.id] = m;
+        });
+        return Object.keys(mapa).map(function (k) { return mapa[k]; });
+      }
+
+      function enviarNuvem(o) {
+        if (typeof db === 'undefined' || !db) return;
+        try {
+          db.collection('inspectcbm_ordens').doc(docIdDe(o)).set(o, { merge: true })
+            .then(function () { ordCloudVersoes[o.id] = o.atualizadoEm; })
+            .catch(function (e) { console.warn('Ordens: falha ao enviar p/ nuvem (fica local):', e); });
+        } catch (e) { console.warn('Ordens: nuvem indisponível (fica local):', e); }
+      }
+
+      function ligarListener() {
+        if (ordListenerLigado || typeof db === 'undefined' || !db) return;
+        ordListenerLigado = true;
+        try {
+          db.collection('inspectcbm_ordens').onSnapshot(function (snap) {
+            var nuvem = [];
+            snap.forEach(function (d) { var o = d.data(); if (o && o.id) { nuvem.push(o); ordCloudVersoes[o.id] = o.atualizadoEm; } });
+            if (nuvem.length === 0 && ordens.length > 0) {
+              // Nuvem vazia nunca apaga o que este aparelho já tem: reenvia.
+              ordens.forEach(enviarNuvem);
+              return;
+            }
+            ordens = mesclarOrdens(ordens, nuvem);
+            persistirLocal();
+            // Reenvia o que está mais novo aqui do que na nuvem (criado offline etc.)
+            ordens.forEach(function (o) {
+              if ((Number(ordCloudVersoes[o.id]) || 0) < (Number(o.atualizadoEm) || 0)) enviarNuvem(o);
+            });
+            renderOrdensTab();
+          }, function (err) { console.warn('Ordens: listener offline, usando cache local:', err); });
+        } catch (e) { console.warn('Ordens: sem nuvem, usando cache local:', e); }
+      }
+
+      function fabricas() {
+        return (typeof availableFabricas !== 'undefined' && availableFabricas.length) ? availableFabricas : ['Planta Curitiba'];
+      }
+      function rotasDaFabrica(fab) {
+        if (typeof fabricaRotasMap !== 'undefined' && Array.isArray(fabricaRotasMap[fab]) && fabricaRotasMap[fab].length) return fabricaRotasMap[fab];
+        if (typeof defaultRotas !== 'undefined' && defaultRotas.length) return defaultRotas;
+        return [];
+      }
+      function preencherSelect(sel, valores, manter, rotuloTodas) {
+        if (!sel) return;
+        var anterior = manter != null ? manter : sel.value;
+        sel.innerHTML = '';
+        if (rotuloTodas != null) {
+          var o0 = document.createElement('option'); o0.value = ''; o0.textContent = rotuloTodas; sel.appendChild(o0);
+        }
+        valores.forEach(function (v) {
+          var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o);
+        });
+        if (anterior && valores.indexOf(anterior) >= 0) sel.value = anterior;
+        else if (rotuloTodas != null) sel.value = '';
+      }
+
+      window.atualizarOrdTagList = function () {
+        var fab = el('ord-form-fabrica') ? el('ord-form-fabrica').value : '';
+        var rota = el('ord-form-rota') ? el('ord-form-rota').value : '';
+        var dl = el('ord-form-tag-list');
+        if (!dl) return;
+        var tags = [];
+        if (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fab] && Array.isArray(fabricaTagMap[fab][rota])) tags = fabricaTagMap[fab][rota];
+        else if (typeof defaultTagMap !== 'undefined' && Array.isArray(defaultTagMap[rota])) tags = defaultTagMap[rota];
+        dl.innerHTML = tags.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
+      };
+      window.onOrdFormFabrica = function () {
+        preencherSelect(el('ord-form-rota'), rotasDaFabrica(el('ord-form-fabrica').value), null, null);
+        atualizarOrdTagList();
+      };
+      window.onOrdFiltroFabrica = function () {
+        var fab = el('ord-filtro-fabrica').value;
+        var rotas = fab ? rotasDaFabrica(fab) : [].concat.apply([], fabricas().map(rotasDaFabrica));
+        preencherSelect(el('ord-filtro-rota'), Array.from(new Set(rotas)), null, 'Todas as rotas');
+        renderOrdensLista();
+      };
+
+      function renderFormStatus() {
+        var box = el('ord-form-status');
+        if (!box) return;
+        box.innerHTML = ORD_STATUS.map(function (st) {
+          var ativo = ordFormStatus === st.valor;
+          var cls = ativo ? ORD_CORES[st.cor].ativo : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700';
+          return '<button type="button" onclick="definirOrdFormStatus(\'' + esc(st.valor) + '\')" class="px-3 py-2 rounded-xl text-[11px] font-bold border transition ' + cls + '">' + (ativo ? '✓ ' : '') + esc(st.valor) + '</button>';
+        }).join('');
+      }
+      window.definirOrdFormStatus = function (v) { ordFormStatus = v; renderFormStatus(); };
+
+      function ordensVisiveis() {
+        var fab = el('ord-filtro-fabrica') ? el('ord-filtro-fabrica').value : '';
+        var rota = el('ord-filtro-rota') ? el('ord-filtro-rota').value : '';
+        return ordens.filter(function (o) {
+          return !o.excluida && (!fab || o.fabrica === fab) && (!rota || o.rota === rota);
+        });
+      }
+
+      window.renderOrdensLista = function () {
+        var lista = el('ord-lista');
+        if (!lista) return;
+        var base = ordensVisiveis();
+
+        // Resumo por status (respeita filtro de fábrica/rota)
+        var resumo = el('ord-resumo');
+        if (resumo) {
+          resumo.innerHTML = ORD_STATUS.map(function (st) {
+            var n = base.filter(function (o) { return statusInfo(o.status).valor === st.valor; }).length;
+            return '<button type="button" onclick="filtrarOrdStatus(\'' + esc(st.valor) + '\')" class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 text-left hover:border-slate-600 transition">' +
+              '<div class="text-2xl font-bold font-mono ' + ORD_CORES[st.cor].num + '">' + n + '</div>' +
+              '<div class="text-[10px] uppercase tracking-wider text-slate-400 mt-0.5">' + esc(st.valor) + '</div></button>';
+          }).join('');
+        }
+
+        var fStatus = el('ord-filtro-status') ? el('ord-filtro-status').value : '';
+        var busca = (el('ord-filtro-busca') ? el('ord-filtro-busca').value : '').trim().toLowerCase();
+        var vis = base.filter(function (o) {
+          if (fStatus && statusInfo(o.status).valor !== fStatus) return false;
+          if (busca && [o.ordem, o.tag, o.falha, o.devolutiva].join(' ').toLowerCase().indexOf(busca) < 0) return false;
+          return true;
+        });
+        vis.sort(function (a, b) {
+          var fa = ORD_STATUS.indexOf(statusInfo(a.status)) - ORD_STATUS.indexOf(statusInfo(b.status));
+          if (fa) return fa;
+          return String(a.abertura || '').localeCompare(String(b.abertura || ''));
+        });
+
+        if (!vis.length) {
+          lista.innerHTML = '<div class="bg-slate-900/90 rounded-2xl p-6 border border-slate-800 text-center text-xs text-slate-400">Nenhuma ordem neste filtro. Cadastre a primeira ordem SAP no formulário acima.</div>';
+          return;
+        }
+
+        // Agrupa por fábrica > rota
+        var grupos = {};
+        vis.forEach(function (o) {
+          var k = (o.fabrica || '—') + '||' + (o.rota || 'Sem rota');
+          (grupos[k] = grupos[k] || []).push(o);
+        });
+        lista.innerHTML = Object.keys(grupos).sort().map(function (k) {
+          var partes = k.split('||');
+          var cards = grupos[k].map(function (o) {
+            var st = statusInfo(o.status);
+            var botoes = ORD_STATUS.map(function (s2) {
+              var ativo = st.valor === s2.valor;
+              var cls = ativo ? ORD_CORES[s2.cor].ativo : 'bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700';
+              return '<button type="button" title="' + esc(s2.valor) + '" onclick="mudarStatusOrdem(\'' + o.id + '\',\'' + esc(s2.valor) + '\')" class="px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border transition ' + cls + '">' + (ativo ? '✓ ' : '') + esc(s2.curto) + '</button>';
+            }).join('');
+            var sev = o.severidade ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-800 text-slate-300 border-slate-600">' + esc(o.severidade) + '</span>' : '';
+            var abertura = o.abertura ? o.abertura.split('-').reverse().join('/') : '—';
+            return '<div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl space-y-2.5">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="font-mono font-bold text-white text-sm">OS ' + esc(o.ordem) + '</span>' +
+                '<span class="font-mono font-bold text-sky-300 text-xs">' + esc(o.tag) + '</span>' + sev +
+                '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + ORD_CORES[st.cor].badge + '">' + esc(st.valor) + '</span>' +
+                '<span class="text-[10.5px] text-slate-500 font-mono ml-auto">aberta em ' + esc(abertura) + '</span>' +
+              '</div>' +
+              (o.falha ? '<p class="text-xs text-slate-300"><span class="text-slate-500 font-mono text-[10px] uppercase">Falha:</span> ' + esc(o.falha) + '</p>' : '') +
+              (o.devolutiva ? '<p class="text-xs text-slate-300"><span class="text-slate-500 font-mono text-[10px] uppercase">Devolutiva:</span> ' + esc(o.devolutiva) + '</p>' : '<p class="text-xs text-slate-600 italic">Sem devolutiva registrada.</p>') +
+              '<div class="flex flex-wrap gap-1.5 pt-1">' + botoes + '</div>' +
+              '<div class="flex gap-2 pt-1">' +
+                '<button type="button" onclick="editarOrdem(\'' + o.id + '\')" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-slate-700"><i class="fa-solid fa-pen mr-1"></i>Editar</button>' +
+                '<button type="button" onclick="excluirOrdem(\'' + o.id + '\')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-rose-500/40"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>' +
+              '</div></div>';
+          }).join('');
+          return '<div class="space-y-2.5">' +
+            '<h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider font-mono flex items-center"><i class="fa-solid fa-route text-sky-400 mr-2"></i>' + esc(partes[1]) +
+            '<span class="text-slate-500 normal-case font-medium ml-2">' + esc(partes[0]) + ' · ' + grupos[k].length + ' ordem(ns)</span></h3>' + cards + '</div>';
+        }).join('');
+      };
+      window.filtrarOrdStatus = function (v) {
+        var sel = el('ord-filtro-status');
+        if (sel) sel.value = (sel.value === v) ? '' : v;
+        renderOrdensLista();
+      };
+
+      window.renderOrdensTab = function () {
+        if (!el('tab-ordens')) return;
+        ligarListener();
+        preencherSelect(el('ord-filtro-fabrica'), fabricas(), null, 'Todas as fábricas');
+        var fabFiltro = el('ord-filtro-fabrica').value;
+        var rotasFiltro = fabFiltro ? rotasDaFabrica(fabFiltro) : [].concat.apply([], fabricas().map(rotasDaFabrica));
+        preencherSelect(el('ord-filtro-rota'), Array.from(new Set(rotasFiltro)), null, 'Todas as rotas');
+        preencherSelect(el('ord-filtro-status'), ORD_STATUS.map(function (s) { return s.valor; }), null, 'Todas');
+        // Formulário: só preenche selects, sem apagar o que está sendo digitado
+        var fabForm = el('ord-form-fabrica');
+        if (fabForm && !fabForm.options.length) {
+          preencherSelect(fabForm, fabricas(), (typeof currentFabrica !== 'undefined' ? currentFabrica : null), null);
+          preencherSelect(el('ord-form-rota'), rotasDaFabrica(fabForm.value), null, null);
+          atualizarOrdTagList();
+        } else if (fabForm) {
+          var rotaAtual = el('ord-form-rota').value;
+          preencherSelect(fabForm, fabricas(), fabForm.value, null);
+          preencherSelect(el('ord-form-rota'), rotasDaFabrica(fabForm.value), rotaAtual, null);
+        }
+        if (el('ord-form-abertura') && !el('ord-form-abertura').value && !ordEditandoId) {
+          el('ord-form-abertura').value = new Date().toISOString().slice(0, 10);
+        }
+        renderFormStatus();
+        renderOrdensLista();
+      };
+
+      function limparFormulario() {
+        ordEditandoId = null;
+        ['ord-form-ordem', 'ord-form-tag', 'ord-form-falha', 'ord-form-devolutiva'].forEach(function (id) { if (el(id)) el(id).value = ''; });
+        if (el('ord-form-severidade')) el('ord-form-severidade').value = '';
+        if (el('ord-form-abertura')) el('ord-form-abertura').value = new Date().toISOString().slice(0, 10);
+        ordFormStatus = ORD_STATUS[0].valor;
+        if (el('ord-form-titulo')) el('ord-form-titulo').innerHTML = '<i class="fa-solid fa-plus-circle mr-2 text-sm"></i> Cadastrar ordem';
+        if (el('ord-form-cancelar')) el('ord-form-cancelar').classList.add('hidden');
+        renderFormStatus();
+      }
+      window.cancelarEdicaoOrdem = function () { limparFormulario(); };
+
+      window.salvarOrdem = async function () {
+        var ordemNum = el('ord-form-ordem').value.trim();
+        var tag = el('ord-form-tag').value.trim();
+        if (!ordemNum) { alert('Informe o número da ordem SAP.'); return; }
+        if (!tag) { alert('Informe a TAG / equipamento da ordem.'); return; }
+        var devolutiva = el('ord-form-devolutiva').value.trim();
+        if (ordFormStatus === 'Fechada' && !devolutiva) {
+          var ok = (typeof customConfirm === 'function')
+            ? await customConfirm('Fechar a ordem ' + ordemNum + ' sem descrever o que foi feito? O ideal é registrar a devolutiva antes de fechar.')
+            : true;
+          if (!ok) { el('ord-form-devolutiva').focus(); return; }
+        }
+        var existente = ordEditandoId ? ordens.find(function (o) { return o.id === ordEditandoId; }) : null;
+        var registro = {
+          id: existente ? existente.id : novoId(),
+          ordem: ordemNum,
+          fabrica: el('ord-form-fabrica').value,
+          rota: el('ord-form-rota').value,
+          tag: tag,
+          abertura: el('ord-form-abertura').value || '',
+          falha: el('ord-form-falha').value.trim(),
+          severidade: el('ord-form-severidade').value || '',
+          status: ordFormStatus,
+          devolutiva: devolutiva,
+          excluida: false,
+          atualizadoEm: Date.now()
+        };
+        ordens = mesclarOrdens(ordens, [registro]);
+        persistirLocal();
+        enviarNuvem(registro);
+        limparFormulario();
+        renderOrdensLista();
+        alert('Ordem ' + ordemNum + ' salva com sucesso!');
+      };
+
+      window.editarOrdem = function (id) {
+        var o = ordens.find(function (x) { return x.id === id && !x.excluida; });
+        if (!o) return;
+        ordEditandoId = id;
+        preencherSelect(el('ord-form-fabrica'), fabricas(), o.fabrica, null);
+        preencherSelect(el('ord-form-rota'), rotasDaFabrica(el('ord-form-fabrica').value), o.rota, null);
+        el('ord-form-ordem').value = o.ordem || '';
+        el('ord-form-tag').value = o.tag || '';
+        el('ord-form-abertura').value = o.abertura || '';
+        el('ord-form-falha').value = o.falha || '';
+        el('ord-form-severidade').value = o.severidade || '';
+        el('ord-form-devolutiva').value = o.devolutiva || '';
+        ordFormStatus = statusInfo(o.status).valor;
+        atualizarOrdTagList();
+        renderFormStatus();
+        if (el('ord-form-titulo')) el('ord-form-titulo').innerHTML = '<i class="fa-solid fa-pen mr-2 text-sm"></i> Editando ordem ' + esc(o.ordem);
+        if (el('ord-form-cancelar')) el('ord-form-cancelar').classList.remove('hidden');
+        el('ord-form-ordem').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+
+      window.mudarStatusOrdem = async function (id, novoStatus) {
+        var o = ordens.find(function (x) { return x.id === id && !x.excluida; });
+        if (!o || o.status === novoStatus) return;
+        if (novoStatus === 'Fechada' && !(o.devolutiva || '').trim()) {
+          var ok = (typeof customConfirm === 'function')
+            ? await customConfirm('Fechar a ordem ' + o.ordem + ' sem devolutiva registrada? Toque em Editar para descrever o que foi feito, ou confirme para fechar assim mesmo.')
+            : true;
+          if (!ok) return;
+        }
+        var atualizado = Object.assign({}, o, { status: novoStatus, atualizadoEm: Date.now() });
+        ordens = mesclarOrdens(ordens, [atualizado]);
+        persistirLocal();
+        enviarNuvem(atualizado);
+        renderOrdensLista();
+      };
+
+      window.excluirOrdem = async function (id) {
+        var o = ordens.find(function (x) { return x.id === id && !x.excluida; });
+        if (!o) return;
+        var ok = (typeof customConfirm === 'function')
+          ? await customConfirm('Excluir a ordem ' + o.ordem + ' (' + o.tag + ') do acompanhamento? Ela sai da lista em todos os aparelhos.')
+          : true;
+        if (!ok) return;
+        // Tombstone: marca excluída com carimbo novo p/ não ressuscitar na mescla.
+        var tomb = Object.assign({}, o, { excluida: true, atualizadoEm: Date.now() });
+        ordens = mesclarOrdens(ordens, [tomb]);
+        persistirLocal();
+        enviarNuvem(tomb);
+        if (ordEditandoId === id) limparFormulario();
+        renderOrdensLista();
+      };
+
+      carregarLocal();
+      document.addEventListener('DOMContentLoaded', function () { ligarListener(); });
+      // Exposto só p/ teste local da mescla (sem dados reais).
+      window.__ordensTest = { mesclarOrdens: mesclarOrdens, ORD_STATUS: ORD_STATUS };
     })();
   </script>
 </body>
