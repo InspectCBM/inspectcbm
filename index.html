@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="Ordens SAP: importar OS dos laudos salvos e de PDFs de laudos apagados">v5.9</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.0: Ordens SAP manual/Excel, supervisório centro de monitoramento e laudo salvo imutável (snapshot)">v6.0</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -154,9 +154,9 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-white tracking-wide flex items-center">
-              <i class="fa-solid fa-gauge-high text-emerald-400 mr-2"></i> Saúde dos Equipamentos
+              <i class="fa-solid fa-gauge-high text-emerald-400 mr-2"></i> Centro de Monitoramento CBM
             </h2>
-            <p class="text-xs text-slate-400 mt-1">Visão executiva alimentada pelos laudos técnicos salvos. <span id="sup-active-source-badge" class="text-emerald-300 font-semibold">Histórico consolidado</span></p>
+            <p class="text-xs text-slate-400 mt-1">Saúde e prioridades alimentadas somente pelos laudos/relatórios salvos (snapshot). Não medidos fora da conta. <span id="sup-active-source-badge" class="text-emerald-300 font-semibold">Histórico consolidado</span></p>
           </div>
           <div class="flex items-center gap-4">
             <div class="text-center">
@@ -180,6 +180,28 @@
           <button onclick="setSupStatusFilter('EMERGÊNCIA')" class="text-red-300 hover:underline">● Emergência <b id="sup-kpi-emergencia">0</b></button>
           <button onclick="setSupStatusFilter('NAO_MEDIDO')" class="text-slate-400 hover:underline">● Não medidos <b id="sup-kpi-naomedido">0</b></button>
         </div>
+      </div>
+
+      <!-- Contadores grandes estilo centro de monitoramento (v6.0) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="sup-big-counters">
+        <button onclick="setSupStatusFilter('EMERGÊNCIA')" class="bg-red-950/80 border border-red-600/60 rounded-2xl p-4 text-left shadow-xl"><div id="sup-big-emergencia" class="text-4xl font-bold font-mono text-red-300">0</div><div class="text-[10px] uppercase tracking-wider text-red-200/80 mt-1">Emergência</div></button>
+        <button onclick="setSupStatusFilter('ALARME')" class="bg-rose-950/60 border border-rose-600/50 rounded-2xl p-4 text-left shadow-xl"><div id="sup-big-alarme" class="text-4xl font-bold font-mono text-rose-300">0</div><div class="text-[10px] uppercase tracking-wider text-rose-200/80 mt-1">Alarme</div></button>
+        <button onclick="setSupStatusFilter('ALERTA')" class="bg-amber-950/60 border border-amber-600/50 rounded-2xl p-4 text-left shadow-xl"><div id="sup-big-alerta" class="text-4xl font-bold font-mono text-amber-300">0</div><div class="text-[10px] uppercase tracking-wider text-amber-200/80 mt-1">Alerta</div></button>
+        <button onclick="setSupStatusFilter('OBSERVAÇÃO')" class="bg-blue-950/60 border border-blue-600/50 rounded-2xl p-4 text-left shadow-xl"><div id="sup-big-observacao" class="text-4xl font-bold font-mono text-blue-300">0</div><div class="text-[10px] uppercase tracking-wider text-blue-200/80 mt-1">Observação</div></button>
+        <button onclick="setSupStatusFilter('NORMAL')" class="bg-emerald-950/60 border border-emerald-600/50 rounded-2xl p-4 text-left shadow-xl"><div id="sup-big-normal" class="text-4xl font-bold font-mono text-emerald-300">0</div><div class="text-[10px] uppercase tracking-wider text-emerald-200/80 mt-1">Normal</div></button>
+        <div class="bg-slate-900/90 border border-slate-700/60 rounded-2xl p-4 shadow-xl"><div id="sup-big-medidos" class="text-4xl font-bold font-mono text-white">0</div><div class="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Ativos medidos</div></div>
+      </div>
+
+      <!-- Prioridades: emergência primeiro (v6.0) -->
+      <div class="bg-slate-900/90 rounded-2xl p-5 border border-red-900/60 shadow-xl">
+        <h3 class="text-xs font-bold text-red-300 uppercase tracking-wider font-mono mb-3"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Prioridades do laudo — emergência primeiro</h3>
+        <div id="sup-priority-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Ordens sem devolutiva (painel secundário, aba Ordens SAP) -->
+      <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
+        <h3 class="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono mb-3"><i class="fa-solid fa-screwdriver-wrench mr-2"></i>Ordens SAP sem devolutiva <span id="sup-ordens-count" class="text-slate-400 normal-case font-normal"></span></h3>
+        <div id="sup-ordens-sem-devolutiva" class="space-y-2 text-xs text-slate-400">Carregando ordens…</div>
       </div>
 
       <!-- Filtros simples -->
@@ -256,6 +278,7 @@
                 <th class="p-3">Equipamento</th>
                 <th class="p-3">Falhas</th>
                 <th class="p-3">Diagnóstico</th>
+                <th class="p-3">OS / Prazo</th>
                 <th class="p-3">Laudo</th>
               </tr>
             </thead>
@@ -951,23 +974,20 @@
         </div>
       </div>
     </div>
-    <!-- SEÇÃO: ORDENS SAP (v5.9) -->
+    <!-- SEÇÃO: ORDENS SAP (v6.0: manual ou Excel) -->
     <div id="tab-ordens" class="hidden space-y-4">
       <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-slate-800 shadow-2xl">
         <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center">
           <i class="fa-solid fa-screwdriver-wrench text-sky-400 mr-2 text-base"></i> Ordens SAP — Acompanhamento
         </h2>
-        <p class="text-xs text-slate-400 mt-1">Gestão das ordens de serviço abertas no SAP a partir dos laudos da preditiva, divididas por rota. Toque na situação de cada ordem para atualizar.</p>
+        <p class="text-xs text-slate-400 mt-1">Gestão das ordens de serviço do SAP da preditiva, divididas por rota. Alimentação manual ou por Excel. Toque na situação de cada ordem para atualizar.</p>
         <div class="flex flex-wrap gap-2 mt-3">
-          <button type="button" onclick="importarOSDosLaudos()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition shadow flex items-center">
-            <i class="fa-solid fa-file-import mr-1.5"></i> Importar OS dos laudos
+          <button type="button" onclick="document.getElementById('ord-planilha-input').click()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition shadow flex items-center">
+            <i class="fa-solid fa-file-excel mr-1.5"></i> Importar planilha de ordens
           </button>
-          <button type="button" onclick="document.getElementById('ord-pdf-input').click()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 font-bold px-4 py-2.5 rounded-xl text-xs border border-rose-500/40 transition flex items-center">
-            <i class="fa-solid fa-file-pdf mr-1.5"></i> Importar OS de PDF
-          </button>
-          <input id="ord-pdf-input" type="file" accept="application/pdf,.pdf" multiple class="hidden" onchange="importarOSDePDFs(this)">
+          <input id="ord-planilha-input" type="file" accept=".xlsx,.csv,.tsv" class="hidden" onchange="importarPlanilhaOrdens(this)">
         </div>
-        <p class="text-[11px] text-slate-500 mt-2">“Importar OS dos laudos” traz as OS registradas nos laudos salvos no aplicativo. “Importar OS de PDF” lê PDFs de laudos (inclusive apagados do aplicativo) e mostra uma prévia para conferir antes de gravar. Ordem já existente não é duplicada nem sobrescrita.</p>
+        <p class="text-[11px] text-slate-500 mt-2">Esta aba é alimentada somente manualmente (formulário abaixo) ou por planilha Excel/CSV no modelo padrão (colunas: ordem, fabrica, rota, tag_maquina, data_abertura, severidade, falha, status, devolutiva). A importação mostra prévia antes de gravar; ordem já existente (mesma OS + TAG) não é duplicada nem sobrescrita.</p>
         <div id="ord-import-preview" class="hidden mt-3 bg-slate-950/70 border border-sky-500/30 rounded-2xl p-4 space-y-3"></div>
         <div id="ord-resumo" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
       </div>
@@ -3218,6 +3238,7 @@
       }
     }
 
+    function supEsc(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function supNormStatus(v) {
       const u = String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       if (u === 'OBSERVACAO') return 'OBSERVAÇÃO';
@@ -3282,13 +3303,17 @@
       // Último estado por TAG dentro do recorte, com a rota do laudo/registro.
       const byTag = {};
       pool.forEach(l => {
-        if (!l.state) return;
-        const label = `${l.dataColeta || l.dataAnalise || 'Sem data'}`;
-        Object.keys(l.state).forEach(tag => {
-          const st = l.state[tag];
+        const snap = (l.snapshot && Array.isArray(l.snapshot.equipamentos)) ? l.snapshot : null;
+        const stateFonte = (snap && snap.state) || l.state;
+        if (!stateFonte) return;
+        const label = `${(snap && snap.dataColeta) || l.dataColeta || l.dataAnalise || 'Sem data'}`;
+        const equipSnap = {};
+        if (snap) snap.equipamentos.forEach(e => { if (e && e.baseTag) equipSnap[e.baseTag] = e; });
+        Object.keys(stateFonte).forEach(tag => {
+          const st = stateFonte[tag];
           if (!st) return;
           if (!byTag[tag] || (!byTag[tag].state.isMedido && st.isMedido)) {
-            byTag[tag] = { state: st, laudo: label, rotasLaudo: l.rotas || (l.rota ? [l.rota] : []) };
+            byTag[tag] = { state: st, laudo: label, rotasLaudo: (snap && snap.rotas) || l.rotas || (l.rota ? [l.rota] : []), equip: equipSnap[tag] || null, temSnapshot: !!snap };
           }
         });
       });
@@ -3298,19 +3323,28 @@
       Object.keys(defaultTagMap || {}).forEach(rota => (defaultTagMap[rota] || []).forEach(t => { if (!tagRota[t]) tagRota[t] = rota; }));
 
       let items = Object.keys(byTag).map(tag => {
-        const { state, laudo, rotasLaudo } = byTag[tag];
-        const reg = cloudTagRegistry[tag] || {};
+        const { state, laudo, rotasLaudo, equip, temSnapshot } = byTag[tag];
+        // Com snapshot: nada de cadastro vivo. Sem snapshot (laudo antigo): fallback mínimo.
+        const reg = temSnapshot ? {} : (cloudTagRegistry[tag] || {});
         const isMedido = !!state.isMedido;
         const status = isMedido ? supNormStatus(state.statusVal) : 'NAO_MEDIDO';
+        const osSet = [];
+        const addOs = v => { const t = String(v || '').trim(); if (t && t !== '-' && !osSet.includes(t)) osSet.push(t); };
+        addOs(state.os);
+        if (state.components) Object.values(state.components).forEach(c => addOs(c && c.os));
+        if (equip) addOs(equip.os);
+        const prazo = (state.prazo || (equip && equip.prazo) || '');
         return {
           tag,
-          rota: tagRota[tag] || rotasLaudo[0] || 'Sem área',
-          equipamento: reg.equipamento_nome || state.equipamento_nome || '-',
-          setor: reg.setor || state.setor || '',
+          rota: (equip && equip.rota) || (temSnapshot ? (rotasLaudo[0] || 'Sem área') : (tagRota[tag] || rotasLaudo[0] || 'Sem área')),
+          equipamento: (equip && equip.equipamento_nome) || reg.equipamento_nome || state.equipamento_nome || '-',
+          setor: (equip && equip.setor) || reg.setor || state.setor || '',
           isMedido,
           status,
           problema: state.problema || '-',
           falhas: status === 'NORMAL' ? [] : (state.falhas || []),
+          os: osSet.join(' / '),
+          prazo: prazo ? String(prazo) : '',
           laudo
         };
       });
@@ -3340,6 +3374,42 @@
           : selectedLaudoDocId !== 'CONSOLIDADO' ? 'laudo específico selecionado'
           : filterMes ? `laudos de ${supMonthLabel(filterMes)} (${pool.length})`
           : `último status por ativo (${fabLaudos.length} laudos)`;
+      }
+
+      // Contadores grandes (v6.0) — somente medidos
+      const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+      setTxt('sup-big-emergencia', counts['EMERGÊNCIA']);
+      setTxt('sup-big-alarme', counts.ALARME);
+      setTxt('sup-big-alerta', counts.ALERTA);
+      setTxt('sup-big-observacao', counts['OBSERVAÇÃO']);
+      setTxt('sup-big-normal', counts.NORMAL);
+      setTxt('sup-big-medidos', medidos);
+      // Prioridades: emergência, alarme e alerta dos laudos, nessa ordem
+      const prioEl = document.getElementById('sup-priority-list');
+      if (prioEl) {
+        const prio = items.filter(i => i.isMedido && ['EMERGÊNCIA','ALARME','ALERTA'].includes(i.status))
+          .sort((a,b) => supStatusRank(a.status) - supStatusRank(b.status) || a.tag.localeCompare(b.tag));
+        const corPrio = { 'EMERGÊNCIA':'border-red-600/70 bg-red-950/50 text-red-200', 'ALARME':'border-rose-600/60 bg-rose-950/40 text-rose-200', 'ALERTA':'border-amber-600/60 bg-amber-950/40 text-amber-200' };
+        prioEl.innerHTML = prio.length === 0
+          ? '<p class="text-xs text-slate-500 italic">Nenhum ativo em emergência, alarme ou alerta nos laudos deste recorte.</p>'
+          : prio.map(i => `<div class="border rounded-xl px-3.5 py-2.5 text-xs ${corPrio[i.status]}">
+              <span class="font-bold font-mono">${i.status}</span> · <span class="font-bold font-mono text-white">${supEsc(i.tag)}</span> · ${supEsc(i.equipamento)} · <span class="text-slate-300">${supEsc(i.rota)}</span>
+              <span class="block sm:inline sm:ml-2 text-slate-300">OS: <b class="font-mono">${supEsc(i.os || '—')}</b> · Prazo: <b>${supEsc(i.prazo || '—')}</b>${i.problema && i.problema !== '-' ? ' · ' + supEsc(i.problema) : ''}</span>
+            </div>`).join('');
+      }
+      // Painel secundário: ordens sem devolutiva (aba Ordens SAP)
+      const ordEl = document.getElementById('sup-ordens-sem-devolutiva');
+      if (ordEl) {
+        const semDev = (typeof window.ordensSemDevolutivaCBM === 'function') ? window.ordensSemDevolutivaCBM() : null;
+        const cntEl = document.getElementById('sup-ordens-count');
+        if (semDev === null) { ordEl.innerHTML = 'Abra a aba Ordens SAP para carregar as ordens.'; if (cntEl) cntEl.textContent = ''; }
+        else {
+          if (cntEl) cntEl.textContent = '(' + semDev.length + ')';
+          ordEl.innerHTML = semDev.length === 0
+            ? '<p class="italic text-slate-500">Nenhuma ordem aberta sem devolutiva.</p>'
+            : semDev.slice(0, 12).map(o => `<div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3.5 py-2.5"><span class="font-mono font-bold text-white">OS ${supEsc(o.ordem)}</span> · <span class="font-mono text-sky-300">${supEsc(o.tag)}</span> · ${supEsc(o.rota || 'Sem rota definida')}${o.severidade ? ' · ' + supEsc(o.severidade) : ''}${o.falha ? '<span class="block text-slate-400 mt-0.5">' + supEsc(o.falha) + '</span>' : ''}</div>`).join('')
+              + (semDev.length > 12 ? `<p class="text-slate-500">… e mais ${semDev.length - 12} na aba Ordens SAP.</p>` : '');
+        }
       }
 
       // Barra de saúde segmentada
@@ -3394,14 +3464,14 @@
 
       const tbody = document.getElementById('sup-table-body');
       if (fabLaudos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">
+        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">
           <i class="fa-solid fa-file-signature text-amber-400 text-3xl mb-3 block"></i>
           <span class="font-semibold block mb-1">Nenhum laudo salvo ainda nesta fábrica.</span>
           <span class="text-xs text-slate-500 block mb-3">O supervisório é alimentado pelos laudos da aba Laudo Técnico.</span>
           <button onclick="switchTab('relatorio')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow">Abrir Laudo Técnico</button>
         </td></tr>`;
       } else if (shown.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">Nenhum ativo encontrado com esses filtros. <button onclick="clearSupervisorioFilters()" class="text-emerald-400 font-semibold hover:underline">Limpar filtros</button></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">Nenhum ativo encontrado com esses filtros. <button onclick="clearSupervisorioFilters()" class="text-emerald-400 font-semibold hover:underline">Limpar filtros</button></td></tr>`;
       } else {
         tbody.innerHTML = shown.map(i => {
           const badgeClass = i.isMedido ? getStatusBgColor(i.status) : 'bg-slate-800 text-slate-400 border-slate-700';
@@ -3415,6 +3485,7 @@
             <td class="p-3"><b class="text-white">${i.equipamento}</b>${i.setor ? `<br><span class="text-slate-400 text-[10px]">${i.setor}</span>` : ''}</td>
             <td class="p-3">${falhas}</td>
             <td class="p-3 text-amber-200/90">${i.problema && i.problema !== '-' ? i.problema : '<span class="text-slate-500 italic">Sem apontamento</span>'}</td>
+            <td class="p-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">${i.os || '—'}${i.prazo ? `<br><span class="text-slate-500">${i.prazo}</span>` : ''}</td>
             <td class="p-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">${i.laudo}</td>
           </tr>`;
         }).join('');
@@ -3862,6 +3933,86 @@
       }
     }
 
+    // ===== Laudo salvo imutável — snapshot (v6.0) =====
+    // Ao salvar, grava cópia profunda de tudo que compõe o laudo naquele
+    // momento. PDF/supervisório de laudo salvo leem o snapshot, nunca a
+    // coleta/cadastro/foto vivos. Editar um laudo carregado e salvar cria
+    // um NOVO laudo; o original nunca é sobrescrito.
+    let relCarregadoDeLaudoId = null;
+    function deepCloneCBM(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+    function stripFotosCBM(v) {
+      if (Array.isArray(v)) return v.map(stripFotosCBM);
+      if (v && typeof v === 'object') {
+        const o = {};
+        Object.keys(v).forEach(k => { if (!/^(photo|foto|img|imagem|graficos|fotos)$/i.test(k)) o[k] = stripFotosCBM(v[k]); });
+        return o;
+      }
+      return v;
+    }
+    function snapshotEquipamentosCBM(rotasSel, dataColeta, state) {
+      const rotas = (!rotasSel || rotasSel.includes('TODAS_ROTAS') || rotasSel.length === 0) ? (defaultRotas || []) : rotasSel;
+      const fabRecords = (cloudRecords || []).filter(r => (r.fabrica || 'Planta Curitiba') === currentFabrica);
+      const out = [];
+      rotas.forEach(rota => {
+        ((defaultTagMap || {})[rota] || []).forEach(baseTag => {
+          let lastRecord;
+          if (dataColeta) lastRecord = fabRecords.find(r => (r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag)) && String(r.data_coleta || '').startsWith(dataColeta));
+          else lastRecord = fabRecords.find(r => r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag));
+          const st = (state && state[baseTag]) ? deepCloneCBM(state[baseTag]) : deepCloneCBM(initOrGetRelState(baseTag, lastRecord));
+          const tagData = deepCloneCBM((cloudTagRegistry || {})[baseTag] || {});
+          if (st.isMedido && lastRecord) {
+            const rec = deepCloneCBM(lastRecord);
+            rec.rota = rec.rota || rota;
+            rec.photo = rec.photo || tagData.photo || null;
+            rec.equipamento_nome = rec.equipamento_nome || tagData.equipamento_nome || '-';
+            rec.sap_number = rec.sap_number || tagData.sap_number || '-';
+            rec.setor = rec.setor || tagData.setor || '-';
+            rec.area = rec.area || tagData.area || '-';
+            rec.analysisState = st;
+            out.push(rec);
+          } else {
+            out.push({
+              tag: baseTag, baseTag: baseTag, rota: rota, componente: 'Conjunto',
+              equipamento_nome: tagData.equipamento_nome || '-', sap_number: tagData.sap_number || '-',
+              setor: tagData.setor || '-', area: tagData.area || '-', inspetor: (lastRecord && lastRecord.inspetor) || 'PENDENTE',
+              photo: tagData.photo || (lastRecord && lastRecord.photo) || null,
+              tagRegistry: tagData, analysisState: st
+            });
+          }
+        });
+      });
+      return out;
+    }
+    function snapshotHistoricoCBM() {
+      return (cloudLaudos || [])
+        .filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica)
+        .map(l => ({
+          fabrica: l.fabrica || currentFabrica, dataColeta: l.dataColeta || '', dataAnalise: l.dataAnalise || '',
+          rotas: deepCloneCBM(l.rotas || []), rota: l.rota || '',
+          state: stripFotosCBM(deepCloneCBM((l.snapshot && l.snapshot.state) || l.state || {}))
+        }));
+    }
+    function buildLaudoSnapshotCBM(laudoObj) {
+      const snap = {
+        versao: 1, salvoEm: new Date().toISOString(),
+        fabrica: laudoObj.fabrica, rotas: deepCloneCBM(laudoObj.rotas), rota: laudoObj.rota,
+        dataColeta: laudoObj.dataColeta, dataAnalise: laudoObj.dataAnalise,
+        responsavelTecnico: laudoObj.responsavelTecnico,
+        state: deepCloneCBM(laudoObj.state),
+        equipamentos: snapshotEquipamentosCBM(laudoObj.rotas, laudoObj.dataColeta, laudoObj.state),
+        historico: snapshotHistoricoCBM()
+      };
+      // Limite de documento do Firestore (~1 MB): se estourar, o histórico
+      // resumido sai primeiro; fotos/equipamentos do laudo ficam.
+      if (JSON.stringify(snap).length > 880000) { snap.historico = []; snap.historicoOmitidoPorTamanho = true; }
+      return snap;
+    }
+    function laudoSnapshotViewCBM(laudo) {
+      if (!laudo) return null;
+      if (laudo.snapshot && Array.isArray(laudo.snapshot.equipamentos)) return laudo.snapshot;
+      return null; // laudo antigo sem snapshot: fallback mínimo nos chamadores
+    }
+
     function clearTechnicalAnalysisState() {
       relatorioAnalysisState = {};
       renderRelatorioTab();
@@ -3884,6 +4035,9 @@
         responsavelTecnico: respTecnicoInput,
         state: JSON.parse(JSON.stringify(relatorioAnalysisState))
       };
+      // v6.0: snapshot imutável do laudo neste momento (fotos, nomes, OS, prazos).
+      try { laudoObj.snapshot = buildLaudoSnapshotCBM(laudoObj); } catch (e) { console.warn('Snapshot do laudo falhou:', e); }
+      const eraEdicaoDeSalvo = !!relCarregadoDeLaudoId;
 
       // Adiciona imediatamente ao array local e cache para exibição instantânea
       if (!cloudLaudos.some(l => l.id === laudoObj.id)) {
@@ -3892,14 +4046,14 @@
       }
       populateSupLaudosFilter();
       fetchSavedLaudosHistory();
-      // v5.9: OS registradas no laudo entram na gestão de ordens (sem duplicar).
-      try { if (typeof importarOSDoLaudoColetivo === 'function') importarOSDoLaudoColetivo(laudoObj, true); } catch (e) { console.warn('Ordens: vínculo com laudo coletivo falhou:', e); }
+      // v6.0: salvar laudo NÃO cria ordem. Ordens SAP: só manual ou Excel.
 
       try {
         const docRef = await db.collection("inspectcbm_laudos").add(laudoObj);
         laudoObj.docId = docRef.id;
         try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
-        showToast("Análise técnica salva com sucesso na nuvem! O Supervisório foi atualizado.", "success");
+        showToast(eraEdicaoDeSalvo ? "Salvo como NOVO laudo (snapshot). O laudo original foi preservado intacto." : "Laudo salvo com snapshot imutável! O Supervisório foi atualizado.", "success");
+        relCarregadoDeLaudoId = null;
         populateSupLaudosFilter();
         fetchSavedLaudosHistory();
         renderSupervisorioTab();
@@ -3933,7 +4087,7 @@
           <div>
             <span class="font-bold text-amber-400 font-mono">Rotas: ${laudo.rota || laudo.rotas?.join(', ') || '-'}</span> | 
             <span class="text-slate-300">Coleta: ${laudo.dataColeta || '-'}</span> | 
-            <span class="text-slate-300">Análise: ${laudo.dataAnalise || '-'}</span> | 
+            <span class="text-slate-300">Análise: ${laudo.dataAnalise || '-'}</span> | ${laudo.snapshot ? '<span class="text-emerald-300 font-semibold">snapshot imutável</span> | ' : '<span class="text-slate-500">laudo antigo (sem snapshot)</span> | '}
             <span class="text-amber-300 font-semibold"><i class="fa-solid fa-user-check mr-1 text-amber-400"></i>${laudo.responsavelTecnico || 'Técnico Responsável'}</span>
           </div>
           <div class="flex items-center space-x-2 flex-wrap gap-y-1">
@@ -3950,25 +4104,32 @@
     function loadSavedLaudo(idx) {
       const laudo = (cloudLaudos || []).find(l => l.docId === idx || String(l.id) === String(idx)) || cloudLaudos[idx];
       if(!laudo) return;
+      const snap = laudoSnapshotViewCBM(laudo);
+      const fonte = snap || laudo;
+      relCarregadoDeLaudoId = laudo.docId || laudo.id;
       const relFilterRotaEl = document.getElementById('rel_filter_rota');
-      const targetRotas = laudo.rotas || (laudo.rota ? laudo.rota.split(', ') : ['TODAS_ROTAS']);
+      const targetRotas = fonte.rotas || (fonte.rota ? fonte.rota.split(', ') : ['TODAS_ROTAS']);
       for (let i = 0; i < relFilterRotaEl.options.length; i++) {
         let opt = relFilterRotaEl.options[i];
         opt.selected = targetRotas.includes(opt.value) || targetRotas.includes('TODAS_ROTAS');
       }
-      if(laudo.dataColeta) document.getElementById('rel_data_coleta').value = laudo.dataColeta;
-      if(laudo.dataAnalise) document.getElementById('rel_data_analise').value = laudo.dataAnalise;
-      if(laudo.responsavelTecnico) {
-        syncRelResponsavelTecnico(laudo.responsavelTecnico);
+      if(fonte.dataColeta) document.getElementById('rel_data_coleta').value = fonte.dataColeta;
+      if(fonte.dataAnalise) document.getElementById('rel_data_analise').value = fonte.dataAnalise;
+      if(fonte.responsavelTecnico) {
+        syncRelResponsavelTecnico(fonte.responsavelTecnico);
       }
-      relatorioAnalysisState = JSON.parse(JSON.stringify(laudo.state || {}));
+      // Cópia profunda: editar aqui nunca altera o laudo salvo.
+      relatorioAnalysisState = JSON.parse(JSON.stringify(fonte.state || {}));
       switchTab('relatorio');
-      showToast("Laudo carregado com sucesso!", "success");
+      showToast("Laudo carregado (cópia). Ao salvar, vira um NOVO laudo; o original fica intacto.", "success");
     }
 
     async function generatePDFFromSavedLaudo(idx) {
       const laudo = (cloudLaudos || []).find(l => l.docId === idx || String(l.id) === String(idx)) || cloudLaudos[idx];
       if(!laudo) return;
+      const snap = laudoSnapshotViewCBM(laudo);
+      if (snap) { await exportTechnicalPDF(deepCloneCBM(snap)); return; }
+      // Laudo antigo sem snapshot: usa os campos gravados nele (fallback mínimo).
       const previousState = JSON.parse(JSON.stringify(relatorioAnalysisState));
       const relFilterRotaEl = document.getElementById('rel_filter_rota');
       const previousSelected = Array.from(relFilterRotaEl.selectedOptions).map(o => o.value);
@@ -3986,7 +4147,7 @@
       if(laudo.responsavelTecnico && document.getElementById('rel_responsavel_tecnico')) {
         document.getElementById('rel_responsavel_tecnico').value = laudo.responsavelTecnico;
       }
-      relatorioAnalysisState = laudo.state || {};
+      relatorioAnalysisState = JSON.parse(JSON.stringify(laudo.state || {}));
       await exportTechnicalPDF();
       
       for (let i = 0; i < relFilterRotaEl.options.length; i++) {
@@ -4450,12 +4611,12 @@
     }
 
 
-    function historicoEquipamentoItens(baseTag, statusAtual, isMedidoAtual, falhasAtuais) {
+    function historicoEquipamentoItens(baseTag, statusAtual, isMedidoAtual, falhasAtuais, historicoFonte, fabricaFonte, dataAtualFonte) {
       const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
       const porMes = {};
-      (cloudLaudos || []).forEach(l => {
-        if ((l.fabrica || 'Planta Curitiba') !== currentFabrica) return;
-        const st = l.state && l.state[baseTag];
+      (historicoFonte || cloudLaudos || []).forEach(l => {
+        if ((l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
+        const st = ((l.snapshot && l.snapshot.state) || l.state) && ((l.snapshot && l.snapshot.state) || l.state)[baseTag];
         if (!st || !st.isMedido) return;
         const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
@@ -4467,7 +4628,7 @@
           porMes[mes] = { data, status: (st.statusVal || 'NORMAL').toUpperCase(), falhas: falhasMes };
         }
       });
-      const dataAtual = (document.getElementById('rel_data_coleta') || {}).value || new Date().toISOString().slice(0,10);
+      const dataAtual = dataAtualFonte || (document.getElementById('rel_data_coleta') || {}).value || new Date().toISOString().slice(0,10);
       if (isMedidoAtual && /^\d{4}-\d{2}-\d{2}$/.test(dataAtual)) {
         porMes[dataAtual.slice(0,7)] = { data: dataAtual, status: (statusAtual || 'NORMAL').toUpperCase(), falhas: falhasAtuais || [] };
       }
@@ -4490,17 +4651,17 @@
       return out;
     }
 
-    function statusTagNoMes(baseTag, mesChave, filtered, mesAtualChave) {
+    function statusTagNoMes(baseTag, mesChave, filtered, mesAtualChave, historicoFonte, fabricaFonte) {
       if (mesChave === mesAtualChave) {
         const item = (filtered || []).find(f => f.baseTag === baseTag);
         if (item && item.analysisState && item.analysisState.isMedido) return (item.analysisState.statusVal || 'NORMAL').toUpperCase();
       }
       let melhor = null;
-      (cloudLaudos || []).forEach(l => {
-        if ((l.fabrica || 'Planta Curitiba') !== currentFabrica) return;
+      (historicoFonte || cloudLaudos || []).forEach(l => {
+        if ((l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
         const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
         if (!data.startsWith(mesChave)) return;
-        const st = l.state && l.state[baseTag];
+        const st = ((l.snapshot && l.snapshot.state) || l.state) && ((l.snapshot && l.snapshot.state) || l.state)[baseTag];
         if (!st || !st.isMedido) return;
         if (!melhor || data > melhor.data) melhor = { data, status: (st.statusVal || 'NORMAL').toUpperCase() };
       });
@@ -4516,13 +4677,13 @@
       doc.text(subtitulo, 18, 19);
     }
 
-    function renderGraficosRota(doc, filtered, rotas, dataColetaInput) {
+    function renderGraficosRota(doc, filtered, rotas, dataColetaInput, historicoFonte, fabricaFonte) {
       const meses = mesesHistoricoLaudo(dataColetaInput, 6);
       const mesAtual = meses[meses.length-1].chave;
       const statusList = ['NORMAL','OBSERVAÇÃO','ALERTA','ALARME','EMERGÊNCIA','N/M'];
       let contagens = meses.map(mes => {
         const c = {}; statusList.forEach(s => c[s] = 0);
-        filtered.forEach(f => { const st = statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual); c[st] = (c[st] || 0) + 1; });
+        filtered.forEach(f => { const st = statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual, historicoFonte, fabricaFonte); c[st] = (c[st] || 0) + 1; });
         return c;
       });
       const idxComMedicao = meses.map((mes, i) => i).filter(i => (contagens[i]['N/M'] || 0) < filtered.length);
@@ -4596,7 +4757,7 @@
       doc.text('Calculado automaticamente a partir dos laudos salvos e do laudo atual.', 105, 228, { align: 'center' });
     }
 
-    function renderGradeHistorico(doc, filtered, rotas, dataColetaInput) {
+    function renderGradeHistorico(doc, filtered, rotas, dataColetaInput, historicoFonte, fabricaFonte) {
       const meses = mesesHistoricoLaudo(dataColetaInput, 6);
       const mesAtual = meses[meses.length-1].chave;
       const porFolha = 30;
@@ -4607,7 +4768,7 @@
         cabecalhoFolhaLaudo(doc, 'HISTÓRICO DA ROTA - STATUS MÊS A MÊS', ('ROTAS: ' + rotas.join(', ')).slice(0,90).toUpperCase());
         const linhas = filtered.slice(ini, ini + porFolha).map(f => {
           const nome = f.equipamento_nome && f.equipamento_nome !== '-' ? ` - ${f.equipamento_nome}` : '';
-          return [`${f.baseTag}${nome}`.slice(0, 42), ...meses.map(mes => statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual))];
+          return [`${f.baseTag}${nome}`.slice(0, 42), ...meses.map(mes => statusTagNoMes(f.baseTag, mes.chave, filtered, mesAtual, historicoFonte, fabricaFonte))];
         });
         doc.autoTable({
           startY: 26,
@@ -4636,12 +4797,12 @@
       return folhas;
     }
 
-    function drawMachineCard(doc, r, startY, respTecnico) {
+    function drawMachineCard(doc, r, startY, respTecnico, historicoFonte, fabricaFonte, dataColetaFonte) {
       const state = r.analysisState || {};
       const sevStatus = state.isMedido ? (state.statusVal || 'NORMAL').toUpperCase() : 'NÃO MEDIDO';
       const statusColor = getStatusRgbColor(sevStatus);
       
-      let photoSrc = r.photo || (cloudTagRegistry[r.baseTag] ? cloudTagRegistry[r.baseTag].photo : null);
+      let photoSrc = r.photo || (historicoFonte ? null : (cloudTagRegistry[r.baseTag] ? cloudTagRegistry[r.baseTag].photo : null));
 
       // Coletar OS da análise (geral ou dos componentes preenchidos)
       const osList = [];
@@ -4713,7 +4874,7 @@
       if (state.components) Object.values(state.components).forEach(c => (c.falhas || []).forEach(f => { if (!falhasModo.includes(f)) falhasModo.push(f); }));
       (state.falhas || []).forEach(f => { if (!falhasModo.includes(f)) falhasModo.push(f); });
       const modoFalhaTexto = falhasModo.length ? falhasModo.join(', ') : 'Nenhuma anomalia identificada';
-      const historicoItens = historicoEquipamentoItens(tagCurta, sevStatus, state.isMedido, falhasModo);
+      const historicoItens = historicoEquipamentoItens(tagCurta, sevStatus, state.isMedido, falhasModo, historicoFonte, fabricaFonte, dataColetaFonte);
 
       doc.autoTable({
         startY: startY,
@@ -4884,7 +5045,7 @@
     // Pré-carregamento imediato do logo corporativo
     try { getMondelezLogoB64(); } catch(e) {}
 
-    async function exportTechnicalPDF() {
+    async function exportTechnicalPDF(snapshotLaudo) {
       try {
         const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null);
         if (!jsPDFClass) {
@@ -4893,12 +5054,14 @@
         }
 
         const relFilterRotaEl = document.getElementById('rel_filter_rota');
-        const selectedRotas = relFilterRotaEl ? Array.from(relFilterRotaEl.selectedOptions).map(o => o.value) : [];
-        const filterStatus = document.getElementById('rel_filter_status') ? document.getElementById('rel_filter_status').value : 'TODOS';
-        const dataColetaInput = document.getElementById('rel_data_coleta') ? document.getElementById('rel_data_coleta').value : '';
-        const dataAnaliseInput = document.getElementById('rel_data_analise') ? document.getElementById('rel_data_analise').value : '';
-        const respTecnicoInput = (document.getElementById('rel_responsavel_tecnico')?.value || document.getElementById('rel_responsavel_tecnico_bar')?.value || '').trim() || localStorage.getItem('inspectcbm_last_resp_tecnico') || 'CARLOS SILVA';
-        localStorage.setItem('inspectcbm_last_resp_tecnico', respTecnicoInput);
+        const selectedRotas = snapshotLaudo ? (snapshotLaudo.rotas || []) : (relFilterRotaEl ? Array.from(relFilterRotaEl.selectedOptions).map(o => o.value) : []);
+        const filterStatus = snapshotLaudo ? 'TODOS' : (document.getElementById('rel_filter_status') ? document.getElementById('rel_filter_status').value : 'TODOS');
+        const dataColetaInput = snapshotLaudo ? (snapshotLaudo.dataColeta || '') : (document.getElementById('rel_data_coleta') ? document.getElementById('rel_data_coleta').value : '');
+        const dataAnaliseInput = snapshotLaudo ? (snapshotLaudo.dataAnalise || '') : (document.getElementById('rel_data_analise') ? document.getElementById('rel_data_analise').value : '');
+        const respTecnicoInput = snapshotLaudo ? (snapshotLaudo.responsavelTecnico || 'Técnico Responsável') : ((document.getElementById('rel_responsavel_tecnico')?.value || document.getElementById('rel_responsavel_tecnico_bar')?.value || '').trim() || localStorage.getItem('inspectcbm_last_resp_tecnico') || 'CARLOS SILVA');
+        if (!snapshotLaudo) localStorage.setItem('inspectcbm_last_resp_tecnico', respTecnicoInput);
+        const historicoFonte = snapshotLaudo ? (snapshotLaudo.historico || []) : null;
+        const fabricaFonte = snapshotLaudo ? (snapshotLaudo.fabrica || currentFabrica) : currentFabrica;
         
         let dataColetaFmt = new Date().toLocaleDateString('pt-PT');
         if (dataColetaInput) {
@@ -4918,7 +5081,12 @@
           rotasParaAnalisar = selectedRotas;
         }
         let filtered = [];
-        rotasParaAnalisar.forEach(rota => {
+        if (snapshotLaudo && Array.isArray(snapshotLaudo.equipamentos)) {
+          // Laudo salvo: somente o snapshot, sem consultar coleta/cadastro vivos.
+          filtered = deepCloneCBM(snapshotLaudo.equipamentos);
+          rotasParaAnalisar = (snapshotLaudo.rotas && snapshotLaudo.rotas.length && !snapshotLaudo.rotas.includes('TODAS_ROTAS'))
+            ? snapshotLaudo.rotas : [...new Set(filtered.map(f => f.rota).filter(Boolean))];
+        } else rotasParaAnalisar.forEach(rota => {
           let tagsDaRota = defaultTagMap[rota] || [];
           tagsDaRota.forEach(baseTag => {
             let lastRecord = cloudRecords.find(r => (r.baseTag === baseTag || r.tag.startsWith(baseTag)) && (!dataColetaInput || r.data_coleta.startsWith(dataColetaInput)));
@@ -4975,6 +5143,7 @@
         // Sempre gerada em qualquer laudo PDF
         // ==========================================
         renderSimpleCover(doc, {
+          fabrica: fabricaFonte,
           rotas: rotasParaAnalisar,
           filtered: filtered,
           dataColetaFmt: dataColetaFmt,
@@ -4991,10 +5160,10 @@
         renderTechnicalContracapa(doc);
 
         doc.addPage();
-        renderGraficosRota(doc, filtered, rotasParaAnalisar, dataColetaInput);
+        renderGraficosRota(doc, filtered, rotasParaAnalisar, dataColetaInput, historicoFonte, fabricaFonte);
 
         doc.addPage();
-        renderGradeHistorico(doc, filtered, rotasParaAnalisar, dataColetaInput);
+        renderGradeHistorico(doc, filtered, rotasParaAnalisar, dataColetaInput, historicoFonte, fabricaFonte);
 
         // ==========================================
         // PÁGINAS SEGUINTES (3 a N): MATRIZ DE EQUIPAMENTOS (2 POR FOLHA)
@@ -5053,7 +5222,7 @@
           
           // 3. MÁQUINA 1 (SLOT SUPERIOR DA FOLHA)
           if (pair[0]) {
-            drawMachineCard(doc, pair[0], 31, respTecnicoInput);
+            drawMachineCard(doc, pair[0], 31, respTecnicoInput, historicoFonte, fabricaFonte, dataColetaInput);
           }
           
           // 4. MÁQUINA 2 (SLOT INFERIOR DA FOLHA - SE EXISTIR NO PAR)
@@ -5062,7 +5231,7 @@
             doc.rect(12, 148.5, 186, 3.2, 'F');
             doc.setFillColor(15, 23, 42);
             doc.rect(12, 151.7, 186, 1.2, 'F');
-            drawMachineCard(doc, pair[1], 157, respTecnicoInput);
+            drawMachineCard(doc, pair[1], 157, respTecnicoInput, historicoFonte, fabricaFonte, dataColetaInput);
           }
           
           // 5. RODAPÉ INSTITUCIONAL COM NUMERAÇÃO DE FOLHA & ASSINATURA TÉCNICA
@@ -5077,7 +5246,7 @@
           doc.text(`Folha ${pageIndex + 1} de ${totalEquipPages} (Equipamentos)  •  Pág. Geral ${pageIndex + 4 + Math.ceil(filtered.length / 30)} de ${totalReportPages}`, 198, 288, { align: "right" });
         });
 
-        const safeFab = (currentFabrica || 'Mondelez').replace(/[\s\/\\]+/g, '_');
+        const safeFab = (fabricaFonte || currentFabrica || 'Mondelez').replace(/[\s\/\\]+/g, '_');
         const fileName = `Laudo_Tecnico_${safeFab}_${dataAnaliseFmt.replace(/\//g, '-')}.pdf`;
         try {
           doc.save(fileName);
@@ -5180,7 +5349,7 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Mondelez - ${currentFabrica}`, 18, 33);
+      doc.text(`Mondelez - ${(params.fabrica || currentFabrica)}`, 18, 33);
 
       // Badge de Destaque Executivo: ÁREA: UTILIDADES (Topo Direito)
       doc.setFillColor(56, 16, 83); // Roxo Mondelēz
@@ -5191,7 +5360,7 @@
       doc.setFontSize(11.5);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(255, 255, 255);
-      doc.text(`ÁREA: ${(currentFabrica || "").toUpperCase()}`, 130, 25.8);
+      doc.text(`ÁREA: ${((params.fabrica || currentFabrica) || "").toUpperCase()}`, 130, 25.8);
 
       // Linha sutil separando o cabeçalho
       doc.setDrawColor(226, 232, 240);
@@ -5246,7 +5415,7 @@
       doc.setFontSize(7);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(203, 213, 225);
-      doc.text(`${(currentFabrica || 'Planta').toUpperCase()} • REGISTRO OFICIAL`, 186, pY + 6.2, { align: "right" });
+      doc.text(`${((params.fabrica || currentFabrica) || 'Planta').toUpperCase()} • REGISTRO OFICIAL`, 186, pY + 6.2, { align: "right" });
 
       // CARD 1: ÁREA E ROTA DE INSPEÇÃO
       const c1Y = pY + 13;
@@ -5266,7 +5435,7 @@
       doc.setFontSize(13);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(56, 16, 83); // Roxo Mondelēz
-      doc.text((currentFabrica || "").toUpperCase(), 30, c1Y + 15.5);
+      doc.text(((params.fabrica || currentFabrica) || "").toUpperCase(), 30, c1Y + 15.5);
 
       // Divisória vertical sutil
       doc.setDrawColor(226, 232, 240);
@@ -5407,7 +5576,7 @@
       doc.setFontSize(8);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(71, 85, 105);
-      doc.text(`Técnico Responsável  •  Área: ${currentFabrica || ""}`, 105, sY + 23.5, { align: "center" });
+      doc.text(`Técnico Responsável  •  Área: ${(params.fabrica || currentFabrica) || ""}`, 105, sY + 23.5, { align: "center" });
     }
 
     // Alias de compatibilidade
@@ -5659,6 +5828,7 @@
     let indFotos = [];
     let indHistoricoCache = [];
     let indEditandoId = null;
+    let indFotoSnapshot = ''; // foto congelada do laudo carregado (v6.0)
 
     function indVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
     function indSet(id, v) { const el = document.getElementById(id); if (el) el.value = (v === null || v === undefined) ? '' : v; }
@@ -5710,6 +5880,11 @@
 
     function onIndTagChange() {
       const tag = indVal('ind_tag');
+      // Troca manual de TAG fora do laudo carregado: foto volta a ser a do cadastro.
+      if (indEditandoId && tag && indHistoricoCache.length) {
+        const orig = indHistoricoCache.find(x => x.id === indEditandoId);
+        if (orig && orig.tag !== tag) { indEditandoId = null; indFotoSnapshot = ''; }
+      }
       const box = document.getElementById('ind_equip_resumo');
       if (!box) return;
       if (!tag) { box.innerHTML = 'Selecione a rota e a TAG. Só a foto cadastrada do equipamento é carregada automaticamente.'; return; }
@@ -5821,13 +5996,13 @@
         id: indEditandoId || Date.now(),
         fabrica: currentFabrica,
         rota: indVal('ind_rota'), tag,
-        equipamento_nome: '',
-        sap_number: '',
-        setor: '', area: '',
+        equipamento_nome: td.equipamento_nome || '',
+        sap_number: td.sap_number || '',
+        setor: td.setor || '', area: td.area || '',
         conjunto: '',
         rotacao_rpm: '', potencia: '',
         rolamento_la: '', rolamento_loa: '',
-        foto_equipamento: td.photo || '',
+        foto_equipamento: (indEditandoId && indFotoSnapshot) ? indFotoSnapshot : (td.photo || ''),
         severidade: indVal('ind_severidade'), deteccao: indVal('ind_deteccao'),
         falhas: Array.from(document.querySelectorAll('.ind-falha-check:checked')).map(c=>c.value),
         data_coleta: indVal('ind_data_coleta'), data_analise: indVal('ind_data_analise'),
@@ -5841,7 +6016,7 @@
           status_operacao: '', acoplamento: ''
         },
         espectro: indVal('ind_espectro'),
-        graficos: indGraficos, fotos: indFotos
+        graficos: deepCloneCBM(indGraficos), fotos: deepCloneCBM(indFotos)
       };
     }
 
@@ -5854,23 +6029,24 @@
     }
 
     async function salvarLaudoIndividual() {
+      const eraEdicao = !!indEditandoId;
+      const origemId = indEditandoId;
       const d = coletarLaudoIndividual();
       if (!validarLaudoIndividual(d)) return;
+      // v6.0 imutável: salvar sempre cria um NOVO laudo; o original nunca é sobrescrito.
+      d.id = Date.now();
+      const dadosSnap = deepCloneCBM(d);
+      delete dadosSnap.graficos; delete dadosSnap.fotos; // imagens ficam congeladas nos campos do laudo
+      d.snapshot = { versao: 1, salvoEm: new Date().toISOString(), origemId: origemId || null, dados: dadosSnap };
       const tamanho = JSON.stringify(d).length;
       if (tamanho > 900000) { alert('O laudo ficou pesado demais para salvar na nuvem por causa das imagens. Remova alguma imagem ou reduza a quantidade e tente de novo. O PDF continua podendo ser gerado.'); return; }
       try {
-        if (indEditandoId) {
-          const existente = indHistoricoCache.find(x => x.id === indEditandoId);
-          if (existente && existente.docId) await db.collection('inspectcbm_laudos_individuais').doc(existente.docId).set(d);
-          else await db.collection('inspectcbm_laudos_individuais').add(d);
-        } else {
-          await db.collection('inspectcbm_laudos_individuais').add(d);
-        }
+        await db.collection('inspectcbm_laudos_individuais').add(d);
         indEditandoId = d.id;
+        indFotoSnapshot = d.foto_equipamento || '';
         localStorage.setItem('inspectcbm_last_resp_tecnico', d.responsavel);
-        // v5.9: OS do laudo individual entra na gestão de ordens (sem duplicar).
-        try { if (typeof importarOSDoLaudoIndividual === 'function') importarOSDoLaudoIndividual(d, true); } catch (e) { console.warn('Ordens: vínculo com laudo individual falhou:', e); }
-        showToast(`Laudo individual da TAG ${d.tag} salvo na nuvem!`, 'success');
+        // v6.0: salvar laudo NÃO cria ordem. Ordens SAP: só manual ou Excel.
+        showToast(eraEdicao ? `Salvo como NOVO laudo individual da TAG ${d.tag}. O original foi preservado intacto.` : `Laudo individual da TAG ${d.tag} salvo (snapshot imutável)!`, 'success');
         fetchLaudosIndividuais();
       } catch(e) { alert('Erro ao salvar laudo individual: ' + e.message); }
     }
@@ -5902,10 +6078,19 @@
     }
 
     function carregarLaudoIndividual(id) {
-      const d = indHistoricoCache.find(x => x.id === id);
-      if (!d) return;
+      const bruto = indHistoricoCache.find(x => x.id === id);
+      if (!bruto) return;
+      // Snapshot (v6.0) ou campos gravados do laudo antigo; cópia profunda:
+      // editar aqui nunca altera o registro salvo.
+      const d = deepCloneCBM((bruto.snapshot && bruto.snapshot.dados) ? Object.assign({}, bruto, bruto.snapshot.dados) : bruto);
       indEditandoId = d.id;
+      indFotoSnapshot = d.foto_equipamento || '';
       indSet('ind_rota', d.rota); onIndRotaChange(false);
+      // TAG pode não existir mais no cadastro: mantém a do laudo salvo.
+      const tagSel = document.getElementById('ind_tag');
+      if (tagSel && d.tag && !Array.from(tagSel.options).some(o => o.value === d.tag)) {
+        const o = document.createElement('option'); o.value = d.tag; o.textContent = d.tag + ' (do laudo salvo)'; tagSel.appendChild(o);
+      }
       indSet('ind_tag', d.tag);
       indSet('ind_severidade', d.severidade || 'ALARME'); indSet('ind_deteccao', d.deteccao || 'Análise de Vibração');
       indSet('ind_data_coleta', d.data_coleta); indSet('ind_data_analise', d.data_analise);
@@ -5913,70 +6098,154 @@
       indSet('ind_diagnostico', d.diagnostico); indSet('ind_evidencias', d.evidencias);
       indSet('ind_riscos', d.riscos); indSet('ind_recomendacao', d.recomendacao); indSet('ind_obs', d.obs);
       indSet('ind_espectro', d.espectro);
+      document.querySelectorAll('.ind-falha-check').forEach(c => { c.checked = (d.falhas || []).includes(c.value); });
+      indGraficos = deepCloneCBM(d.graficos || []);
+      indFotos = deepCloneCBM(d.fotos || []);
+      renderImagensInd();
+      desenharEspectroInd();
+      const box = document.getElementById('ind_equip_resumo');
+      if (box) box.innerHTML = `<div class="flex gap-4 items-center">${indFotoSnapshot ? `<img src="${indFotoSnapshot}" class="w-24 h-24 object-cover rounded-xl border border-slate-700 shrink-0">` : ''}<div><div class="text-sm font-bold text-amber-400 font-mono">${indEsc(d.tag)}</div><div class="text-slate-400 mt-1">Cópia do laudo salvo (snapshot). Ao salvar, vira um NOVO laudo; o original fica intacto.</div></div></div>`;
+      showToast('Laudo individual carregado (cópia do snapshot). Salvar cria um novo laudo.', 'success');
+    }
+
+    async function excluirLaudoIndividual(docId) {
+      if (!docId) return;
+      const ok = await customConfirm('Excluir este laudo individual salvo? Esta é a única forma de removê-lo.');
+      if (!ok) return;
+      try {
+        await db.collection('inspectcbm_laudos_individuais').doc(docId).delete();
+        indHistoricoCache = indHistoricoCache.filter(x => x.docId !== docId);
+        showToast('Laudo individual excluído.', 'success');
+        fetchLaudosIndividuais();
+      } catch (e) { alert('Erro ao excluir laudo individual: ' + e.message); }
+    }
+
+    function indCabecalhoPDF(doc, d, titulo) {
+      doc.setFillColor(15, 23, 42); doc.rect(12, 8, 186, 14, 'F');
+      doc.setFillColor(245, 158, 11); doc.rect(12, 8, 3, 14, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
+      doc.text(titulo || 'MONDELEZ  |  LAUDO TÉCNICO INDIVIDUAL (CBM)', 18, 14);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(203, 213, 225);
+      doc.text('SUPERVISORY & CONDITION MONITORING SYSTEM  •  MANUTENÇÃO PREDITIVA', 18, 19);
+      doc.setFontSize(7.2); doc.setTextColor(226, 232, 240);
+      doc.text('ANÁLISE: ' + indDataFmt(d.data_analise), 195, 19, { align: 'right' });
+    }
+    function indRodapePDF(doc, d, pagina, total) {
+      doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.25); doc.line(12, 283, 198, 283);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100, 116, 139);
+      doc.text('MONDELEZ CBM  |  Resp. Técnico: ' + String(d.responsavel || '-').toUpperCase(), 12, 288);
+      doc.text('Folha ' + pagina + (total ? ' de ' + total : ''), 198, 288, { align: 'right' });
+    }
+    function indSecaoPDF(doc, titulo, texto, y) {
+      if (y > 255) { doc.addPage(); indCabecalhoPDF(doc, window.__indPdfAtual || {}); y = 30; }
+      doc.setFillColor(30, 41, 59); doc.rect(12, y, 186, 7, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(245, 158, 11);
+      doc.text(titulo, 15, y + 5);
+      y += 11;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+      const linhas = doc.splitTextToSize(String(texto || '-'), 180);
+      linhas.forEach(l => {
+        if (y > 278) { doc.addPage(); indCabecalhoPDF(doc, window.__indPdfAtual || {}); y = 30; }
+        doc.text(l, 15, y); y += 4.6;
+      });
+      return y + 4;
+    }
+
+    async function gerarLaudoIndividualPDF(bruto) {
+      // Somente dados do laudo (snapshot quando salvo); nada de cadastro vivo.
+      const d = deepCloneCBM((bruto && bruto.snapshot && bruto.snapshot.dados) ? Object.assign({}, bruto, bruto.snapshot.dados) : (bruto || {}));
+      const jsPDFClass = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null);
+      if (!jsPDFClass) { showToast('Biblioteca jsPDF não carregada. Recarregue a página.', 'error'); return; }
+      window.__indPdfAtual = d;
+      const doc = new jsPDFClass('p', 'mm', 'a4');
+      const pontos = parseEspectroIndDe(d.espectro);
+      const anexos = [
+        ...(d.graficos || []).map(g => ({ ...g, tipo: 'Gráfico de vibração' })),
+        ...(d.fotos || []).map(f => ({ ...f, tipo: 'Foto do equipamento' }))
+      ];
+      const totalPaginas = 1 + (pontos.length ? 1 : 0) + Math.ceil(anexos.length / 2);
+      let pagina = 1;
+      indCabecalhoPDF(doc, d);
+      let y = 30;
+      const cor = getStatusRgbColor(d.severidade || 'NORMAL');
+      doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(12, y, 186, 9, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(255, 255, 255);
+      doc.text('ATIVO: TAG ' + (d.tag || '-') + '    |    SEVERIDADE: ' + String(d.severidade || '-').toUpperCase() + (d.os ? '    |    OS: ' + d.os : ''), 15, y + 6);
+      y += 15;
+      if (d.foto_equipamento) {
+        try { doc.addImage(d.foto_equipamento, 'JPEG', 12, y, 62, 46); } catch (e) {}
+      }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+      const info = [
+        'Fábrica: ' + (d.fabrica || '-'),
+        'Rota: ' + (d.rota || '-'),
+        'Equipamento: ' + (d.equipamento_nome || '-'),
+        'Detecção: ' + (d.deteccao || '-'),
+        'Falhas: ' + ((d.falhas || []).join(', ') || 'Nenhuma anomalia identificada'),
+        'Coleta: ' + indDataFmt(d.data_coleta) + '  |  Análise: ' + indDataFmt(d.data_analise),
+        'Prazo recomendado: ' + (d.prazo || '-'),
+        'Responsável técnico: ' + (d.responsavel || '-')
+      ];
+      let iy = y + 5;
+      info.forEach(l => { doc.splitTextToSize(l, 112).forEach(ll => { doc.text(ll, 80, iy); iy += 5; }); });
+      y = Math.max(y + 52, iy + 4);
       y = indSecaoPDF(doc, '1. DIAGNÓSTICO DETALHADO', d.diagnostico, y);
       y = indSecaoPDF(doc, '2. EVIDÊNCIAS DA INSPEÇÃO', d.evidencias, y);
-      if (y > 225) { indRodapePDF(doc,d,pagina,totalPaginas); doc.addPage(); pagina++; indCabecalhoPDF(doc,d); y = 34; }
+      if (y > 225) { indRodapePDF(doc, d, pagina, totalPaginas); doc.addPage(); pagina++; indCabecalhoPDF(doc, d); y = 30; }
       y = indSecaoPDF(doc, '3. RISCO / IMPACTO SE NÃO INTERVIR', d.riscos, y);
       y = indSecaoPDF(doc, '4. RECOMENDAÇÃO / AÇÃO CORRETIVA', d.recomendacao, y);
       if (d.obs) y = indSecaoPDF(doc, '5. OBSERVAÇÕES COMPLEMENTARES', d.obs, y);
-      indRodapePDF(doc,d,pagina,totalPaginas);
+      indRodapePDF(doc, d, pagina, totalPaginas);
 
-      // Espectro manual
-      const pontos = parseEspectroIndDe(d.espectro);
       if (pontos.length) {
-        doc.addPage(); pagina++; indCabecalhoPDF(doc,d,'MONDELEZ  |  ESPECTRO DE VIBRAÇÃO');
-        let yy = 40;
-        doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(15,23,42);
-        doc.text(`Espectro de vibração — ${d.tag}`, 12, yy); yy += 8;
-        const gx=22, gy=yy, gw=170, gh=95;
-        const fMax = Math.max(...pontos.map(p=>p.f))*1.1 || 1;
-        const aMax = Math.max(...pontos.map(p=>p.a))*1.15 || 1;
-        doc.setDrawColor(148,163,184); doc.rect(gx,gy,gw,gh,'D');
-        doc.setFontSize(7); doc.setFont('helvetica','normal'); doc.setTextColor(100,116,139);
-        for (let i=0;i<=4;i++) {
-          const ly = gy + gh*i/4;
-          doc.setDrawColor(226,232,240); doc.line(gx,ly,gx+gw,ly);
-          doc.text((aMax*(1-i/4)).toFixed(1), gx-3, ly+2, {align:'right'});
-          doc.text(String(Math.round(fMax*i/4)), gx+gw*i/4, gy+gh+5, {align:'center'});
+        doc.addPage(); pagina++; indCabecalhoPDF(doc, d, 'MONDELEZ  |  ESPECTRO DE VIBRAÇÃO');
+        let yy = 34;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+        doc.text('Espectro de vibração — ' + d.tag, 12, yy); yy += 8;
+        const gx = 22, gy = yy, gw = 170, gh = 95;
+        const fMax = Math.max(...pontos.map(p => p.f)) * 1.1 || 1;
+        const aMax = Math.max(...pontos.map(p => p.a)) * 1.15 || 1;
+        doc.setDrawColor(148, 163, 184); doc.rect(gx, gy, gw, gh, 'D');
+        doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.setTextColor(100, 116, 139);
+        for (let i = 0; i <= 4; i++) {
+          const ly = gy + gh * i / 4;
+          doc.setDrawColor(226, 232, 240); doc.line(gx, ly, gx + gw, ly);
+          doc.text((aMax * (1 - i / 4)).toFixed(1), gx - 3, ly + 2, { align: 'right' });
+          doc.text(String(Math.round(fMax * i / 4)), gx + gw * i / 4, gy + gh + 5, { align: 'center' });
         }
-        doc.text('mm/s RMS', gx-3, gy-3, {align:'right'}); doc.text('Frequência (Hz)', gx+gw, gy+gh+10, {align:'right'});
+        doc.text('mm/s RMS', gx - 3, gy - 3, { align: 'right' }); doc.text('Frequência (Hz)', gx + gw, gy + gh + 10, { align: 'right' });
         pontos.forEach(p => {
-          const x = gx + gw*p.f/fMax;
-          const topo = gy + gh*(1-p.a/aMax);
-          doc.setDrawColor(8,145,178); doc.setLineWidth(0.7); doc.line(x,gy+gh,x,topo);
-          doc.setFillColor(245,158,11); doc.circle(x,topo,1.2,'F');
-          doc.setTextColor(15,23,42); doc.setFontSize(7.5);
-          doc.text(p.a.toFixed(1), x, topo-3, {align:'center'});
-          doc.setTextColor(100,116,139);
+          const x = gx + gw * p.f / fMax;
+          const topo = gy + gh * (1 - p.a / aMax);
+          doc.setDrawColor(8, 145, 178); doc.setLineWidth(0.7); doc.line(x, gy + gh, x, topo);
+          doc.setFillColor(245, 158, 11); doc.circle(x, topo, 1.2, 'F');
+          doc.setTextColor(15, 23, 42); doc.setFontSize(7.5);
+          doc.text(p.a.toFixed(1), x, topo - 3, { align: 'center' });
+          doc.setTextColor(100, 116, 139);
         });
         yy = gy + gh + 18;
-        doc.autoTable({ startY: yy, margin:{left:12,right:12},
-          head: [['Frequência (Hz)','Amplitude (mm/s RMS)']],
-          body: pontos.map(p=>[p.f, p.a]), theme:'grid',
-          styles:{fontSize:8.5,halign:'center'}, headStyles:{fillColor:[15,23,42],textColor:[245,158,11]} });
-        indRodapePDF(doc,d,pagina,totalPaginas+1);
+        if (doc.autoTable) doc.autoTable({ startY: yy, margin: { left: 12, right: 12 },
+          head: [['Frequência (Hz)', 'Amplitude (mm/s RMS)']],
+          body: pontos.map(p => [p.f, p.a]), theme: 'grid',
+          styles: { fontSize: 8.5, halign: 'center' }, headStyles: { fillColor: [15, 23, 42], textColor: [245, 158, 11] } });
+        indRodapePDF(doc, d, pagina, totalPaginas);
       }
 
-      // Gráficos e fotos, 2 por página
-      const anexos = [
-        ...(d.graficos||[]).map(g=>({...g, tipo:'Gráfico de vibração'})),
-        ...(d.fotos||[]).map(f=>({...f, tipo:'Foto do equipamento'}))
-      ];
-      for (let i=0;i<anexos.length;i+=2) {
+      for (let i = 0; i < anexos.length; i += 2) {
         doc.addPage(); pagina++;
-        indCabecalhoPDF(doc,d,'MONDELEZ  |  ANEXOS — GRÁFICOS E FOTOS');
-        anexos.slice(i,i+2).forEach((item, idx) => {
-          const yy = idx===0 ? 34 : 158;
-          doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(15,23,42);
-          doc.text(`${item.tipo}: ${item.legenda||''}`.slice(0,95), 12, yy);
-          try { doc.addImage(item.img, 'JPEG', 12, yy+3, 186, 108); } catch(e) {}
+        indCabecalhoPDF(doc, d, 'MONDELEZ  |  ANEXOS — GRÁFICOS E FOTOS');
+        anexos.slice(i, i + 2).forEach((item, idx) => {
+          const yy = idx === 0 ? 30 : 154;
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(15, 23, 42);
+          doc.text((item.tipo + ': ' + (item.legenda || '')).slice(0, 95), 12, yy);
+          try { doc.addImage(item.img, 'JPEG', 12, yy + 3, 186, 108); } catch (e) {}
         });
-        indRodapePDF(doc,d,pagina,totalPaginas+(pontos.length?1:0));
+        indRodapePDF(doc, d, pagina, totalPaginas);
       }
 
-      const nome = `Laudo_Individual_${String(d.tag||'equipamento').replace(/[^\w-]+/g,'_')}_${indDataFmt(d.data_analise).replace(/\//g,'-')}.pdf`;
+      const nome = 'Laudo_Individual_' + String(d.tag || 'equipamento').replace(/[^\w-]+/g, '_') + '_' + indDataFmt(d.data_analise).replace(/\//g, '-') + '.pdf';
       doc.save(nome);
-      showToast(`Laudo individual da TAG ${d.tag} gerado com sucesso!`, 'success');
+      showToast('Laudo individual da TAG ' + d.tag + ' gerado com sucesso!', 'success');
     }
 
     function parseEspectroIndDe(texto) {
@@ -6036,7 +6305,7 @@
     })();
   </script>
   <script>
-    // ===== Ordens SAP (v5.9) =====
+    // ===== Ordens SAP (v6.0: manual ou Excel) =====
     // Coleção própria: inspectcbm_ordens. Não toca em config/tags/laudos.
     // Campos estáveis p/ futura planilha: ordem, fabrica, rota, tag,
     // abertura, falha, severidade, status, devolutiva, atualizadoEm.
@@ -6406,52 +6675,127 @@
       };
 
 
-      // ===== Importação de OS: laudos salvos e PDFs (v5.9) =====
-      // Dedupe: mesma OS + mesma TAG + mesma rota = uma ordem só.
+      // ===== Importação de ordens por planilha Excel/CSV (v6.0) =====
+      // Alimentação da aba: somente manual ou por planilha. Sem importação
+      // de laudos/PDF e sem criação automática ao salvar laudo.
+      // Dedupe: OS + TAG normalizados, ignorando rota. TAG com texto junto
+      // reconhece o código (ex.: "QUEIMADOR CD8006" -> CD8006).
       // Existente nunca tem status/devolutiva/campo preenchido sobrescrito;
       // só campo vazio é completado. Tombstone não é recriado.
+      var ordPlanilhaPendentes = [];
       function normChave(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ' '); }
-      function chaveOrdem(o) { return normChave(o.ordem) + '|' + normChave(o.tag) + '|' + normChave(o.rota); }
+      function normSemAcento(v) { return normChave(v).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+      function codigoTag(v) {
+        var t = normChave(v);
+        var m = t.match(/\b([A-Z]{2,4}\d{4})\b/);
+        if (m) return m[1];
+        m = t.match(/\b(\d{8})\b/);
+        if (m) return m[1];
+        return t.replace(/[^A-Z0-9]/g, '');
+      }
+      function normOrdem(v) {
+        var t = String(v == null ? '' : v).trim();
+        if (/^[\d\s.]+$/.test(t)) return t.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        return normChave(t);
+      }
+      function chaveOrdem(o) { return normOrdem(o.ordem) + '|' + codigoTag(o.tag); }
       function osValida(v) { var t = String(v == null ? '' : v).trim(); return t !== '' && t !== '-'; }
-      function hojeISO() { return new Date().toISOString().slice(0, 10); }
       function dataParaISO(v) {
-        if (!v) return '';
+        if (v == null || v === '') return '';
+        if (typeof v === 'number' && v > 20000 && v < 80000) { // serial Excel
+          var d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+          return d.toISOString().slice(0, 10);
+        }
         var t = String(v).trim();
         var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
         if (m) return m[1] + '-' + m[2] + '-' + m[3];
-        m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-        if (m) return m[3] + '-' + m[2] + '-' + m[1];
+        m = t.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);
+        if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+        if (/^\d+(\.\d+)?$/.test(t)) return dataParaISO(parseFloat(t));
         return '';
       }
       function severidadeOrdem(v) {
-        var t = normChave(v);
-        var mapa = { 'NORMAL': 'Normal', 'OBSERVAÇÃO': 'Observação', 'OBSERVACAO': 'Observação', 'ALERTA': 'Alerta', 'ALARME': 'Alarme', 'EMERGÊNCIA': 'Emergência', 'EMERGENCIA': 'Emergência' };
-        return mapa[t] || '';
+        var mapa = { 'NORMAL': 'Normal', 'OBSERVACAO': 'Observação', 'ALERTA': 'Alerta', 'ALARME': 'Alarme', 'EMERGENCIA': 'Emergência' };
+        return mapa[normSemAcento(v)] || '';
       }
-
-      // Grava candidatos [{ordem,tag,fabrica,rota,abertura,falha,severidade}]
-      // respeitando dedupe/tombstone/sem sobrescrever. Retorna contadores.
-      function gravarCandidatos(candidatos, origem) {
-        var res = { novas: 0, existentes: 0, ignoradas: 0, excluidas: 0 };
-        (candidatos || []).forEach(function (c) {
-          if (!c || !osValida(c.ordem) || !String(c.tag || '').trim()) { res.ignoradas++; return; }
-          var cand = {
-            ordem: String(c.ordem).trim(), tag: String(c.tag).trim(),
-            fabrica: String(c.fabrica || '').trim(), rota: String(c.rota || '').trim(),
-            abertura: dataParaISO(c.abertura) || hojeISO(),
-            falha: String(c.falha || '').trim(), severidade: severidadeOrdem(c.severidade) || String(c.severidade || '').trim()
-          };
+      function statusOrdemPlanilha(v) {
+        var t = normSemAcento(v);
+        if (!t) return { valor: ORD_STATUS[0].valor, reconhecido: true };
+        for (var i = 0; i < ORD_STATUS.length; i++) if (normSemAcento(ORD_STATUS[i].valor) === t) return { valor: ORD_STATUS[i].valor, reconhecido: true };
+        if (/AGUARDANDO.*PECA|AGUARDANDO.*MATERIAL/.test(t)) return { valor: ORD_STATUS[1].valor, reconhecido: true };
+        if (/AGUARDANDO.*PARADA/.test(t)) return { valor: ORD_STATUS[2].valor, reconhecido: true };
+        if (/^FECHAD|^CONCLUID|^ENCERRAD|TECO/.test(t) && !/NAO CONCLUID|AGUARDANDO FECHAMENTO/.test(t)) return { valor: ORD_STATUS[3].valor, reconhecido: true };
+        if (/SEM DEVOLUTIVA|ABERTA/.test(t)) return { valor: ORD_STATUS[0].valor, reconhecido: true };
+        return { valor: ORD_STATUS[0].valor, reconhecido: false };
+      }
+      function rotaDaTagPlanilha(fabrica, tag) {
+        var cod = codigoTag(tag);
+        var mapas = [];
+        if (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fabrica]) mapas.push(fabricaTagMap[fabrica]);
+        if (typeof defaultTagMap !== 'undefined') mapas.push(defaultTagMap);
+        for (var i = 0; i < mapas.length; i++) {
+          var rotas = Object.keys(mapas[i] || {});
+          for (var j = 0; j < rotas.length; j++) {
+            var tags = mapas[i][rotas[j]] || [];
+            for (var k = 0; k < tags.length; k++) if (codigoTag(tags[k]) === cod) return rotas[j];
+          }
+        }
+        return '';
+      }
+      function normalizarCandidatoPlanilha(c) {
+        var st = statusOrdemPlanilha(c.status);
+        var fabrica = String(c.fabrica || '').trim() || (typeof currentFabrica !== 'undefined' ? currentFabrica : '');
+        var rota = String(c.rota || '').trim();
+        if (!rota) rota = rotaDaTagPlanilha(fabrica, c.tag);
+        return {
+          ordem: String(c.ordem == null ? '' : c.ordem).trim(),
+          tag: String(c.tag || '').trim(),
+          fabrica: fabrica,
+          rota: rota || 'Sem rota definida',
+          semRota: !rota,
+          abertura: dataParaISO(c.abertura),
+          falha: String(c.falha || '').trim(),
+          severidade: severidadeOrdem(c.severidade),
+          status: st.valor, statusReconhecido: st.reconhecido,
+          devolutiva: String(c.devolutiva || '').trim()
+        };
+      }
+      function classificarPlanilha(candidatos) {
+        var vistos = {};
+        return (candidatos || []).map(function (c) {
+          var cand = normalizarCandidatoPlanilha(c);
+          var item = { cand: cand, classe: 'nova', existente: null };
+          if (!osValida(cand.ordem) || !cand.tag) { item.classe = 'invalida'; return item; }
           var chave = chaveOrdem(cand);
+          if (vistos[chave]) { item.classe = 'duplicada'; return item; }
+          vistos[chave] = true;
           var existente = ordens.find(function (o) { return chaveOrdem(o) === chave; });
+          if (existente && existente.excluida) { item.classe = 'excluida'; item.existente = existente; }
+          else if (existente) { item.classe = 'existente'; item.existente = existente; }
+          return item;
+        });
+      }
+      function gravarItensPlanilha(itens) {
+        var res = { novas: 0, existentes: 0, excluidas: 0, invalidas: 0, duplicadas: 0, semRota: 0 };
+        (itens || []).forEach(function (item) {
+          if (item.classe === 'invalida') { res.invalidas++; return; }
+          if (item.classe === 'duplicada') { res.duplicadas++; return; }
+          if (item.classe === 'excluida') { res.excluidas++; return; }
+          var cand = item.cand;
+          // Reconfere na hora de gravar (pode ter entrado por outro aparelho).
+          var existente = ordens.find(function (o) { return chaveOrdem(o) === chaveOrdem(cand); });
           if (existente && existente.excluida) { res.excluidas++; return; }
           if (existente) {
             res.existentes++;
-            var mudou = false;
             var completado = Object.assign({}, existente);
-            ['fabrica', 'abertura', 'falha', 'severidade'].forEach(function (k) {
+            var mudou = false;
+            ['fabrica', 'abertura', 'falha', 'severidade', 'devolutiva'].forEach(function (k) {
               if ((!completado[k] || String(completado[k]).trim() === '') && cand[k]) { completado[k] = cand[k]; mudou = true; }
             });
-            if (!completado.origem) { completado.origem = origem; mudou = true; }
+            if ((!completado.rota || completado.rota === 'Sem rota definida') && cand.rota && cand.rota !== 'Sem rota definida') {
+              completado.rota = cand.rota; mudou = true;
+            }
+            // status e devolutiva preenchidos nunca são sobrescritos.
             if (mudou) {
               completado.atualizadoEm = Date.now();
               ordens = mesclarOrdens(ordens, [completado]);
@@ -6460,435 +6804,275 @@
             return;
           }
           var registro = {
-            id: novoId(), ordem: cand.ordem, fabrica: cand.fabrica, rota: cand.rota, tag: cand.tag,
-            abertura: cand.abertura, falha: cand.falha, severidade: cand.severidade,
-            status: ORD_STATUS[0].valor, devolutiva: '', origem: origem,
-            excluida: false, atualizadoEm: Date.now()
+            id: novoId(), ordem: cand.ordem, fabrica: cand.fabrica, rota: cand.rota,
+            tag: cand.tag, abertura: cand.abertura || '', falha: cand.falha,
+            severidade: cand.severidade, status: cand.status, devolutiva: cand.devolutiva,
+            origem: 'planilha', excluida: false, atualizadoEm: Date.now()
           };
           ordens = mesclarOrdens(ordens, [registro]);
           enviarNuvem(registro);
           res.novas++;
+          if (cand.semRota) res.semRota++;
         });
         persistirLocal();
         renderOrdensLista();
         return res;
       }
 
-      function rotaDaTag(fabrica, tag, rotasLaudo) {
-        try {
-          var mapa = (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fabrica]) || {};
-          var rotas = Object.keys(mapa);
-          for (var i = 0; i < rotas.length; i++) {
-            if (Array.isArray(mapa[rotas[i]]) && mapa[rotas[i]].indexOf(tag) >= 0) return rotas[i];
+      // --- Leitura CSV/TSV ---
+      function parseTextoPlanilha(texto) {
+        var linhasBrutas = String(texto || '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter(function (l) { return l.trim() !== ''; });
+        if (!linhasBrutas.length) return [];
+        var primeira = linhasBrutas[0];
+        var delim = primeira.indexOf('\t') >= 0 ? '\t' : (primeira.split(';').length >= primeira.split(',').length ? ';' : ',');
+        return linhasBrutas.map(function (linha) {
+          var celulas = [], atual = '', aspas = false;
+          for (var i = 0; i < linha.length; i++) {
+            var ch = linha[i];
+            if (aspas) {
+              if (ch === '"') { if (linha[i + 1] === '"') { atual += '"'; i++; } else aspas = false; }
+              else atual += ch;
+            } else if (ch === '"') aspas = true;
+            else if (ch === delim) { celulas.push(atual); atual = ''; }
+            else atual += ch;
           }
-        } catch (e) {}
-        try {
-          if (typeof cloudRecords !== 'undefined' && Array.isArray(cloudRecords)) {
-            var rec = cloudRecords.find(function (r) {
-              return (r.baseTag === tag || String(r.tag || '').split('(')[0].trim() === tag) &&
-                     (!fabrica || (r.fabrica || 'Planta Curitiba') === fabrica) && r.rota;
-            });
-            if (rec) return rec.rota;
-          }
-        } catch (e) {}
-        if (Array.isArray(rotasLaudo) && rotasLaudo.length === 1) return rotasLaudo[0];
-        if (Array.isArray(rotasLaudo) && rotasLaudo.length > 1) return rotasLaudo[0];
-        return '';
-      }
-
-      function falhaResumo(falhas, problema) {
-        var lista = (falhas || []).filter(function (f) { return f && normChave(f) !== 'NENHUMA ANOMALIA IDENTIFICADA'; });
-        var texto = lista.join(', ');
-        var prob = String(problema || '').trim();
-        if (prob && normChave(prob).indexOf('SEM PENDÊNCIAS') !== 0 && normChave(prob).indexOf('SEM PENDENCIAS') !== 0) {
-          texto = texto ? texto + ' — ' + prob : prob;
-        }
-        return texto.slice(0, 300);
-      }
-
-      // Candidatos de um laudo coletivo salvo: state por TAG, OS geral e por componente.
-      function candidatosLaudoColetivo(laudo) {
-        var out = [], ignoradas = 0;
-        if (!laudo || !laudo.state) return { candidatos: out, ignoradas: 0 };
-        var fabrica = laudo.fabrica || 'Planta Curitiba';
-        var rotasLaudo = Array.isArray(laudo.rotas) ? laudo.rotas : (laudo.rota ? String(laudo.rota).split(',').map(function (x) { return x.trim(); }).filter(Boolean) : []);
-        var abertura = laudo.dataAnalise || laudo.dataColeta || '';
-        Object.keys(laudo.state).forEach(function (baseTag) {
-          var st = laudo.state[baseTag] || {};
-          var rota = rotaDaTag(fabrica, baseTag, rotasLaudo);
-          var vistos = {};
-          function empurrar(os, severidade, falhas, problema) {
-            if (!osValida(os)) { ignoradas++; return; }
-            var num = String(os).trim();
-            if (vistos[num]) return;
-            vistos[num] = true;
-            out.push({ ordem: num, tag: baseTag, fabrica: fabrica, rota: rota, abertura: abertura,
-                       severidade: severidade || st.statusVal || '', falha: falhaResumo(falhas, problema) });
-          }
-          empurrar(st.os, st.statusVal, st.falhas, st.problema);
-          var comps = st.components || {};
-          var nomes = (st.componentNames && st.componentNames.length) ? st.componentNames : Object.keys(comps);
-          nomes.forEach(function (nome) {
-            var c = comps[nome] || {};
-            empurrar(c.os, c.statusVal, c.falhas, c.problema);
-          });
+          celulas.push(atual);
+          return celulas.map(function (c) { return c.trim(); });
         });
-        return { candidatos: out, ignoradas: ignoradas };
       }
-
-      function candidatosLaudoIndividual(d) {
-        if (!d) return { candidatos: [], ignoradas: 0 };
-        if (!osValida(d.os)) return { candidatos: [], ignoradas: 1 };
-        return { candidatos: [{
-          ordem: String(d.os).trim(), tag: d.tag || '', fabrica: d.fabrica || 'Planta Curitiba',
-          rota: d.rota || rotaDaTag(d.fabrica || 'Planta Curitiba', d.tag, []),
-          abertura: d.data_analise || d.data_coleta || '', severidade: d.severidade || '',
-          falha: falhaResumo(d.falhas, d.diagnostico)
-        }], ignoradas: 0 };
+      // --- Leitura XLSX sem biblioteca (ZIP + XML, DecompressionStream) ---
+      function xmlTexto(s) {
+        return String(s || '')
+          .replace(/&#x([0-9a-fA-F]+);/g, function (_, h) { return String.fromCodePoint(parseInt(h, 16)); })
+          .replace(/&#(\d+);/g, function (_, n) { return String.fromCodePoint(Number(n)); })
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
       }
-
-      // Ganchos chamados ao salvar laudo (silenciosos, só avisam se entrou OS nova).
-      window.importarOSDoLaudoColetivo = function (laudo, silencioso) {
-        var r = candidatosLaudoColetivo(laudo);
-        var res = gravarCandidatos(r.candidatos, 'laudo');
-        if (res.novas > 0 && typeof showToast === 'function') {
-          showToast(res.novas + ' OS do laudo entrou(aram) na gestão de ordens (aba Ordens SAP).', 'success');
-        }
-        return res;
-      };
-      window.importarOSDoLaudoIndividual = function (d, silencioso) {
-        var r = candidatosLaudoIndividual(d);
-        var res = gravarCandidatos(r.candidatos, 'laudo');
-        if (res.novas > 0 && typeof showToast === 'function') {
-          showToast('OS ' + String(d.os).trim() + ' entrou na gestão de ordens (aba Ordens SAP).', 'success');
-        }
-        return res;
-      };
-
-      window.importarOSDosLaudos = async function () {
-        ligarListener();
-        var candidatos = [], ignoradas = 0;
-        var coletivos = (typeof cloudLaudos !== 'undefined' && Array.isArray(cloudLaudos)) ? cloudLaudos : [];
-        if (!coletivos.length) {
-          try {
-            var cached = localStorage.getItem('inspectcbm_cached_laudos');
-            if (cached) { var p = JSON.parse(cached); if (Array.isArray(p)) coletivos = p; }
-          } catch (e) {}
-        }
-        coletivos.forEach(function (laudo) {
-          var r = candidatosLaudoColetivo(laudo);
-          candidatos = candidatos.concat(r.candidatos); ignoradas += r.ignoradas;
-        });
-        // Laudos individuais: busca todos na nuvem (o cache da aba é só da fábrica ativa).
-        var individuais = (typeof indHistoricoCache !== 'undefined' && Array.isArray(indHistoricoCache)) ? indHistoricoCache.slice() : [];
-        if (typeof db !== 'undefined' && db) {
-          try {
-            var snap = await db.collection('inspectcbm_laudos_individuais').get();
-            var daNuvem = [];
-            snap.forEach(function (doc) { daNuvem.push(Object.assign({ docId: doc.id }, doc.data())); });
-            if (daNuvem.length) individuais = daNuvem;
-          } catch (e) { console.warn('Ordens: sem acesso aos laudos individuais na nuvem, usando cache:', e); }
-        }
-        individuais.forEach(function (d) {
-          var r = candidatosLaudoIndividual(d);
-          candidatos = candidatos.concat(r.candidatos); ignoradas += r.ignoradas;
-        });
-        if (!candidatos.length) {
-          alert('Nenhuma OS encontrada nos laudos salvos.\n\nForam verificados ' + coletivos.length + ' laudo(s) coletivo(s) e ' + individuais.length + ' individual(is). OS vazia ou "-" é ignorada (' + ignoradas + ' ignorada(s)).');
-          return;
-        }
-        var res = gravarCandidatos(candidatos, 'laudo');
-        alert('Importação dos laudos concluída:\n\n' +
-          '• ' + res.novas + ' OS nova(s) entrou(aram) na gestão\n' +
-          '• ' + res.existentes + ' já existia(m) (nada foi sobrescrito)\n' +
-          '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))\n' +
-          '• ' + (ignoradas + res.ignoradas) + ' ignorada(s) (OS vazia, "-" ou sem TAG)');
-      };
-
-      // ===== Leitura de PDF gerado pelo jsPDF (sem biblioteca nova) =====
-      // Extrai os streams de conteúdo (FlateDecode via DecompressionStream) e
-      // os operadores de texto Tj/TJ. Funciona offline no Chrome do celular.
-      var CP1252 = { 0x80:'€',0x82:'‚',0x83:'ƒ',0x84:'„',0x85:'…',0x86:'†',0x87:'‡',0x88:'ˆ',0x89:'‰',0x8A:'Š',0x8B:'‹',0x8C:'Œ',0x8E:'Ž',0x91:'‘',0x92:'’',0x93:'“',0x94:'”',0x95:'•',0x96:'–',0x97:'—',0x98:'˜',0x99:'™',0x9A:'š',0x9B:'›',0x9C:'œ',0x9E:'ž',0x9F:'Ÿ' };
-      function bytesParaTexto(bytes) {
-        var out = '';
-        for (var i = 0; i < bytes.length; i++) {
-          var b = bytes[i];
-          out += CP1252[b] || String.fromCharCode(b);
-        }
-        return out;
+      async function inflarRaw(bytes) {
+        var ds = new DecompressionStream('deflate-raw');
+        var stream = new Blob([bytes]).stream().pipeThrough(ds);
+        return new Uint8Array(await new Response(stream).arrayBuffer());
       }
-      function desescaparPDF(txt) {
-        var bytes = [];
-        for (var i = 0; i < txt.length; i++) {
-          var c = txt[i];
-          if (c === '\\' && i + 1 < txt.length) {
-            var n = txt[++i];
-            if (n >= '0' && n <= '7') {
-              var oct = n;
-              while (oct.length < 3 && i + 1 < txt.length && txt[i + 1] >= '0' && txt[i + 1] <= '7') oct += txt[++i];
-              bytes.push(parseInt(oct, 8) & 0xff);
-            } else if (n === 'n') bytes.push(10);
-            else if (n === 'r') bytes.push(13);
-            else if (n === 't') bytes.push(9);
-            else if (n === '\n' || n === '\r') { /* continuação de linha */ }
-            else bytes.push(n.charCodeAt(0) & 0xff);
-          } else {
-            bytes.push(c.charCodeAt(0) & 0xff);
-          }
-        }
-        return bytesParaTexto(bytes);
-      }
-      function textoDoConteudoPDF(conteudo) {
-        var linhas = [], atual = '';
-        var re = /\((?:\\.|[^\\()])*\)\s*(?:Tj|'|")|\[(?:[^\]])*\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*Tj|\b(?:Td|TD|T\*)\b/g;
-        var m;
-        function empurrarLinha() { if (atual.trim() !== '') linhas.push(atual); atual = ''; }
-        while ((m = re.exec(conteudo)) !== null) {
-          var tok = m[0];
-          if (/^(Td|TD|T\*)$/.test(tok)) { empurrarLinha(); continue; }
-          if (tok[0] === '(') {
-            var interno = tok.slice(1, tok.lastIndexOf(')'));
-            var t = desescaparPDF(interno);
-            t.split('\n').forEach(function (parte, idx, arr) {
-              atual += parte;
-              if (idx < arr.length - 1) empurrarLinha();
-            });
-            empurrarLinha();
-          } else if (tok[0] === '[') {
-            var partes = tok.match(/\((?:\\.|[^\\()])*\)/g) || [];
-            atual += partes.map(function (p) { return desescaparPDF(p.slice(1, -1)); }).join('');
-            empurrarLinha();
-          } else if (tok[0] === '<' && m[1]) {
-            var hex = m[1].replace(/\s+/g, '');
-            var bytes = [];
-            for (var i = 0; i + 1 < hex.length; i += 2) bytes.push(parseInt(hex.substr(i, 2), 16));
-            atual += bytesParaTexto(bytes);
-            empurrarLinha();
-          }
-        }
-        empurrarLinha();
-        return linhas;
-      }
-      async function inflar(bytes) {
-        var formatos = ['deflate', 'deflate-raw'];
-        for (var i = 0; i < formatos.length; i++) {
-          try {
-            if (typeof DecompressionStream === 'undefined') return null;
-            var ds = new DecompressionStream(formatos[i]);
-            var stream = new Blob([bytes]).stream().pipeThrough(ds);
-            var buf = await new Response(stream).arrayBuffer();
-            return new Uint8Array(buf);
-          } catch (e) { /* tenta o próximo formato */ }
-        }
-        return null;
-      }
-      async function extrairLinhasPDF(arrayBuffer) {
+      async function lerZipXlsx(arrayBuffer) {
         var bytes = new Uint8Array(arrayBuffer);
-        var bruto = '';
-        for (var i = 0; i < bytes.length; i += 8192) {
-          bruto += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        var view = new DataView(arrayBuffer);
+        var arquivos = {};
+        var pos = 0;
+        while (pos + 30 <= bytes.length) {
+          var sig = view.getUint32(pos, true);
+          if (sig !== 0x04034b50) break; // fim dos local headers
+          var metodo = view.getUint16(pos + 8, true);
+          var tamComp = view.getUint32(pos + 18, true);
+          var nomeLen = view.getUint16(pos + 26, true);
+          var extraLen = view.getUint16(pos + 28, true);
+          var nome = new TextDecoder().decode(bytes.slice(pos + 30, pos + 30 + nomeLen));
+          var inicio = pos + 30 + nomeLen + extraLen;
+          var dados = bytes.slice(inicio, inicio + tamComp);
+          if (tamComp === 0 && (view.getUint16(pos + 6, true) & 0x08)) {
+            throw new Error('XLSX com descritor de dados não suportado; salve como CSV ou reexporte do Excel.');
+          }
+          arquivos[nome] = metodo === 8 ? await inflarRaw(dados) : dados;
+          pos = inicio + tamComp;
         }
-        if (bruto.indexOf('%PDF') !== 0) throw new Error('arquivo não é um PDF válido');
+        return arquivos;
+      }
+      function colunaIndice(ref) {
+        var letras = String(ref || '').match(/^[A-Z]+/);
+        if (!letras) return 0;
+        var n = 0;
+        letras[0].split('').forEach(function (c) { n = n * 26 + (c.charCodeAt(0) - 64); });
+        return n - 1;
+      }
+      async function parseXlsxPlanilha(arrayBuffer) {
+        var arquivos = await lerZipXlsx(arrayBuffer);
+        var dec = new TextDecoder('utf-8');
+        var shared = [];
+        if (arquivos['xl/sharedStrings.xml']) {
+          var ssXml = dec.decode(arquivos['xl/sharedStrings.xml']);
+          shared = (ssXml.match(/<si>[\s\S]*?<\/si>/g) || []).map(function (si) {
+            return (si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map(function (t) {
+              return xmlTexto(t.replace(/<t[^>]*>/, '').replace(/<\/t>/, ''));
+            }).join('');
+          });
+        }
+        var wbXml = arquivos['xl/workbook.xml'] ? dec.decode(arquivos['xl/workbook.xml']) : '';
+        var relsXml = arquivos['xl/_rels/workbook.xml.rels'] ? dec.decode(arquivos['xl/_rels/workbook.xml.rels']) : '';
+        var relMap = {};
+        (relsXml.match(/<Relationship[^>]*>/g) || []).forEach(function (r) {
+          var id = (r.match(/Id="([^"]+)"/) || [])[1];
+          var alvo = (r.match(/Target="([^"]+)"/) || [])[1];
+          if (id && alvo) relMap[id] = alvo.replace(/^\//, '').replace(/^xl\//, '');
+        });
+        var folhas = (wbXml.match(/<sheet[^>]*>/g) || []).map(function (sh) {
+          return { nome: xmlTexto((sh.match(/name="([^"]+)"/) || [])[1] || ''), rid: (sh.match(/r:id="([^"]+)"/) || [])[1] };
+        });
+        var escolhida = folhas.find(function (f) { return normSemAcento(f.nome) === 'ORDENS_CBM'; }) || folhas[0];
+        var caminho = escolhida && relMap[escolhida.rid] ? 'xl/' + relMap[escolhida.rid] : 'xl/worksheets/sheet1.xml';
+        if (!arquivos[caminho]) caminho = Object.keys(arquivos).find(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); });
+        if (!caminho || !arquivos[caminho]) throw new Error('Não achei a planilha dentro do arquivo .xlsx.');
+        var sheetXml = dec.decode(arquivos[caminho]);
         var linhas = [];
-        var reStream = /stream\r?\n/g;
-        var m;
-        while ((m = reStream.exec(bruto)) !== null) {
-          var inicio = m.index + m[0].length;
-          var fim = bruto.indexOf('endstream', inicio);
-          if (fim < 0) break;
-          var cabecalho = bruto.slice(Math.max(0, m.index - 400), m.index);
-          var dados = bytes.subarray(inicio, fim);
-          // Remove quebra de linha final do stream, se houver.
-          while (dados.length && (dados[dados.length - 1] === 10 || dados[dados.length - 1] === 13)) {
-            dados = dados.subarray(0, dados.length - 1);
-          }
-          var conteudo = null;
-          if (/FlateDecode/.test(cabecalho)) {
-            var inflado = await inflar(dados);
-            if (inflado) conteudo = bytesParaTexto(inflado);
-          } else if (/\/Type\s*\/Page|BT[\s\S]{0,40}Tj/.test(bruto.slice(inicio, Math.min(fim, inicio + 2000))) || bruto.slice(inicio, inicio + 50).indexOf('BT') >= 0) {
-            conteudo = bruto.slice(inicio, fim);
-          }
-          if (conteudo && /(Tj|TJ)/.test(conteudo)) {
-            linhas = linhas.concat(textoDoConteudoPDF(conteudo));
-          }
-          reStream.lastIndex = fim + 9;
-        }
+        (sheetXml.match(/<row[^>]*>[\s\S]*?<\/row>/g) || []).forEach(function (rowXml) {
+          var celulas = [];
+          (rowXml.match(/<c[^>]*(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(function (cXml) {
+            var ref = (cXml.match(/r="([A-Z]+\d+)"/) || [])[1] || '';
+            var tipo = (cXml.match(/t="([^"]+)"/) || [])[1] || '';
+            var valor = '';
+            var inline = cXml.match(/<is>[\s\S]*?<\/is>/);
+            var vMatch = cXml.match(/<v>([\s\S]*?)<\/v>/);
+            if (inline) {
+              valor = (inline[0].match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map(function (t) {
+                return xmlTexto(t.replace(/<t[^>]*>/, '').replace(/<\/t>/, ''));
+              }).join('');
+            } else if (vMatch) {
+              valor = xmlTexto(vMatch[1]);
+              if (tipo === 's') valor = shared[Number(valor)] != null ? shared[Number(valor)] : '';
+              else if (tipo !== 'str' && /^-?\d+(\.\d+)?$/.test(valor)) valor = Number(valor);
+            }
+            celulas[colunaIndice(ref)] = valor;
+          });
+          for (var i = 0; i < celulas.length; i++) if (celulas[i] == null) celulas[i] = '';
+          if (celulas.some(function (c) { return String(c).trim() !== ''; })) linhas.push(celulas);
+        });
         return linhas;
       }
-
-      // Extração a partir dos rótulos reais do gerador de PDF do app:
-      // capa: "ÁREA: X", "ROTA DE INSPEÇÃO:" + rota, "DATA DE EMISSÃO DO LAUDO:" + data;
-      // cartão: "ATIVO: TAG X", "SEVERIDADE: Y | OS: n1 / n2", "ROTA: X", "TAG: X",
-      // "• [COMP] SEVERIDADE: Y", "- Falhas: ...", "- Diagnóstico: ...".
-      function candidatosDoTextoPDF(linhas) {
-        var texto = linhas.join('\n');
-        var fabrica = '';
-        var mArea = texto.match(/ÁREA:\s*([^\n]+)/i) || texto.match(/AREA:\s*([^\n]+)/i);
-        if (mArea) {
-          var area = mArea[1].trim();
-          var conhecida = fabricas().find(function (f) { return normChave(f) === normChave(area); });
-          fabrica = conhecida || area.toLowerCase().replace(/(^|\s)(\S)/g, function (_, sp, c) { return sp + c.toUpperCase(); });
-        }
-        if (!fabrica && typeof currentFabrica !== 'undefined') fabrica = currentFabrica;
-        var rotaCapa = '';
-        var idxRota = linhas.findIndex(function (l) { return /ROTA DE INSPEÇÃO:/i.test(l); });
-        if (idxRota >= 0 && linhas[idxRota + 1]) rotaCapa = linhas[idxRota + 1].trim();
-        var abertura = '';
-        var mData = texto.match(/DATA DE EMISSÃO DO LAUDO:\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/i) ||
-                    texto.match(/EMISSÃO \/ ANÁLISE:\s*(\d{2}\/\d{2}\/\d{4})/i) ||
-                    texto.match(/DATA DE EMISSÃO:\s*\n?\s*(\d{2}\/\d{2}\/\d{4})/i);
-        if (mData) abertura = dataParaISO(mData[1]);
-
-        var candidatos = [];
-        // Cartões de equipamento do laudo coletivo.
-        var indices = [];
-        linhas.forEach(function (l, i) { if (/^ATIVO:\s*TAG\s+/i.test(l.trim())) indices.push(i); });
-        indices.forEach(function (ini, k) {
-          var fim = (k + 1 < indices.length) ? indices[k + 1] : linhas.length;
-          var seg = linhas.slice(ini, fim);
-          var tag = seg[0].replace(/^ATIVO:\s*TAG\s+/i, '').trim();
-          var sev = '', oss = [], rota = '', falhas = [], diagnosticos = [];
-          seg.forEach(function (l) {
-            var t = l.trim();
-            var mSevOS = t.match(/^SEVERIDADE:\s*([^|]+?)(?:\s*\|\s*OS:\s*(.+))?$/i);
-            if (mSevOS && !/^\[/.test(t)) {
-              if (!sev) sev = mSevOS[1].trim();
-              if (mSevOS[2]) oss = oss.concat(mSevOS[2].split('/').map(function (x) { return x.trim(); }).filter(osValida));
-            }
-            var mRota = t.match(/^ROTA:\s*(.+)$/i);
-            if (mRota && mRota[1].trim() !== '-') rota = mRota[1].trim();
-            var mFalhas = t.match(/^-?\s*Falhas:\s*(.+)$/i) || t.match(/TIPOS DE FALHA:\s*(.+)$/i);
-            if (mFalhas) falhas.push(mFalhas[1].trim());
-            var mDiag = t.match(/^-?\s*Diagnóstico:\s*(.+)$/i) || t.match(/DIAGNÓSTICO \(PROBLEMA\):\s*(.+)$/i);
-            if (mDiag) diagnosticos.push(mDiag[1].trim());
+      function linhasParaCandidatos(linhas) {
+        var sinonimos = {
+          ordem: ['ORDEM', 'N ORDEM', 'NUMERO ORDEM', 'ORDEM SAP', 'ORDER', 'OS', 'Nº ORDEM'],
+          fabrica: ['FABRICA', 'PLANTA', 'UNIDADE'],
+          rota: ['ROTA', 'AREA ROTA'],
+          tag: ['TAG MAQUINA', 'TAG', 'MAQUINA', 'EQUIPAMENTO', 'OBJETO TECNICO', 'TAG EQUIPAMENTO'],
+          abertura: ['DATA ABERTURA', 'DATA DE ABERTURA', 'DATA CRIACAO', 'CRIADO EM', 'ABERTURA'],
+          severidade: ['SEVERIDADE', 'PRIORIDADE'],
+          falha: ['FALHA', 'DESCRICAO', 'TEXTO BREVE', 'FALHA ENCONTRADA'],
+          status: ['STATUS', 'SITUACAO', 'STATUS DO SISTEMA'],
+          devolutiva: ['DEVOLUTIVA', 'O QUE FOI FEITO', 'SERVICO EXECUTADO']
+        };
+        function chaveCabecalho(v) { return normSemAcento(v).replace(/[^A-Z0-9]+/g, ' ').trim(); }
+        var idxCab = -1, mapa = {};
+        for (var i = 0; i < Math.min(linhas.length, 10); i++) {
+          var tentativa = {};
+          linhas[i].forEach(function (cel, j) {
+            var chave = chaveCabecalho(cel);
+            Object.keys(sinonimos).forEach(function (campo) {
+              if (tentativa[campo] == null && sinonimos[campo].indexOf(chave) >= 0) tentativa[campo] = j;
+            });
           });
-          oss.forEach(function (os) {
-            candidatos.push({ ordem: os, tag: tag, fabrica: fabrica, rota: rota || rotaCapa,
-                              abertura: abertura, severidade: sev,
-                              falha: falhaResumo(falhas, diagnosticos[0] || '') });
-          });
-        });
-        if (candidatos.length) return candidatos;
-
-        // Fallback (laudo individual e formatos antigos): OS próxima de TAG/SEVERIDADE/ROTA.
-        var tagG = '', sevG = '', rotaG = rotaCapa, falhaG = '';
-        linhas.forEach(function (l) {
-          var t = l.trim();
-          var mTag = t.match(/^(?:ATIVO:\s*)?TAG[:\s]+([A-Za-z0-9][\w\-/ ]*)$/i);
-          if (mTag && !tagG) tagG = mTag[1].trim();
-          var mSev = t.match(/SEVERIDADE:\s*([A-Za-zÀ-Ú ]+?)(?:\s*\||$)/i);
-          if (mSev && !sevG) sevG = mSev[1].trim();
-          var mRota2 = t.match(/^ROTA:\s*(.+)$/i);
-          if (mRota2 && mRota2[1].trim() !== '-') rotaG = mRota2[1].trim();
-          var mFalha2 = t.match(/^(?:-?\s*Falhas:|TIPOS DE FALHA:)\s*(.+)$/i);
-          if (mFalha2 && !falhaG) falhaG = mFalha2[1].trim();
-        });
-        var achadas = {};
-        var reOS = /(?:N[º°.]?\s*(?:da\s*)?OS(?:\s*\/\s*Nota SAP)?|OS)\s*:\s*([0-9][0-9A-Za-z\-/]*)/gi;
-        var mm;
-        while ((mm = reOS.exec(texto)) !== null) {
-          if (osValida(mm[1]) && !achadas[mm[1]]) {
-            achadas[mm[1]] = true;
-            candidatos.push({ ordem: mm[1], tag: tagG, fabrica: fabrica, rota: rotaG,
-                              abertura: abertura, severidade: sevG, falha: falhaG });
-          }
+          if (tentativa.ordem != null && tentativa.tag != null) { idxCab = i; mapa = tentativa; break; }
         }
-        return candidatos;
+        if (idxCab < 0) {
+          throw new Error('Não reconheci as colunas. Use o modelo padrão com cabeçalho: ordem, fabrica, rota, tag_maquina, data_abertura, severidade, falha, status, devolutiva.');
+        }
+        return linhas.slice(idxCab + 1).map(function (linha) {
+          var c = {};
+          Object.keys(mapa).forEach(function (campo) { c[campo] = linha[mapa[campo]] != null ? linha[mapa[campo]] : ''; });
+          return c;
+        }).filter(function (c) {
+          return Object.keys(c).some(function (k) { return String(c[k]).trim() !== ''; });
+        });
       }
-
-      var ordPdfPendentes = [];
-      window.importarOSDePDFs = async function (input) {
-        var arquivos = Array.from(input.files || []);
-        input.value = '';
-        if (!arquivos.length) return;
-        ligarListener();
-        var box = el('ord-import-preview');
-        if (box) {
-          box.classList.remove('hidden');
-          box.innerHTML = '<p class="text-xs text-slate-300">Lendo ' + arquivos.length + ' PDF(s), aguarde...</p>';
-          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-        ordPdfPendentes = [];
-        var relatorio = [];
-        for (var i = 0; i < arquivos.length; i++) {
-          var arq = arquivos[i];
-          try {
-            var buf = await arq.arrayBuffer();
-            var linhas = await extrairLinhasPDF(buf);
-            if (!linhas.length) {
-              relatorio.push(arq.name + ': sem texto extraível (PDF escaneado/imagem?) — nada importado deste arquivo.');
-              continue;
-            }
-            var cands = candidatosDoTextoPDF(linhas);
-            if (!cands.length) {
-              relatorio.push(arq.name + ': nenhuma OS encontrada no texto — nada importado deste arquivo.');
-              continue;
-            }
-            cands.forEach(function (c) { ordPdfPendentes.push(Object.assign({ arquivo: arq.name }, c)); });
-            relatorio.push(arq.name + ': ' + cands.length + ' OS encontrada(s).');
-          } catch (e) {
-            relatorio.push(arq.name + ': não consegui ler (' + (e && e.message ? e.message : e) + ').');
-          }
-        }
-        renderPreviaPDF(relatorio);
-      };
-
-      function renderPreviaPDF(relatorio) {
+      function renderPreviaPlanilha(itens, nomeArquivo) {
         var box = el('ord-import-preview');
         if (!box) return;
-        box.classList.remove('hidden');
-        var itens = ordPdfPendentes.map(function (c, idx) {
-          var existente = ordens.find(function (o) { return chaveOrdem(o) === chaveOrdem(c); });
-          var jaExiste = existente && !existente.excluida;
-          var excluida = existente && existente.excluida;
-          var selo = jaExiste
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-800 text-slate-300 border-slate-600">já existe na gestão</span>'
-            : (excluida
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-500/15 text-rose-300 border-rose-500/40">excluída antes — não recria</span>'
-              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">nova</span>');
-          return '<label class="flex items-start gap-2.5 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2.5 cursor-pointer">' +
-            '<input type="checkbox" class="ord-pdf-check mt-0.5 accent-sky-500" data-idx="' + idx + '"' + (jaExiste || excluida ? ' disabled' : ' checked') + '>' +
-            '<span class="text-xs text-slate-200"><span class="font-mono font-bold text-white">OS ' + esc(c.ordem) + '</span> · ' +
-            '<span class="font-mono font-bold text-sky-300">' + esc(c.tag || 'sem TAG') + '</span> · ' + esc(c.rota || 'sem rota') +
-            (c.severidade ? ' · ' + esc(c.severidade) : '') + ' ' + selo +
-            '<span class="block text-[10.5px] text-slate-500 mt-0.5">' + esc(c.arquivo) + (c.falha ? ' — ' + esc(c.falha) : '') + '</span></span></label>';
+        var cont = { nova: 0, existente: 0, excluida: 0, invalida: 0, duplicada: 0, semRota: 0, statusDesconhecido: 0 };
+        itens.forEach(function (it) {
+          cont[it.classe]++;
+          if (it.classe === 'nova' && it.cand.semRota) cont.semRota++;
+          if (!it.cand.statusReconhecido) cont.statusDesconhecido++;
+        });
+        var selo = {
+          nova: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">NOVA</span>',
+          existente: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-500/15 text-sky-300 border-sky-500/40">JÁ EXISTE</span>',
+          excluida: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-500/15 text-rose-300 border-rose-500/40">EXCLUÍDA ANTES</span>',
+          invalida: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-700/40 text-slate-300 border-slate-600">INVÁLIDA</span>',
+          duplicada: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-500/15 text-amber-300 border-amber-500/40">DUPLICADA NA PLANILHA</span>'
+        };
+        var linhasHtml = itens.map(function (it, idx) {
+          var marcavel = it.classe === 'nova' || it.classe === 'existente';
+          var onde = it.classe === 'existente' && it.existente ? ' · já está em ' + esc(it.existente.rota || 'Sem rota definida') : '';
+          return '<label class="flex items-start gap-2.5 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 text-xs ' + (marcavel ? 'cursor-pointer' : 'opacity-60') + '">' +
+            '<input type="checkbox" class="ord-planilha-check mt-0.5 accent-sky-500" data-idx="' + idx + '" ' + (marcavel ? 'checked' : 'disabled') + '>' +
+            '<span class="flex-1 min-w-0"><span class="font-mono font-bold text-white">OS ' + esc(it.cand.ordem || '—') + '</span> · <span class="font-mono text-sky-300">' + esc(it.cand.tag || '—') + '</span> · ' + esc(it.cand.rota) + onde +
+            (it.cand.falha ? '<span class="block text-slate-400 mt-0.5">' + esc(it.cand.falha) + '</span>' : '') +
+            '<span class="block text-[10.5px] text-slate-500 mt-0.5">' + esc(it.cand.status) + (it.cand.severidade ? ' · ' + esc(it.cand.severidade) : '') + (it.cand.abertura ? ' · abertura ' + esc(it.cand.abertura.split('-').reverse().join('/')) : ' · sem data de abertura') + '</span></span>' +
+            selo[it.classe] + '</label>';
         }).join('');
         box.innerHTML =
-          '<h3 class="text-xs font-bold text-sky-300 uppercase tracking-widest font-mono"><i class="fa-solid fa-file-pdf mr-1.5"></i> Prévia da importação de PDF</h3>' +
-          '<div class="text-[11px] text-slate-400 space-y-0.5">' + relatorio.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>' +
-          (ordPdfPendentes.length
-            ? '<p class="text-[11px] text-slate-400">Confira e desmarque o que não quiser importar. Só grava ao confirmar.</p><div class="space-y-2 max-h-80 overflow-y-auto">' + itens + '</div>' +
-              '<div class="flex flex-wrap gap-2 pt-1">' +
-              '<button type="button" onclick="confirmarImportacaoPDF()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs shadow">Confirmar importação</button>' +
-              '<button type="button" onclick="cancelarImportacaoPDF()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Cancelar</button></div>'
-            : '<div class="flex pt-1"><button type="button" onclick="cancelarImportacaoPDF()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Fechar</button></div>');
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono">Prévia da importação — ' + esc(nomeArquivo || 'planilha') + '</h4>' +
+            '<span class="text-[11px] text-slate-400">' + itens.length + ' linha(s): <b class="text-emerald-300">' + cont.nova + ' nova(s)</b> · <b class="text-sky-300">' + cont.existente + ' já existe(m)</b> · ' + cont.excluida + ' excluída(s) antes · ' + cont.duplicada + ' duplicada(s) · ' + cont.invalida + ' inválida(s)' + (cont.semRota ? ' · <b class="text-amber-300">' + cont.semRota + ' sem rota</b>' : '') + '</span>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-500">Confira e desmarque o que não quiser. Nada é gravado antes de confirmar. Existente só completa campo vazio; status e devolutiva nunca são sobrescritos.' +
+          (cont.statusDesconhecido ? ' <b class="text-amber-300">' + cont.statusDesconhecido + ' status não reconhecido(s)</b> entram como “Aberta sem devolutiva”.' : '') + '</p>' +
+          '<div class="space-y-1.5 max-h-80 overflow-y-auto pr-1">' + linhasHtml + '</div>' +
+          '<div class="flex flex-wrap gap-2 pt-1">' +
+            '<button type="button" onclick="confirmarImportacaoPlanilha()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition shadow">Confirmar importação</button>' +
+            '<button type="button" onclick="cancelarImportacaoPlanilha()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Cancelar</button>' +
+            '<button type="button" onclick="marcarTodasPlanilha(true)" class="text-[11px] text-sky-300 hover:underline px-2">Marcar todas</button>' +
+            '<button type="button" onclick="marcarTodasPlanilha(false)" class="text-[11px] text-sky-300 hover:underline px-2">Desmarcar todas</button>' +
+          '</div>';
+        box.classList.remove('hidden');
         box.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      window.cancelarImportacaoPDF = function () {
-        ordPdfPendentes = [];
+      window.marcarTodasPlanilha = function (valor) {
+        document.querySelectorAll('.ord-planilha-check:not(:disabled)').forEach(function (c) { c.checked = valor; });
+      };
+      window.cancelarImportacaoPlanilha = function () {
+        ordPlanilhaPendentes = [];
         var box = el('ord-import-preview');
         if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
       };
-      window.confirmarImportacaoPDF = function () {
-        var checks = document.querySelectorAll('.ord-pdf-check:checked');
-        var selecionados = Array.from(checks).map(function (chk) { return ordPdfPendentes[Number(chk.dataset.idx)]; }).filter(Boolean);
-        var res = gravarCandidatos(selecionados, 'pdf');
-        cancelarImportacaoPDF();
-        alert('Importação de PDF concluída:\n\n' +
-          '• ' + res.novas + ' OS nova(s) entrou(aram) na gestão\n' +
+      window.confirmarImportacaoPlanilha = function () {
+        var checks = document.querySelectorAll('.ord-planilha-check:checked');
+        var selecionados = Array.from(checks).map(function (chk) { return ordPlanilhaPendentes[Number(chk.dataset.idx)]; }).filter(Boolean);
+        var res = gravarItensPlanilha(selecionados);
+        cancelarImportacaoPlanilha();
+        alert('Importação da planilha concluída:\n\n' +
+          '• ' + res.novas + ' ordem(ns) nova(s) entrou(aram)' + (res.semRota ? ' (' + res.semRota + ' sem rota definida, corrija no Editar)' : '') + '\n' +
           '• ' + res.existentes + ' já existia(m) (nada foi sobrescrito)\n' +
-          '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))\n' +
-          '• ' + res.ignoradas + ' ignorada(s) (sem número ou sem TAG)');
+          '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))');
+      };
+      window.importarPlanilhaOrdens = async function (input) {
+        var arquivo = input && input.files && input.files[0];
+        if (!arquivo) return;
+        try {
+          var nome = arquivo.name || 'planilha';
+          var linhas;
+          if (/\.xlsx$/i.test(nome)) {
+            linhas = await parseXlsxPlanilha(await arquivo.arrayBuffer());
+          } else if (/\.(csv|tsv|txt)$/i.test(nome)) {
+            var buf = await arquivo.arrayBuffer();
+            var texto;
+            try { texto = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+            catch (e) { texto = new TextDecoder('windows-1252').decode(buf); }
+            linhas = parseTextoPlanilha(texto);
+          } else {
+            alert('Formato não aceito. Use o modelo .xlsx ou salve como .csv/.tsv. Arquivo .xls antigo não é aceito: abra no Excel e salve como .xlsx.');
+            return;
+          }
+          var candidatos = linhasParaCandidatos(linhas);
+          if (!candidatos.length) { alert('Nenhuma linha de ordem encontrada na planilha.'); return; }
+          ordPlanilhaPendentes = classificarPlanilha(candidatos);
+          renderPreviaPlanilha(ordPlanilhaPendentes, nome);
+        } catch (e) {
+          console.warn('Importação de planilha falhou:', e);
+          alert('Não consegui ler a planilha: ' + e.message);
+        } finally {
+          if (input) input.value = '';
+        }
+      };
+      // Painel secundário do supervisório.
+      window.ordensSemDevolutivaCBM = function () {
+        return ordens.filter(function (o) { return !o.excluida && statusInfo(o.status).valor === ORD_STATUS[0].valor; })
+          .slice().sort(function (a, b) { return String(a.abertura || '').localeCompare(String(b.abertura || '')); });
       };
 
       carregarLocal();
       document.addEventListener('DOMContentLoaded', function () { ligarListener(); });
       // Exposto só p/ teste local (sem dados reais).
       window.__ordensTest = { mesclarOrdens: mesclarOrdens, ORD_STATUS: ORD_STATUS,
-        gravarCandidatos: gravarCandidatos, candidatosLaudoColetivo: candidatosLaudoColetivo,
-        candidatosLaudoIndividual: candidatosLaudoIndividual, candidatosDoTextoPDF: candidatosDoTextoPDF,
-        extrairLinhasPDF: extrairLinhasPDF, textoDoConteudoPDF: textoDoConteudoPDF,
+        classificarPlanilha: classificarPlanilha, gravarItensPlanilha: gravarItensPlanilha,
+        linhasParaCandidatos: linhasParaCandidatos, parseTextoPlanilha: parseTextoPlanilha,
+        parseXlsxPlanilha: parseXlsxPlanilha, codigoTag: codigoTag, chaveOrdem: chaveOrdem,
         getOrdens: function () { return ordens; }, setOrdens: function (v) { ordens = v; } };
     })();
   </script>
