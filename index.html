@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.0: Ordens SAP manual/Excel, supervisório centro de monitoramento e laudo salvo imutável (snapshot)">v6.0</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v6.2</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -156,7 +156,7 @@
             <h2 class="text-base sm:text-lg font-bold text-white tracking-wide flex items-center">
               <i class="fa-solid fa-gauge-high text-emerald-400 mr-2"></i> Centro de Monitoramento CBM
             </h2>
-            <p class="text-xs text-slate-400 mt-1">Saúde e prioridades alimentadas somente pelos laudos/relatórios salvos (snapshot). Não medidos fora da conta. <span id="sup-active-source-badge" class="text-emerald-300 font-semibold">Histórico consolidado</span></p>
+            <p class="text-xs text-slate-400 mt-1">Todas as fábricas. Saúde e prioridades alimentadas somente pelos laudos/relatórios salvos (snapshot), só dos ativos medidos. <span id="sup-active-source-badge" class="text-emerald-300 font-semibold">Histórico consolidado</span></p>
           </div>
           <div class="flex items-center gap-4">
             <div class="text-center">
@@ -166,7 +166,7 @@
             <div class="w-px h-12 bg-slate-700/60"></div>
             <div class="text-center">
               <div id="sup-kpi-total" class="text-3xl font-bold font-mono text-white">0</div>
-              <div class="text-[10px] uppercase tracking-wider text-slate-400">ativos medidos</div><div id="sup-coverage" class="text-[10px] font-mono text-slate-500"></div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">ativos medidos</div>
             </div>
           </div>
         </div>
@@ -178,7 +178,6 @@
           <button onclick="setSupStatusFilter('ALERTA')" class="text-amber-400 hover:underline">● Alerta <b id="sup-kpi-alerta">0</b></button>
           <button onclick="setSupStatusFilter('ALARME')" class="text-rose-400 hover:underline">● Alarme <b id="sup-kpi-alarme">0</b></button>
           <button onclick="setSupStatusFilter('EMERGÊNCIA')" class="text-red-300 hover:underline">● Emergência <b id="sup-kpi-emergencia">0</b></button>
-          <button onclick="setSupStatusFilter('NAO_MEDIDO')" class="text-slate-400 hover:underline">● Não medidos <b id="sup-kpi-naomedido">0</b></button>
         </div>
       </div>
 
@@ -192,16 +191,20 @@
         <div class="bg-slate-900/90 border border-slate-700/60 rounded-2xl p-4 shadow-xl"><div id="sup-big-medidos" class="text-4xl font-bold font-mono text-white">0</div><div class="text-[10px] uppercase tracking-wider text-slate-400 mt-1">Ativos medidos</div></div>
       </div>
 
-      <!-- Prioridades: emergência primeiro (v6.0) -->
-      <div class="bg-slate-900/90 rounded-2xl p-5 border border-red-900/60 shadow-xl">
-        <h3 class="text-xs font-bold text-red-300 uppercase tracking-wider font-mono mb-3"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Prioridades do laudo — emergência primeiro</h3>
-        <div id="sup-priority-list" class="space-y-2"></div>
-      </div>
 
-      <!-- Ordens sem devolutiva (painel secundário, aba Ordens SAP) -->
-      <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
-        <h3 class="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono mb-3"><i class="fa-solid fa-screwdriver-wrench mr-2"></i>Ordens SAP sem devolutiva <span id="sup-ordens-count" class="text-slate-400 normal-case font-normal"></span></h3>
-        <div id="sup-ordens-sem-devolutiva" class="space-y-2 text-xs text-slate-400">Carregando ordens…</div>
+
+      <!-- Resumo por área + falhas -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono mb-2"><i class="fa-solid fa-industry text-cyan-400 mr-2"></i><span id="sup-cascade-title">Saúde por fábrica</span></h3>
+          <div id="sup-cascade-breadcrumb" class="flex flex-wrap items-center gap-1.5 mb-3 text-[11px] font-mono"></div>
+          <div id="sup-area-cards" class="space-y-3"></div>
+        </div>
+        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono mb-2"><i class="fa-solid fa-chart-pie text-emerald-400 mr-2"></i>Distribuição</h3>
+          <div class="relative h-56"><canvas id="supDoughnutChart"></canvas></div>
+          <div id="sup-falhas-resumo" class="mt-3 space-y-1.5 text-[11px]"></div>
+        </div>
       </div>
 
       <!-- Filtros simples -->
@@ -250,19 +253,6 @@
         </details>
       </div>
 
-      <!-- Resumo por área + falhas -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
-          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono mb-4"><i class="fa-solid fa-industry text-cyan-400 mr-2"></i>Saúde por área</h3>
-          <div id="sup-area-cards" class="space-y-3"></div>
-        </div>
-        <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl">
-          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono mb-2"><i class="fa-solid fa-chart-pie text-emerald-400 mr-2"></i>Distribuição</h3>
-          <div class="relative h-56"><canvas id="supDoughnutChart"></canvas></div>
-          <div id="sup-falhas-resumo" class="mt-3 space-y-1.5 text-[11px]"></div>
-        </div>
-      </div>
-
       <!-- Ativos -->
       <div class="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
         <div class="p-4 border-b border-slate-800 flex flex-wrap justify-between items-center gap-2 bg-slate-950/40">
@@ -285,6 +275,11 @@
             <tbody id="sup-table-body" class="divide-y divide-slate-800/60"></tbody>
           </table>
         </div>
+      </div>
+      <!-- Prioridades: emergência primeiro (v6.0) -->
+      <div class="bg-slate-900/90 rounded-2xl p-5 border border-red-900/60 shadow-xl">
+        <h3 class="text-xs font-bold text-red-300 uppercase tracking-wider font-mono mb-3"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Prioridades do laudo — emergência primeiro</h3>
+        <div id="sup-priority-list" class="space-y-2"></div>
       </div>
     </div>
 
@@ -974,7 +969,7 @@
         </div>
       </div>
     </div>
-    <!-- SEÇÃO: ORDENS SAP (v6.0: manual ou Excel) -->
+    <!-- SEÇÃO: ORDENS SAP (v6.2: manual ou Excel, TAG vinculada ao cadastro, exclusão em lote) -->
     <div id="tab-ordens" class="hidden space-y-4">
       <div class="bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-slate-800 shadow-2xl">
         <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center">
@@ -987,7 +982,7 @@
           </button>
           <input id="ord-planilha-input" type="file" accept=".xlsx,.csv,.tsv" class="hidden" onchange="importarPlanilhaOrdens(this)">
         </div>
-        <p class="text-[11px] text-slate-500 mt-2">Esta aba é alimentada somente manualmente (formulário abaixo) ou por planilha Excel/CSV no modelo padrão (colunas: ordem, fabrica, rota, tag_maquina, data_abertura, severidade, falha, status, devolutiva). A importação mostra prévia antes de gravar; ordem já existente (mesma OS + TAG) não é duplicada nem sobrescrita.</p>
+        <p class="text-[11px] text-slate-500 mt-2">Esta aba é alimentada somente manualmente (formulário abaixo) ou por planilha Excel/CSV no modelo padrão (colunas: TAG | OS | Descritivo da OS). A TAG é vinculada ao cadastro do app e puxa fábrica, rota, equipamento, foto, composição, setor e área; TAG sem cadastro entra para preenchimento manual, sem criar equipamento. O modelo antigo (ordem, fabrica, rota, tag_maquina, ...) continua aceito. A importação mostra prévia antes de gravar; ordem já existente (mesma OS + TAG) não é duplicada nem sobrescrita.</p>
         <div id="ord-import-preview" class="hidden mt-3 bg-slate-950/70 border border-sky-500/30 rounded-2xl p-4 space-y-3"></div>
         <div id="ord-resumo" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
       </div>
@@ -1013,6 +1008,13 @@
             <input id="ord-filtro-busca" type="search" placeholder="Ordem, TAG, falha..." oninput="renderOrdensLista()" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-semibold placeholder:text-slate-500">
           </label>
         </div>
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <button type="button" onclick="prepararExclusaoOrdensLote()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-bold px-4 py-2.5 rounded-xl text-xs border border-rose-500/40 transition flex items-center">
+            <i class="fa-solid fa-trash mr-1.5"></i> Excluir ordens em lote
+          </button>
+          <span class="text-[11px] text-slate-500">Usa os filtros de Fábrica/Rota acima: escolha uma fábrica (todas as ordens dela), uma rota, ou as duas. A prévia mostra exatamente o que sai antes de excluir.</span>
+        </div>
+        <div id="ord-excluir-lote-preview" class="hidden mt-3 bg-slate-950/70 border border-rose-500/40 rounded-2xl p-4 space-y-3"></div>
       </div>
 
       <div class="bg-slate-900/90 rounded-2xl p-5 border border-slate-800 shadow-xl space-y-3">
@@ -1028,6 +1030,8 @@
             <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">TAG / Equipamento *</span>
             <input id="ord-form-tag" type="text" list="ord-form-tag-list" placeholder="Ex: BO8030" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-mono font-semibold placeholder:text-slate-500">
             <datalist id="ord-form-tag-list"></datalist>
+            <button type="button" onclick="vincularTagFormulario()" class="mt-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-sky-500/40"><i class="fa-solid fa-link mr-1"></i>Vincular TAG ao cadastro</button>
+            <span id="ord-form-vinculo-info" class="block text-[11px] text-slate-400 mt-1"></span>
           </label>
           <label class="block">
             <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Fábrica</span>
@@ -1274,7 +1278,14 @@
     let currentFabrica = "Planta Curitiba";
     let fabricaRotasMap = {};
     let fabricaTagMap = {};
-    let deletedRotas = [];
+    let deletedRotas = []; // v6.2: tombstones 'fabrica|rota'; entrada legada sem '|' vale p/ todas as fábricas
+    function rotaTombKey(fab, rota) { return fab + '|' + rota; }
+    function isDeletedRota(fab, rota) {
+      return deletedRotas.includes(rota) || deletedRotas.includes(rotaTombKey(fab, rota));
+    }
+    function filtrarRotasVivas(fab, rotas) {
+      return (rotas || []).filter(r => r && !isDeletedRota(fab, r));
+    }
     let deletedTags = [];
     let deletedRouteTags = []; // 'fabrica|rota|tag' removidas só daquela rota
     let deletedFabricas = [];
@@ -1470,7 +1481,7 @@
         fabricaRotasMap[currentFabrica] = ["Rota Principal"];
         fabricaTagMap[currentFabrica] = { "Rota Principal": [] };
       }
-      defaultRotas = (fabricaRotasMap[currentFabrica] || []).filter(r => !deletedRotas.includes(r));
+      defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
       if (defaultRotas.length === 0) {
         defaultRotas = ["Rota Principal"];
         fabricaRotasMap[currentFabrica] = defaultRotas;
@@ -1501,7 +1512,7 @@
       availableFabricas.forEach((fab) => {
         const isActive = fab === currentFabrica;
         
-        const rotasDaFabrica = (fabricaRotasMap[fab] || []).filter(r => !deletedRotas.includes(r));
+        const rotasDaFabrica = filtrarRotasVivas(fab, fabricaRotasMap[fab]);
         let tagsCount = 0;
         const tagMapDaFab = fabricaTagMap[fab] || {};
         rotasDaFabrica.forEach(r => {
@@ -1607,7 +1618,7 @@
       if (currentFabrica === fabName) {
         currentFabrica = availableFabricas[0];
         try { localStorage.setItem('inspectcbm_current_fabrica', currentFabrica); } catch(e) {}
-        defaultRotas = (fabricaRotasMap[currentFabrica] || []).filter(r => !deletedRotas.includes(r));
+        defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
         defaultTagMap = fabricaTagMap[currentFabrica] || {};
       }
       await saveConfigToCloud();
@@ -1653,7 +1664,12 @@
 
     function mergeAndPersistRotasAndTags() {
       // 1. Filtrar rotas excluídas pelo usuário para NUNCA ressuscitarem
-      defaultRotas = (defaultRotas || []).filter(r => r && !deletedRotas.includes(r));
+      defaultRotas = filtrarRotasVivas(currentFabrica, defaultRotas);
+      // v6.2: poda rotas excluídas de TODAS as fábricas (tombstone por fábrica),
+      // sem apagar o mapa de tags guardado da rota excluída.
+      Object.keys(fabricaRotasMap || {}).forEach(fab => {
+        fabricaRotasMap[fab] = filtrarRotasVivas(fab, fabricaRotasMap[fab]);
+      });
       
       // 2. Atualizar mapas da fábrica ativa
       if (!fabricaRotasMap[currentFabrica]) fabricaRotasMap[currentFabrica] = defaultRotas;
@@ -1669,7 +1685,7 @@
       // 3. Enriquecer tags apenas para a fábrica ativa e para rotas que não foram excluídas
       (cloudRecords || []).forEach(r => {
         const rFab = r.fabrica || 'Planta Curitiba';
-        if (rFab === currentFabrica && r.rota && r.baseTag && !deletedRotas.includes(r.rota)) {
+        if (rFab === currentFabrica && r.rota && r.baseTag && !isDeletedRota(currentFabrica, r.rota)) {
           if (defaultRotas.includes(r.rota)) {
             if (!defaultTagMap[r.rota]) defaultTagMap[r.rota] = [];
             if (!defaultTagMap[r.rota].includes(r.baseTag) && !deletedRouteTags.includes(routeTagKey(currentFabrica, r.rota, r.baseTag))) {
@@ -1717,7 +1733,7 @@
           return true;
         };
         const ensureRouteTag = (fab, rota, tag) => {
-          if (!ensureFab(fab) || !rota || deletedRotas.includes(rota)) return;
+          if (!ensureFab(fab) || !rota || isDeletedRota(fab, rota)) return;
           if (!fabricaRotasMap[fab].includes(rota)) { fabricaRotasMap[fab].push(rota); changed = true; }
           if (!fabricaTagMap[fab][rota]) fabricaTagMap[fab][rota] = [];
           const jaEmOutraRota = tag && Object.keys(fabricaTagMap[fab] || {}).some(r => r !== rota && (fabricaTagMap[fab][r] || []).includes(tag));
@@ -1770,7 +1786,7 @@
         }
         if (!changed) return;
         if (!availableFabricas.includes(currentFabrica)) currentFabrica = availableFabricas[0] || 'Planta Curitiba';
-        defaultRotas = (fabricaRotasMap[currentFabrica] || []).filter(r => !deletedRotas.includes(r));
+        defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
         defaultTagMap = fabricaTagMap[currentFabrica] || {};
         mergeAndPersistRotasAndTags();
         updateFabricaUI(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
@@ -1809,7 +1825,7 @@
         const cachedRotas = localStorage.getItem('inspectcbm_saved_rotas');
         if (cachedRotas) {
           const p = JSON.parse(cachedRotas);
-          if (Array.isArray(p) && p.length > 0) defaultRotas = p.filter(r => !deletedRotas.includes(r));
+          if (Array.isArray(p) && p.length > 0) defaultRotas = filtrarRotasVivas(currentFabrica, p);
         }
         const cachedTagMap = localStorage.getItem('inspectcbm_saved_tagmap');
         if (cachedTagMap) {
@@ -1819,7 +1835,7 @@
         const cachedCfg = localStorage.getItem('inspectcbm_cached_cfg');
         if (cachedCfg) {
           const parsed = JSON.parse(cachedCfg);
-          if (parsed.rotas && parsed.rotas.length > 0) defaultRotas = parsed.rotas.filter(r => !deletedRotas.includes(r));
+          if (parsed.rotas && parsed.rotas.length > 0) defaultRotas = filtrarRotasVivas(currentFabrica, parsed.rotas);
           if (parsed.tagMap && Object.keys(parsed.tagMap).length > 0) defaultTagMap = parsed.tagMap;
           if (parsed.inspetores && parsed.inspetores.length > 0) defaultInspetores = parsed.inspetores;
           if (parsed.availableFalhaTypes && parsed.availableFalhaTypes.length > 0) availableFalhaTypes = parsed.availableFalhaTypes;
@@ -1872,7 +1888,7 @@
             availableFabricas.forEach(fab => {
               const cloudRoutes = (data.fabricaRotasMap || {})[fab] || (fab === currentFabrica ? data.rotas : []);
               fabricaRotasMap[fab] = unionStrings(cloudRoutes, fabricaRotasMap[fab])
-                .filter(r => !_delR.has(r));
+                .filter(r => !_delR.has(r) && !_delR.has(rotaTombKey(fab, r)));
               const cloudTags = (data.fabricaTagMap || {})[fab] || (fab === currentFabrica ? data.tagMap : {});
               fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT, fab);
               fabricaRotasMap[fab].forEach(r => { if (!fabricaTagMap[fab][r]) fabricaTagMap[fab][r] = []; });
@@ -1887,7 +1903,7 @@
               fabricaTagMap[currentFabrica] = (data.tagMap && typeof data.tagMap === 'object') ? data.tagMap : defaultTagMap;
             }
 
-            defaultRotas = (fabricaRotasMap[currentFabrica] || []).filter(r => !deletedRotas.includes(r));
+            defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
             defaultTagMap = fabricaTagMap[currentFabrica] || {};
             defaultRotas.forEach(r => {
               if (!defaultTagMap[r]) defaultTagMap[r] = [];
@@ -2027,7 +2043,8 @@
       const out = {};
       const routes = unionStrings(Object.keys(cloudMap || {}), Object.keys(localMap || {}));
       routes.forEach(rota => {
-        if (deletedRouteSet.has(rota)) return;
+        // v6.2: rota excluída sai da lista de rotas, mas suas tags cadastradas
+        // ficam guardadas no mapa (recriar a rota com o mesmo nome as restaura).
         out[rota] = unionStrings((cloudMap || {})[rota], (localMap || {})[rota])
           .filter(tag => !deletedTagSet.has(tag))
           .filter(tag => !fab || !deletedRouteTags.includes(routeTagKey(fab, rota, tag)));
@@ -2054,13 +2071,21 @@
 
           // Itens presentes localmente vencem tombstones antigos: recriar uma
           // rota/tag/fábrica/inspetor com o mesmo nome volta a funcionar.
-          const localRoutesAll = unionStrings(defaultRotas,
-            Object.values(fabricaRotasMap || {}).flat());
+          const rotaPresenteLocal = (fab, rota) =>
+            ((fabricaRotasMap || {})[fab] || []).includes(rota) ||
+            (fab === currentFabrica && defaultRotas.includes(rota));
           const localTagsAll = unionStrings(
             Object.values(defaultTagMap || {}).flat(),
             Object.values(fabricaTagMap || {}).flatMap(m => Object.values(m || {}).flat()));
+          // v6.2: tombstone 'fabrica|rota' só cai se a rota foi recriada
+          // NAQUELA fábrica neste aparelho; rota homônima em outra fábrica
+          // não cancela a exclusão (era a causa da rota que "não apagava").
           const mergedDeletedRotas = unionStrings(cloud.deletedRotas, deletedRotas)
-            .filter(r => !localRoutesAll.includes(r));
+            .filter(entry => {
+              const i = String(entry).indexOf('|');
+              if (i >= 0) return !rotaPresenteLocal(entry.slice(0, i), entry.slice(i + 1));
+              return !unionStrings(cloud.fabricas, availableFabricas).some(f => rotaPresenteLocal(f, entry));
+            });
           const mergedDeletedTags = unionStrings(cloud.deletedTags, deletedTags)
             .filter(t => !localTagsAll.includes(t));
           const mergedDeletedRouteTags = unionStrings(cloud.deletedRouteTags, deletedRouteTags)
@@ -2085,7 +2110,7 @@
             const localRoutes = (fabricaRotasMap || {})[fab] ||
               (fab === currentFabrica ? defaultRotas : []);
             mergedFabricaRotas[fab] = unionStrings(cloudRoutes, localRoutes)
-              .filter(r => !deletedRouteSet.has(r));
+              .filter(r => !deletedRouteSet.has(r) && !deletedRouteSet.has(rotaTombKey(fab, r)));
             const cloudTags = (cloud.fabricaTagMap || {})[fab] ||
               (fab === currentFabrica ? cloud.tagMap : {});
             const localTags = (fabricaTagMap || {})[fab] ||
@@ -2165,6 +2190,7 @@
           if (cols.length >= 7) {
             const [rota, tag, composicao, equipamento, sapNumber, setor, area] = cols;
             if (!defaultRotas.includes(rota)) defaultRotas.push(rota);
+            deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, rota));
             if (!defaultTagMap[rota]) defaultTagMap[rota] = [];
             const cleanTag = tag.toUpperCase();
             if (!defaultTagMap[rota].includes(cleanTag)) defaultTagMap[rota].push(cleanTag);
@@ -2393,7 +2419,15 @@
       const val = document.getElementById('nova_rota_input').value.trim();
       if(!val) return;
       if(!defaultRotas.includes(val)) {
-        deletedRotas = deletedRotas.filter(r => r !== val);
+        deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, val));
+        if (deletedRotas.includes(val)) {
+          deletedRotas = deletedRotas.filter(r => r !== val);
+          Object.keys(fabricaRotasMap || {}).forEach(fab => {
+            if (fab !== currentFabrica && (fabricaRotasMap[fab] || []).includes(val)) {
+              deletedRotas.push(rotaTombKey(fab, val));
+            }
+          });
+        }
         defaultRotas.push(val);
         if(!defaultTagMap[val]) defaultTagMap[val] = [];
         fabricaRotasMap[currentFabrica] = defaultRotas;
@@ -2411,13 +2445,15 @@
     async function removeRota(index) {
       if(defaultRotas.length <= 1) { alert("Deve manter pelo menos uma rota cadastrada nesta fábrica."); return; }
       const rotaName = defaultRotas[index];
-      const confirmed = await customConfirm(`Deseja realmente EXCLUIR DEFINITIVAMENTE a rota "${rotaName}" desta fábrica?`);
+      const qtdTags = (defaultTagMap[rotaName] || []).length;
+      const confirmed = await customConfirm(`Excluir a rota "${rotaName}" da fábrica ${currentFabrica}?\n\nEla sai do campo Rota de Inspeção desta fábrica e não volta pela sincronização nem pela recuperação automática. As ${qtdTags} tag(s) cadastradas ficam guardadas (recriar a rota com o mesmo nome as traz de volta) e registros/laudos históricos NÃO são apagados. Rotas com o mesmo nome em outras fábricas não são afetadas.`);
       if(!confirmed) return;
 
-      defaultRotas.splice(index, 1);
-      delete defaultTagMap[rotaName];
-      if(!deletedRotas.includes(rotaName)) {
-        deletedRotas.push(rotaName);
+      defaultRotas = defaultRotas.filter(r => r !== rotaName);
+      // v6.2: tombstone por fábrica+rota. Não apaga defaultTagMap[rotaName]
+      // (tags guardadas) nem registros/laudos históricos.
+      if(!deletedRotas.includes(rotaTombKey(currentFabrica, rotaName))) {
+        deletedRotas.push(rotaTombKey(currentFabrica, rotaName));
       }
       fabricaRotasMap[currentFabrica] = defaultRotas;
       fabricaTagMap[currentFabrica] = defaultTagMap;
@@ -2933,14 +2969,14 @@
       if(!supSelect) return;
       const currentVal = supSelect.value;
       supSelect.innerHTML = '<option value="CONSOLIDADO">Todos os Laudos (Último Status por Ativo)</option>';
-      const fabLaudos = (cloudLaudos || []).filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica);
+      const fabLaudos = (cloudLaudos || []).slice();
       fabLaudos.forEach((l, idx) => {
         const opt = document.createElement('option');
         opt.value = l.docId || String(l.id);
         const dataStr = l.dataAnalise || l.dataColeta || 'Sem data';
         const rotaStr = l.rota || (l.rotas ? l.rotas.join(', ') : 'Rota');
         const countAtivos = l.state ? Object.keys(l.state).filter(k => l.state[k].isMedido).length : 0;
-        opt.textContent = `Laudo #${fabLaudos.length - idx}: ${dataStr} - ${rotaStr} (${countAtivos} ativos)`;
+        opt.textContent = `Laudo #${fabLaudos.length - idx}: ${dataStr} - ${rotaStr} · ${l.fabrica || 'Planta Curitiba'} (${countAtivos} ativos)`;
         supSelect.appendChild(opt);
       });
       if (currentVal && Array.from(supSelect.options).some(o => o.value === currentVal)) {
@@ -3020,6 +3056,7 @@
       });
       const sel = document.getElementById('sup_select_laudo');
       if (sel) sel.value = 'CONSOLIDADO';
+      supCascade = { fab: null, rota: null };
       renderSupervisorioTab();
     }
 
@@ -3269,16 +3306,27 @@
       const rotaEl = document.getElementById('sup_filter_rota');
       if (rotaEl) {
         const cur = rotaEl.value;
-        rotaEl.innerHTML = '<option value="">Todas as áreas</option>' + (defaultRotas || []).map(r => `<option value="${r}">${r}</option>`).join('');
-        rotaEl.value = (defaultRotas || []).includes(cur) ? cur : '';
+        const opcoes = [];
+        (availableFabricas || []).forEach(fab => filtrarRotasVivas(fab, (fabricaRotasMap || {})[fab]).forEach(r => opcoes.push({ v: fab + '||' + r, t: r + ' — ' + fab })));
+        rotaEl.innerHTML = '<option value="">Todas as áreas</option>' + opcoes.map(o => `<option value="${supEsc(o.v)}">${supEsc(o.t)}</option>`).join('');
+        rotaEl.value = opcoes.some(o => o.v === cur) ? cur : '';
       }
+    }
+
+    // v6.2: cascata do supervisório — fábricas -> rotas da fábrica -> rota focada
+    let supCascade = { fab: null, rota: null };
+    function supCascadeFab(fab) { supCascade = { fab: fab, rota: null }; renderSupervisorioTab(); }
+    function supCascadeRota(rota) { supCascade.rota = rota; renderSupervisorioTab(); }
+    function supCascadeVoltar(nivel) {
+      if (nivel === 'fabricas') supCascade = { fab: null, rota: null };
+      else supCascade.rota = null;
+      renderSupervisorioTab();
     }
 
     function renderSupervisorioTab() {
       const rotaEl = document.getElementById('sup_filter_rota');
       if (!rotaEl) return;
       const fabLaudos = (cloudLaudos || [])
-        .filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica)
         .slice()
         .sort((a,b) => String(b.dataColeta || b.dataAnalise || '').localeCompare(String(a.dataColeta || a.dataAnalise || '')) || (Number(b.id)||0)-(Number(a.id)||0));
       populateSupFilters(fabLaudos);
@@ -3303,6 +3351,7 @@
       // Último estado por TAG dentro do recorte, com a rota do laudo/registro.
       const byTag = {};
       pool.forEach(l => {
+        const fabLaudo = (l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba';
         const snap = (l.snapshot && Array.isArray(l.snapshot.equipamentos)) ? l.snapshot : null;
         const stateFonte = (snap && snap.state) || l.state;
         if (!stateFonte) return;
@@ -3312,18 +3361,20 @@
         Object.keys(stateFonte).forEach(tag => {
           const st = stateFonte[tag];
           if (!st) return;
-          if (!byTag[tag] || (!byTag[tag].state.isMedido && st.isMedido)) {
-            byTag[tag] = { state: st, laudo: label, rotasLaudo: (snap && snap.rotas) || l.rotas || (l.rota ? [l.rota] : []), equip: equipSnap[tag] || null, temSnapshot: !!snap };
+          const chave = fabLaudo + '|' + tag;
+          if (!byTag[chave] || (!byTag[chave].state.isMedido && st.isMedido)) {
+            byTag[chave] = { tag, fabrica: fabLaudo, state: st, laudo: label, rotasLaudo: (snap && snap.rotas) || l.rotas || (l.rota ? [l.rota] : []), equip: equipSnap[tag] || null, temSnapshot: !!snap };
           }
         });
       });
 
       // Rota de cada TAG pelo cadastro atual; se não estiver cadastrada, usa a do laudo.
       const tagRota = {};
-      Object.keys(defaultTagMap || {}).forEach(rota => (defaultTagMap[rota] || []).forEach(t => { if (!tagRota[t]) tagRota[t] = rota; }));
+      Object.keys(fabricaTagMap || {}).forEach(fab => Object.keys(fabricaTagMap[fab] || {}).forEach(rota =>
+        (fabricaTagMap[fab][rota] || []).forEach(t => { const k = fab + '|' + t; if (!tagRota[k]) tagRota[k] = rota; })));
 
-      let items = Object.keys(byTag).map(tag => {
-        const { state, laudo, rotasLaudo, equip, temSnapshot } = byTag[tag];
+      let items = Object.keys(byTag).map(chave => {
+        const { tag, fabrica, state, laudo, rotasLaudo, equip, temSnapshot } = byTag[chave];
         // Com snapshot: nada de cadastro vivo. Sem snapshot (laudo antigo): fallback mínimo.
         const reg = temSnapshot ? {} : (cloudTagRegistry[tag] || {});
         const isMedido = !!state.isMedido;
@@ -3336,7 +3387,8 @@
         const prazo = (state.prazo || (equip && equip.prazo) || '');
         return {
           tag,
-          rota: (equip && equip.rota) || (temSnapshot ? (rotasLaudo[0] || 'Sem área') : (tagRota[tag] || rotasLaudo[0] || 'Sem área')),
+          fabrica,
+          rota: (equip && equip.rota) || (temSnapshot ? (rotasLaudo[0] || 'Sem área') : (tagRota[fabrica + '|' + tag] || rotasLaudo[0] || 'Sem área')),
           equipamento: (equip && equip.equipamento_nome) || reg.equipamento_nome || state.equipamento_nome || '-',
           setor: (equip && equip.setor) || reg.setor || state.setor || '',
           isMedido,
@@ -3349,28 +3401,35 @@
         };
       });
 
-      if (filterRota) items = items.filter(i => i.rota === filterRota);
-      const totalAvaliados = items.length;
+      const itemsAll = items;
+      // Cabeçalho (v6.2): TODAS as fábricas, só medidos, sem contar não medidos
+      // e sem seguir cascata/filtro de rota.
+      const hCounts = {NORMAL:0,'OBSERVAÇÃO':0,ALERTA:0,ALARME:0,'EMERGÊNCIA':0};
+      itemsAll.filter(i => i.isMedido).forEach(i => { hCounts[i.status] = (hCounts[i.status] || 0) + 1; });
+      const medidos = Object.values(hCounts).reduce((a,b) => a+b, 0);
+      const saudaveis = hCounts.NORMAL + hCounts['OBSERVAÇÃO'];
+      const healthPct = medidos > 0 ? Math.round((saudaveis / medidos) * 100) : null;
+      // Escopo da cascata/filtro: gráfico, falhas, tabela e prioridades.
+      if (supCascade.fab) items = items.filter(i => i.fabrica === supCascade.fab);
+      if (supCascade.rota) items = items.filter(i => i.rota === supCascade.rota);
+      if (filterRota) {
+        const [fFab, fRota] = filterRota.split('||');
+        items = items.filter(i => i.fabrica === fFab && i.rota === fRota);
+      }
       const counts = {NORMAL:0,'OBSERVAÇÃO':0,ALERTA:0,ALARME:0,'EMERGÊNCIA':0,NAO_MEDIDO:0};
       items.forEach(i => { counts[i.status] = (counts[i.status] || 0) + 1; });
-      const medidos = totalAvaliados - counts.NAO_MEDIDO;
-      const saudaveis = counts.NORMAL + counts['OBSERVAÇÃO'];
-      const healthPct = medidos > 0 ? Math.round((saudaveis / medidos) * 100) : null;
 
       document.getElementById('sup-kpi-total').textContent = medidos;
-      const covEl = document.getElementById('sup-coverage');
-      if (covEl) covEl.textContent = counts.NAO_MEDIDO ? `${counts.NAO_MEDIDO} não medidos fora da conta` : '';
-      document.getElementById('sup-kpi-normal').textContent = counts.NORMAL;
-      document.getElementById('sup-kpi-observacao').textContent = counts['OBSERVAÇÃO'];
-      document.getElementById('sup-kpi-alerta').textContent = counts.ALERTA;
-      document.getElementById('sup-kpi-alarme').textContent = counts.ALARME;
-      document.getElementById('sup-kpi-emergencia').textContent = counts['EMERGÊNCIA'];
-      document.getElementById('sup-kpi-naomedido').textContent = counts.NAO_MEDIDO;
+      document.getElementById('sup-kpi-normal').textContent = hCounts.NORMAL;
+      document.getElementById('sup-kpi-observacao').textContent = hCounts['OBSERVAÇÃO'];
+      document.getElementById('sup-kpi-alerta').textContent = hCounts.ALERTA;
+      document.getElementById('sup-kpi-alarme').textContent = hCounts.ALARME;
+      document.getElementById('sup-kpi-emergencia').textContent = hCounts['EMERGÊNCIA'];
       const pctEl = document.getElementById('sup-health-pct');
       pctEl.textContent = healthPct === null ? '—' : healthPct + '%';
       pctEl.className = 'text-3xl font-bold font-mono ' + (healthPct === null ? 'text-slate-400' : healthPct >= 85 ? 'text-emerald-400' : healthPct >= 65 ? 'text-amber-400' : 'text-rose-400');
       if (badge) {
-        badge.textContent = fabLaudos.length === 0 ? 'nenhum laudo salvo nesta fábrica'
+        badge.textContent = fabLaudos.length === 0 ? 'nenhum laudo salvo'
           : selectedLaudoDocId !== 'CONSOLIDADO' ? 'laudo específico selecionado'
           : filterMes ? `laudos de ${supMonthLabel(filterMes)} (${pool.length})`
           : `último status por ativo (${fabLaudos.length} laudos)`;
@@ -3378,11 +3437,11 @@
 
       // Contadores grandes (v6.0) — somente medidos
       const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-      setTxt('sup-big-emergencia', counts['EMERGÊNCIA']);
-      setTxt('sup-big-alarme', counts.ALARME);
-      setTxt('sup-big-alerta', counts.ALERTA);
-      setTxt('sup-big-observacao', counts['OBSERVAÇÃO']);
-      setTxt('sup-big-normal', counts.NORMAL);
+      setTxt('sup-big-emergencia', hCounts['EMERGÊNCIA']);
+      setTxt('sup-big-alarme', hCounts.ALARME);
+      setTxt('sup-big-alerta', hCounts.ALERTA);
+      setTxt('sup-big-observacao', hCounts['OBSERVAÇÃO']);
+      setTxt('sup-big-normal', hCounts.NORMAL);
       setTxt('sup-big-medidos', medidos);
       // Prioridades: emergência, alarme e alerta dos laudos, nessa ordem
       const prioEl = document.getElementById('sup-priority-list');
@@ -3393,56 +3452,64 @@
         prioEl.innerHTML = prio.length === 0
           ? '<p class="text-xs text-slate-500 italic">Nenhum ativo em emergência, alarme ou alerta nos laudos deste recorte.</p>'
           : prio.map(i => `<div class="border rounded-xl px-3.5 py-2.5 text-xs ${corPrio[i.status]}">
-              <span class="font-bold font-mono">${i.status}</span> · <span class="font-bold font-mono text-white">${supEsc(i.tag)}</span> · ${supEsc(i.equipamento)} · <span class="text-slate-300">${supEsc(i.rota)}</span>
+              <span class="font-bold font-mono">${i.status}</span> · <span class="font-bold font-mono text-white">${supEsc(i.tag)}</span> · ${supEsc(i.equipamento)} · <span class="text-slate-300">${supEsc(i.rota)} · ${supEsc(i.fabrica)}</span>
               <span class="block sm:inline sm:ml-2 text-slate-300">OS: <b class="font-mono">${supEsc(i.os || '—')}</b> · Prazo: <b>${supEsc(i.prazo || '—')}</b>${i.problema && i.problema !== '-' ? ' · ' + supEsc(i.problema) : ''}</span>
             </div>`).join('');
       }
-      // Painel secundário: ordens sem devolutiva (aba Ordens SAP)
-      const ordEl = document.getElementById('sup-ordens-sem-devolutiva');
-      if (ordEl) {
-        const semDev = (typeof window.ordensSemDevolutivaCBM === 'function') ? window.ordensSemDevolutivaCBM() : null;
-        const cntEl = document.getElementById('sup-ordens-count');
-        if (semDev === null) { ordEl.innerHTML = 'Abra a aba Ordens SAP para carregar as ordens.'; if (cntEl) cntEl.textContent = ''; }
-        else {
-          if (cntEl) cntEl.textContent = '(' + semDev.length + ')';
-          ordEl.innerHTML = semDev.length === 0
-            ? '<p class="italic text-slate-500">Nenhuma ordem aberta sem devolutiva.</p>'
-            : semDev.slice(0, 12).map(o => `<div class="bg-slate-950/60 border border-slate-800 rounded-xl px-3.5 py-2.5"><span class="font-mono font-bold text-white">OS ${supEsc(o.ordem)}</span> · <span class="font-mono text-sky-300">${supEsc(o.tag)}</span> · ${supEsc(o.rota || 'Sem rota definida')}${o.severidade ? ' · ' + supEsc(o.severidade) : ''}${o.falha ? '<span class="block text-slate-400 mt-0.5">' + supEsc(o.falha) + '</span>' : ''}</div>`).join('')
-              + (semDev.length > 12 ? `<p class="text-slate-500">… e mais ${semDev.length - 12} na aba Ordens SAP.</p>` : '');
-        }
-      }
-
       // Barra de saúde segmentada
       const cores = {NORMAL:'#10b981','OBSERVAÇÃO':'#2563eb',ALERTA:'#f59e0b',ALARME:'#e11d48','EMERGÊNCIA':'#b91c1c',NAO_MEDIDO:'#475569'};
       const bar = document.getElementById('sup-health-bar');
-      bar.innerHTML = medidos === 0 ? '' : Object.keys(counts).filter(k => k !== 'NAO_MEDIDO' && counts[k] > 0)
-        .map(k => `<div title="${k}: ${counts[k]}" style="width:${(counts[k]/medidos*100).toFixed(1)}%;background:${cores[k]}"></div>`).join('');
+      bar.innerHTML = medidos === 0 ? '' : Object.keys(hCounts).filter(k => hCounts[k] > 0)
+        .map(k => `<div title="${k}: ${hCounts[k]}" style="width:${(hCounts[k]/medidos*100).toFixed(1)}%;background:${cores[k]}"></div>`).join('');
 
-      // Saúde por área
-      const areas = {};
-      items.filter(i => i.isMedido).forEach(i => {
-        if (!areas[i.rota]) areas[i.rota] = { total:0, medidos:0, saudaveis:0, criticos:0 };
-        const a = areas[i.rota];
-        a.total++;
-        if (i.isMedido) { a.medidos++; if (i.status === 'NORMAL' || i.status === 'OBSERVAÇÃO') a.saudaveis++; }
-        if (['ALERTA','ALARME','EMERGÊNCIA'].includes(i.status)) a.criticos++;
-      });
-      const areaEl = document.getElementById('sup-area-cards');
-      const areaNames = Object.keys(areas).sort((a,b) => areas[b].criticos - areas[a].criticos || a.localeCompare(b));
-      areaEl.innerHTML = areaNames.length === 0
-        ? '<p class="text-xs text-slate-500 italic">Nenhum ativo no recorte selecionado.</p>'
-        : areaNames.map(nome => {
-            const a = areas[nome];
-            const pct = a.medidos > 0 ? Math.round(a.saudaveis / a.medidos * 100) : null;
-            const cor = pct === null ? '#475569' : pct >= 85 ? '#10b981' : pct >= 65 ? '#f59e0b' : '#e11d48';
-            return `<button onclick="document.getElementById('sup_filter_rota').value='${nome.replace(/'/g,"\\'")}';renderSupervisorioTab()" class="w-full text-left bg-slate-950/60 hover:bg-slate-950 border border-slate-800 rounded-xl p-3 transition">
+      // Cascata (v6.2): fábricas -> rotas da fábrica -> rota focada.
+      // Saúde só dos medidos em todos os níveis.
+      const agrupar = (lista, chave) => {
+        const g = {};
+        lista.filter(i => i.isMedido).forEach(i => {
+          const nome = i[chave];
+          if (!g[nome]) g[nome] = { total:0, saudaveis:0, criticos:0 };
+          g[nome].total++;
+          if (i.status === 'NORMAL' || i.status === 'OBSERVAÇÃO') g[nome].saudaveis++;
+          if (['ALERTA','ALARME','EMERGÊNCIA'].includes(i.status)) g[nome].criticos++;
+        });
+        return g;
+      };
+      const cartaoCascade = (nome, a, onclick, focado) => {
+        const pct = a.total > 0 ? Math.round(a.saudaveis / a.total * 100) : null;
+        const cor = pct === null ? '#475569' : pct >= 85 ? '#10b981' : pct >= 65 ? '#f59e0b' : '#e11d48';
+        return `<button onclick="${onclick}" class="w-full text-left bg-slate-950/60 hover:bg-slate-950 border ${focado ? 'border-cyan-400/70 ring-1 ring-cyan-400/40' : 'border-slate-800'} rounded-xl p-3 transition">
               <div class="flex justify-between items-center text-xs mb-1.5">
-                <span class="font-bold text-white">${nome}</span>
-                <span class="font-mono text-slate-400">${a.total} ativos · <b style="color:${cor}">${pct === null ? 'sem medição' : pct + '% saudável'}</b>${a.criticos ? ` · <b class="text-rose-400">${a.criticos} em atenção</b>` : ''}</span>
+                <span class="font-bold text-white">${supEsc(nome)}</span>
+                <span class="font-mono text-slate-400">${a.total} medidos · <b style="color:${cor}">${pct === null ? 'sem medição' : pct + '% saudável'}</b>${a.criticos ? ` · <b class="text-rose-400">${a.criticos} em atenção</b>` : ''}</span>
               </div>
               <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div style="width:${pct || 0}%;background:${cor}" class="h-full rounded-full"></div></div>
             </button>`;
-          }).join('');
+      };
+      const escJs = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const tituloCascade = document.getElementById('sup-cascade-title');
+      const breadcrumb = document.getElementById('sup-cascade-breadcrumb');
+      const areaEl = document.getElementById('sup-area-cards');
+      const btnVoltar = (nivel, rotulo) => `<button onclick="supCascadeVoltar('${nivel}')" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-lg px-2.5 py-1 font-semibold">← ${rotulo}</button>`;
+      if (!supCascade.fab) {
+        if (tituloCascade) tituloCascade.textContent = 'Saúde por fábrica';
+        if (breadcrumb) breadcrumb.innerHTML = '<span class="text-slate-400">Todas as fábricas — toque numa fábrica para ver as rotas</span>';
+        const grupos = agrupar(itemsAll, 'fabrica');
+        const nomes = Object.keys(grupos).sort((a,b) => grupos[b].criticos - grupos[a].criticos || a.localeCompare(b));
+        areaEl.innerHTML = nomes.length === 0
+          ? '<p class="text-xs text-slate-500 italic">Nenhum ativo medido nos laudos.</p>'
+          : nomes.map(nome => cartaoCascade(nome, grupos[nome], `supCascadeFab('${escJs(nome)}')`, false)).join('');
+      } else {
+        if (tituloCascade) tituloCascade.textContent = 'Rotas de ' + supCascade.fab;
+        if (breadcrumb) breadcrumb.innerHTML = btnVoltar('fabricas', 'Todas as fábricas') +
+          `<span class="text-slate-500">›</span><span class="text-white font-bold">${supEsc(supCascade.fab)}</span>` +
+          (supCascade.rota ? `<span class="text-slate-500">›</span><span class="text-cyan-300 font-bold">${supEsc(supCascade.rota)}</span>` + btnVoltar('rotas', 'Voltar às rotas') : '<span class="text-slate-400">— toque numa rota para focar</span>');
+        const grupos = agrupar(itemsAll.filter(i => i.fabrica === supCascade.fab), 'rota');
+        const nomes = Object.keys(grupos).sort((a,b) => grupos[b].criticos - grupos[a].criticos || a.localeCompare(b));
+        areaEl.innerHTML = nomes.length === 0
+          ? '<p class="text-xs text-slate-500 italic">Nenhum ativo medido nesta fábrica.</p>'
+          : nomes.map(nome => cartaoCascade(nome, grupos[nome], `supCascadeRota('${escJs(nome)}')`, supCascade.rota === nome)).join('');
+      }
 
       // Falhas mais frequentes
       const falhaCounts = {};
@@ -3466,8 +3533,8 @@
       if (fabLaudos.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">
           <i class="fa-solid fa-file-signature text-amber-400 text-3xl mb-3 block"></i>
-          <span class="font-semibold block mb-1">Nenhum laudo salvo ainda nesta fábrica.</span>
-          <span class="text-xs text-slate-500 block mb-3">O supervisório é alimentado pelos laudos da aba Laudo Técnico.</span>
+          <span class="font-semibold block mb-1">Nenhum laudo salvo ainda.</span>
+          <span class="text-xs text-slate-500 block mb-3">O supervisório é alimentado pelos laudos da aba Laudo Técnico, de todas as fábricas.</span>
           <button onclick="switchTab('relatorio')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs transition shadow">Abrir Laudo Técnico</button>
         </td></tr>`;
       } else if (shown.length === 0) {
@@ -3481,7 +3548,7 @@
             : '<span class="text-[10px] text-slate-500 italic">—</span>';
           return `<tr class="hover:bg-slate-800/40 transition">
             <td class="p-3"><span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border font-mono whitespace-nowrap ${badgeClass}">${statusLabel}</span></td>
-            <td class="p-3"><span class="font-bold text-amber-400 font-mono">${i.tag}</span><br><span class="text-[10px] text-slate-400">${i.rota}</span></td>
+            <td class="p-3"><span class="font-bold text-amber-400 font-mono">${i.tag}</span><br><span class="text-[10px] text-slate-400">${i.rota} · ${i.fabrica}</span></td>
             <td class="p-3"><b class="text-white">${i.equipamento}</b>${i.setor ? `<br><span class="text-slate-400 text-[10px]">${i.setor}</span>` : ''}</td>
             <td class="p-3">${falhas}</td>
             <td class="p-3 text-amber-200/90">${i.problema && i.problema !== '-' ? i.problema : '<span class="text-slate-500 italic">Sem apontamento</span>'}</td>
@@ -3498,12 +3565,32 @@
         supDoughnutInstance = new Chart(ctx, {
           type: 'doughnut',
           data: {
-            labels: ['Normal','Observação','Alerta','Alarme','Emergência'],
+            labels: ['Normal','Observação','Alerta','Alarme','Emergência'].map((l, idx) => l + ' (' + [counts.NORMAL, counts['OBSERVAÇÃO'], counts.ALERTA, counts.ALARME, counts['EMERGÊNCIA']][idx] + ')'),
             datasets: [{ data: [counts.NORMAL, counts['OBSERVAÇÃO'], counts.ALERTA, counts.ALARME, counts['EMERGÊNCIA']],
               backgroundColor: ['#10b981','#2563eb','#f59e0b','#e11d48','#b91c1c'], borderWidth: 2, borderColor: '#0f172a' }]
           },
           options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
-            plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10, family: 'Inter' }, boxWidth: 10 } } } }
+            plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10, family: 'Inter' }, boxWidth: 10 } } } },
+          plugins: [{
+            id: 'supValoresNasFatias',
+            afterDatasetsDraw(chart) {
+              const { ctx } = chart;
+              chart.getDatasetMeta(0).data.forEach((arc, idx) => {
+                const valor = chart.data.datasets[0].data[idx];
+                if (!valor) return;
+                const pos = arc.tooltipPosition();
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 13px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0,0,0,0.65)';
+                ctx.shadowBlur = 3;
+                ctx.fillText(String(valor), pos.x, pos.y);
+                ctx.restore();
+              });
+            }
+          }]
         });
       }
     }
@@ -6305,7 +6392,7 @@
     })();
   </script>
   <script>
-    // ===== Ordens SAP (v6.0: manual ou Excel) =====
+    // ===== Ordens SAP (v6.1: manual ou Excel, TAG vinculada ao cadastro) =====
     // Coleção própria: inspectcbm_ordens. Não toca em config/tags/laudos.
     // Campos estáveis p/ futura planilha: ordem, fabrica, rota, tag,
     // abertura, falha, severidade, status, devolutiva, atualizadoEm.
@@ -6367,7 +6454,7 @@
           var novo = (Number(o.atualizadoEm) || 0) >= (Number(atual.atualizadoEm) || 0) ? o : atual;
           var velho = novo === o ? atual : o;
           var m = Object.assign({}, velho, novo);
-          ['ordem', 'fabrica', 'rota', 'tag', 'abertura', 'falha', 'severidade', 'status', 'devolutiva', 'origem'].forEach(function (k) {
+          ['ordem', 'fabrica', 'rota', 'tag', 'abertura', 'falha', 'severidade', 'status', 'devolutiva', 'origem', 'vinculoTag', 'equipamento', 'composicao', 'setor', 'area', 'sap_number'].forEach(function (k) {
             if ((m[k] == null || String(m[k]).trim() === '') && velho[k]) m[k] = velho[k];
           });
           m.excluida = !!novo.excluida;
@@ -6417,6 +6504,127 @@
         if (typeof defaultRotas !== 'undefined' && defaultRotas.length) return defaultRotas;
         return [];
       }
+      // ===== Vínculo da ordem com o cadastro do app (v6.1) =====
+      // A TAG da ordem é procurada no cadastro de rotas/tags
+      // (fabricaTagMap/defaultTagMap) e nos dados do equipamento
+      // (cloudTagRegistry: equipamento_nome, foto, composição, setor,
+      // área, sap_number). A ordem guarda a referência (vinculoTag) e os
+      // dados de exibição, sem duplicar a foto; a foto é lida do cadastro
+      // atual ao mostrar o cartão. Congelamento é só do laudo salvo.
+      function normTagCadastro(v) {
+        return normChave(v).replace(/ON[-_ ]OFF/g, 'ON/OFF');
+      }
+      function dadosCadastroTag(tagCadastro) {
+        if (typeof cloudTagRegistry === 'undefined' || !cloudTagRegistry) return {};
+        return cloudTagRegistry[tagCadastro] ||
+               cloudTagRegistry[String(tagCadastro).replace(/\//g, '_')] || {};
+      }
+      function montarCadastro(fabrica, rota, tagCadastro) {
+        var d = dadosCadastroTag(tagCadastro);
+        return {
+          fabrica: fabrica || '', rota: rota || '', tagCadastro: tagCadastro,
+          equipamento: d.equipamento_nome || '',
+          composicao: d.composicao ? String(d.composicao).replace(/^motor_/, 'Motor + ').replace(/_/g, ' ') : '',
+          setor: d.setor || '', area: d.area || '', sap_number: d.sap_number || '',
+          foto: d.photo || ''
+        };
+      }
+      function buscarCadastroTag(tag, fabricaPreferida) {
+        var alvo = String(tag || '').trim();
+        if (!alvo) return null;
+        var alvoNorm = normTagCadastro(alvo);
+        var alvoCod = codigoTag(alvo);
+        var fabs = fabricas().slice();
+        var pref = fabricaPreferida || (typeof currentFabrica !== 'undefined' ? currentFabrica : '');
+        fabs.sort(function (a, b) { return (a === pref ? -1 : 0) - (b === pref ? -1 : 0); });
+        var entradas = [];
+        fabs.forEach(function (fab) {
+          var mapa = (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fab]) ||
+                     (fab === (typeof currentFabrica !== 'undefined' ? currentFabrica : '') && typeof defaultTagMap !== 'undefined' ? defaultTagMap : {});
+          Object.keys(mapa || {}).forEach(function (rota) {
+            (mapa[rota] || []).forEach(function (t) { entradas.push({ fabrica: fab, rota: rota, tag: t }); });
+          });
+        });
+        // 1) igualdade completa (ON/OFF, espaços e caixa normalizados)
+        for (var i = 0; i < entradas.length; i++) {
+          if (normTagCadastro(entradas[i].tag) === alvoNorm) return montarCadastro(entradas[i].fabrica, entradas[i].rota, entradas[i].tag);
+        }
+        // 2) código da TAG (ex.: "QUEIMADOR CD8006" ou "BO8204" casa com
+        //    "BO8204 ON/OFF CD8007" cadastrada)
+        if (alvoCod) {
+          for (var j = 0; j < entradas.length; j++) {
+            if (codigoTag(entradas[j].tag) === alvoCod) return montarCadastro(entradas[j].fabrica, entradas[j].rota, entradas[j].tag);
+          }
+        }
+        // 3) número SAP cadastrado como referência do equipamento
+        if (typeof cloudTagRegistry !== 'undefined' && cloudTagRegistry) {
+          var chaves = Object.keys(cloudTagRegistry);
+          for (var k = 0; k < chaves.length; k++) {
+            var d = cloudTagRegistry[chaves[k]] || {};
+            if (d.sap_number && normOrdem(d.sap_number) === normOrdem(alvo)) {
+              var entrada = entradas.find(function (e) { return normTagCadastro(e.tag) === normTagCadastro(chaves[k]) || codigoTag(e.tag) === codigoTag(chaves[k]); });
+              if (entrada) return montarCadastro(entrada.fabrica, entrada.rota, entrada.tag);
+              return montarCadastro(pref, '', chaves[k]);
+            }
+          }
+          // 4) só nos dados do equipamento (sem rota no mapa): vincula os
+          //    dados, rota fica para preenchimento manual.
+          for (var m = 0; m < chaves.length; m++) {
+            if (normTagCadastro(chaves[m]) === alvoNorm || (alvoCod && codigoTag(chaves[m]) === alvoCod)) {
+              return montarCadastro(pref, '', chaves[m]);
+            }
+          }
+        }
+        return null;
+      }
+      function camposVinculo(cadastro) {
+        if (!cadastro) return { vinculoTag: '', equipamento: '', composicao: '', setor: '', area: '', sap_number: '', semCadastro: true };
+        return {
+          vinculoTag: cadastro.tagCadastro, equipamento: cadastro.equipamento || '',
+          composicao: cadastro.composicao || '', setor: cadastro.setor || '',
+          area: cadastro.area || '', sap_number: cadastro.sap_number || '', semCadastro: false
+        };
+      }
+      // Cadastro atual da ordem (p/ foto e dados sempre atuais no cartão).
+      function cadastroDaOrdem(o) {
+        if (!o) return null;
+        return buscarCadastroTag(o.vinculoTag || o.tag, o.fabrica) ||
+               (o.vinculoTag ? { fabrica: o.fabrica || '', rota: (o.rota && o.rota !== 'Sem rota definida') ? o.rota : '', tagCadastro: o.vinculoTag, equipamento: o.equipamento || '', composicao: o.composicao || '', setor: o.setor || '', area: o.area || '', sap_number: o.sap_number || '', foto: '' } : null);
+      }
+      window.abrirEquipamentoColeta = function (id) {
+        var o = ordens.find(function (x) { return x.id === id && !x.excluida; });
+        if (!o) return;
+        var cad = cadastroDaOrdem(o);
+        if (!cad || !cad.rota) { alert('Esta ordem ainda não está vinculada a uma rota/equipamento do cadastro. Use Editar e “Vincular TAG ao cadastro”.'); return; }
+        try {
+          if (cad.fabrica && typeof currentFabrica !== 'undefined' && cad.fabrica !== currentFabrica && typeof switchFabrica === 'function') switchFabrica(cad.fabrica);
+          if (typeof switchTab === 'function') switchTab('form');
+          var rotaSel = el('rota_select');
+          if (rotaSel) { rotaSel.value = cad.rota; if (typeof onRotaChange === 'function') onRotaChange(cad.rota); }
+          var tagSel = el('tag_select');
+          if (tagSel) {
+            tagSel.value = cad.tagCadastro;
+            if (tagSel.value === cad.tagCadastro && typeof handleTagSelection === 'function') handleTagSelection(cad.tagCadastro);
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) { console.warn('Abrir equipamento na coleta falhou:', e); alert('Não consegui abrir o equipamento na coleta. Selecione a rota ' + cad.rota + ' e a TAG ' + cad.tagCadastro + ' manualmente.'); }
+      };
+      window.vincularOrdemCadastro = function (id) {
+        var o = ordens.find(function (x) { return x.id === id && !x.excluida; });
+        if (!o) return;
+        var cad = buscarCadastroTag(o.tag, o.fabrica);
+        if (!cad) { alert('TAG ' + o.tag + ' sem cadastro no app. Corrija a TAG em Editar ou cadastre o equipamento na rota primeiro; nada foi criado automaticamente.'); editarOrdem(id); return; }
+        var atualizado = Object.assign({}, o, camposVinculo(cad), {
+          tag: cad.tagCadastro,
+          fabrica: cad.fabrica || o.fabrica,
+          rota: cad.rota || o.rota || 'Sem rota definida',
+          atualizadoEm: Date.now()
+        });
+        ordens = mesclarOrdens(ordens, [atualizado]);
+        persistirLocal(); enviarNuvem(atualizado); renderOrdensLista();
+        alert('Ordem ' + o.ordem + ' vinculada ao cadastro: ' + cad.tagCadastro + (cad.equipamento ? ' — ' + cad.equipamento : '') + (cad.rota ? ' (' + cad.rota + ')' : '') + '.');
+      };
+
       function preencherSelect(sel, valores, manter, rotuloTodas) {
         if (!sel) return;
         var anterior = manter != null ? manter : sel.value;
@@ -6491,7 +6699,7 @@
         var busca = (el('ord-filtro-busca') ? el('ord-filtro-busca').value : '').trim().toLowerCase();
         var vis = base.filter(function (o) {
           if (fStatus && statusInfo(o.status).valor !== fStatus) return false;
-          if (busca && [o.ordem, o.tag, o.falha, o.devolutiva].join(' ').toLowerCase().indexOf(busca) < 0) return false;
+          if (busca && [o.ordem, o.tag, o.falha, o.devolutiva, o.equipamento, o.setor, o.area, o.vinculoTag].join(' ').toLowerCase().indexOf(busca) < 0) return false;
           return true;
         });
         vis.sort(function (a, b) {
@@ -6522,6 +6730,19 @@
             }).join('');
             var sev = o.severidade ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-800 text-slate-300 border-slate-600">' + esc(o.severidade) + '</span>' : '';
             var abertura = o.abertura ? o.abertura.split('-').reverse().join('/') : '—';
+            var cad = cadastroDaOrdem(o);
+            var vinculoHtml;
+            if (cad) {
+              var detalhes = [cad.equipamento, cad.composicao, cad.setor, cad.area, cad.sap_number ? 'SAP ' + cad.sap_number : ''].filter(Boolean).join(' · ');
+              vinculoHtml = '<div class="flex items-center gap-3 bg-slate-950/60 border border-sky-500/25 rounded-xl px-3 py-2">' +
+                (cad.foto ? '<img src="' + esc(cad.foto) + '" alt="Foto do equipamento" class="w-14 h-14 object-cover rounded-lg border border-slate-700 shrink-0">' : '') +
+                '<div class="min-w-0"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-500/15 text-sky-300 border-sky-500/40">🔗 vinculada ao cadastro</span>' +
+                '<p class="text-xs text-slate-200 mt-1"><b>' + esc(cad.tagCadastro) + '</b>' + (detalhes ? ' · ' + esc(detalhes) : '') + '</p>' +
+                '<p class="text-[11px] text-slate-500">' + esc(cad.fabrica || o.fabrica || '') + (cad.rota ? ' · ' + esc(cad.rota) : ' · rota manual') + '</p></div></div>';
+            } else {
+              vinculoHtml = '<div class="bg-amber-500/10 border border-amber-500/40 rounded-xl px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-500/15 text-amber-300 border-amber-500/40">TAG sem cadastro — preenchimento manual</span>' +
+                '<p class="text-[11px] text-slate-400 mt-1">Nenhum equipamento foi criado automaticamente. Corrija a TAG em Editar ou cadastre o equipamento na rota e toque em Vincular.</p></div>';
+            }
             return '<div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-xl space-y-2.5">' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 '<span class="font-mono font-bold text-white text-sm">OS ' + esc(o.ordem) + '</span>' +
@@ -6529,10 +6750,13 @@
                 '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ' + ORD_CORES[st.cor].badge + '">' + esc(st.valor) + '</span>' +
                 '<span class="text-[10.5px] text-slate-500 font-mono ml-auto">aberta em ' + esc(abertura) + '</span>' +
               '</div>' +
-              (o.falha ? '<p class="text-xs text-slate-300"><span class="text-slate-500 font-mono text-[10px] uppercase">Falha:</span> ' + esc(o.falha) + '</p>' : '') +
+              vinculoHtml +
+              (o.falha ? '<p class="text-xs text-slate-300"><span class="text-slate-500 font-mono text-[10px] uppercase">Descritivo da OS:</span> ' + esc(o.falha) + '</p>' : '') +
               (o.devolutiva ? '<p class="text-xs text-slate-300"><span class="text-slate-500 font-mono text-[10px] uppercase">Devolutiva:</span> ' + esc(o.devolutiva) + '</p>' : '<p class="text-xs text-slate-600 italic">Sem devolutiva registrada.</p>') +
               '<div class="flex flex-wrap gap-1.5 pt-1">' + botoes + '</div>' +
               '<div class="flex gap-2 pt-1">' +
+                (cad && cad.rota ? '<button type="button" onclick="abrirEquipamentoColeta(\'' + o.id + '\')" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-sky-500/40"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>Abrir na coleta</button>' : '') +
+                (!cad ? '<button type="button" onclick="vincularOrdemCadastro(\'' + o.id + '\')" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-sky-500/40"><i class="fa-solid fa-link mr-1"></i>Vincular TAG ao cadastro</button>' : '') +
                 '<button type="button" onclick="editarOrdem(\'' + o.id + '\')" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-slate-700"><i class="fa-solid fa-pen mr-1"></i>Editar</button>' +
                 '<button type="button" onclick="excluirOrdem(\'' + o.id + '\')" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold px-3 py-1.5 rounded-lg text-[11px] border border-rose-500/40"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>' +
               '</div></div>';
@@ -6582,9 +6806,30 @@
         ordFormStatus = ORD_STATUS[0].valor;
         if (el('ord-form-titulo')) el('ord-form-titulo').innerHTML = '<i class="fa-solid fa-plus-circle mr-2 text-sm"></i> Cadastrar ordem';
         if (el('ord-form-cancelar')) el('ord-form-cancelar').classList.add('hidden');
+        if (el('ord-form-vinculo-info')) el('ord-form-vinculo-info').textContent = '';
         renderFormStatus();
       }
       window.cancelarEdicaoOrdem = function () { limparFormulario(); };
+      function mostrarVinculoFormulario(cad, tagDigitada) {
+        var info = el('ord-form-vinculo-info');
+        if (!info) return;
+        info.textContent = cad
+          ? '🔗 Vinculada ao cadastro: ' + cad.tagCadastro + (cad.equipamento ? ' — ' + cad.equipamento : '') + (cad.rota ? ' · ' + cad.rota : '') + (cad.setor || cad.area ? ' · ' + [cad.setor, cad.area].filter(Boolean).join('/') : '')
+          : 'TAG ' + (tagDigitada || '') + ' sem cadastro — preenchimento manual (nenhum equipamento é criado automaticamente).';
+      }
+      window.vincularTagFormulario = function () {
+        var tag = el('ord-form-tag').value.trim();
+        if (!tag) { alert('Informe a TAG para vincular ao cadastro.'); return null; }
+        var cad = buscarCadastroTag(tag, el('ord-form-fabrica') ? el('ord-form-fabrica').value : '');
+        if (cad) {
+          el('ord-form-tag').value = cad.tagCadastro;
+          if (cad.fabrica) preencherSelect(el('ord-form-fabrica'), fabricas(), cad.fabrica, null);
+          preencherSelect(el('ord-form-rota'), rotasDaFabrica(el('ord-form-fabrica').value), cad.rota || el('ord-form-rota').value, null);
+          atualizarOrdTagList();
+        }
+        mostrarVinculoFormulario(cad, tag);
+        return cad;
+      };
 
       window.salvarOrdem = async function () {
         var ordemNum = el('ord-form-ordem').value.trim();
@@ -6599,12 +6844,13 @@
           if (!ok) { el('ord-form-devolutiva').focus(); return; }
         }
         var existente = ordEditandoId ? ordens.find(function (o) { return o.id === ordEditandoId; }) : null;
-        var registro = {
+        var cadSalvar = buscarCadastroTag(tag, el('ord-form-fabrica').value);
+        var registro = Object.assign({}, existente || {}, camposVinculo(cadSalvar), {
           id: existente ? existente.id : novoId(),
           ordem: ordemNum,
-          fabrica: el('ord-form-fabrica').value,
-          rota: el('ord-form-rota').value,
-          tag: tag,
+          fabrica: (cadSalvar && cadSalvar.fabrica) || el('ord-form-fabrica').value,
+          rota: (cadSalvar && cadSalvar.rota) || el('ord-form-rota').value || 'Sem rota definida',
+          tag: cadSalvar ? cadSalvar.tagCadastro : tag,
           abertura: el('ord-form-abertura').value || '',
           falha: el('ord-form-falha').value.trim(),
           severidade: el('ord-form-severidade').value || '',
@@ -6613,7 +6859,7 @@
           origem: existente ? (existente.origem || 'manual') : 'manual',
           excluida: false,
           atualizadoEm: Date.now()
-        };
+        });
         ordens = mesclarOrdens(ordens, [registro]);
         persistirLocal();
         enviarNuvem(registro);
@@ -6636,6 +6882,7 @@
         el('ord-form-devolutiva').value = o.devolutiva || '';
         ordFormStatus = statusInfo(o.status).valor;
         atualizarOrdTagList();
+        mostrarVinculoFormulario(cadastroDaOrdem(o), o.tag);
         renderFormStatus();
         if (el('ord-form-titulo')) el('ord-form-titulo').innerHTML = '<i class="fa-solid fa-pen mr-2 text-sm"></i> Editando ordem ' + esc(o.ordem);
         if (el('ord-form-cancelar')) el('ord-form-cancelar').classList.remove('hidden');
@@ -6675,7 +6922,80 @@
       };
 
 
-      // ===== Importação de ordens por planilha Excel/CSV (v6.0) =====
+      // ===== Exclusão de ordens em lote por rota/fábrica (v6.2) =====
+      var ordLotePendentes = [];
+      window.prepararExclusaoOrdensLote = function () {
+        var fab = el('ord-filtro-fabrica') ? el('ord-filtro-fabrica').value : '';
+        var rota = el('ord-filtro-rota') ? el('ord-filtro-rota').value : '';
+        var box = el('ord-excluir-lote-preview');
+        if (!box) return;
+        if (!fab && !rota) {
+          alert('Escolha primeiro a Fábrica e/ou a Rota nos filtros acima para definir quais ordens serão excluídas em lote.');
+          return;
+        }
+        ordLotePendentes = ordens.filter(function (o) {
+          return !o.excluida && (!fab || o.fabrica === fab) && (!rota || o.rota === rota);
+        }).sort(function (a, b) {
+          return String(a.fabrica).localeCompare(String(b.fabrica)) ||
+                 String(a.rota).localeCompare(String(b.rota)) ||
+                 String(a.ordem).localeCompare(String(b.ordem));
+        });
+        var escopo = fab && rota ? 'da rota ' + rota + ' (' + fab + ')'
+                   : fab ? 'da fábrica ' + fab + ' (todas as rotas)'
+                   : 'da rota ' + rota + ' (em todas as fábricas onde ela existir)';
+        box.classList.remove('hidden');
+        if (!ordLotePendentes.length) {
+          box.innerHTML = '<p class="text-xs text-slate-300">Nenhuma ordem ' + esc(escopo) + ' para excluir.</p>' +
+            '<button type="button" onclick="cancelarExclusaoOrdensLote()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700">Fechar</button>';
+          return;
+        }
+        var linhas = ordLotePendentes.map(function (o) {
+          return '<div class="flex flex-wrap gap-x-2 text-[11px] bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5">' +
+            '<span class="font-mono font-bold text-white">OS ' + esc(o.ordem) + '</span>' +
+            '<span class="font-mono text-sky-300">' + esc(o.tag) + '</span>' +
+            '<span class="text-slate-400">' + esc(o.rota || 'Sem rota definida') + ' · ' + esc(o.fabrica || '—') + '</span>' +
+            '<span class="text-slate-500">' + esc(statusInfo(o.status).valor) + '</span></div>';
+        }).join('');
+        box.innerHTML =
+          '<p class="text-xs text-rose-200"><b>Prévia da exclusão em lote:</b> ' + ordLotePendentes.length +
+          ' ordem(ns) ' + esc(escopo) + ' serão excluídas do acompanhamento em todos os aparelhos. Ordens de outras rotas/fábricas não são afetadas, e reimportar a mesma planilha não traz essas ordens de volta.</p>' +
+          '<div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">' + linhas + '</div>' +
+          '<div class="flex flex-wrap gap-2">' +
+          '<button type="button" onclick="confirmarExclusaoOrdensLote()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition"><i class="fa-solid fa-trash mr-1.5"></i>Confirmar exclusão de ' + ordLotePendentes.length + ' ordem(ns)</button>' +
+          '<button type="button" onclick="cancelarExclusaoOrdensLote()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs border border-slate-700">Cancelar</button>' +
+          '</div>';
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      window.cancelarExclusaoOrdensLote = function () {
+        ordLotePendentes = [];
+        var box = el('ord-excluir-lote-preview');
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+      };
+      window.confirmarExclusaoOrdensLote = async function () {
+        if (!ordLotePendentes.length) return;
+        var qtd = ordLotePendentes.length;
+        var ok = (typeof customConfirm === 'function')
+          ? await customConfirm('Excluir definitivamente as ' + qtd + ' ordem(ns) da prévia? Elas saem do acompanhamento em todos os aparelhos e não voltam por sincronização nem por reimportação da planilha.')
+          : true;
+        if (!ok) return;
+        var base = Date.now();
+        var tombs = ordLotePendentes.map(function (o, i) {
+          return Object.assign({}, o, { excluida: true, atualizadoEm: base + i });
+        });
+        ordens = mesclarOrdens(ordens, tombs);
+        persistirLocal();
+        tombs.forEach(enviarNuvem);
+        if (ordEditandoId && tombs.some(function (t) { return t.id === ordEditandoId; })) limparFormulario();
+        cancelarExclusaoOrdensLote();
+        renderOrdensLista();
+        alert(qtd + ' ordem(ns) excluída(s) em lote.');
+      };
+
+      // ===== Importação de ordens por planilha Excel/CSV (v6.1) =====
+      // Modelo padrão: TAG | OS | Descritivo da OS. A TAG é vinculada ao
+      // cadastro do app (fábrica/rota/equipamento/foto/composição/setor/
+      // área); TAG sem cadastro entra p/ preenchimento manual, sem criar
+      // equipamento. Modelo antigo da v6.0 continua aceito.
       // Alimentação da aba: somente manual ou por planilha. Sem importação
       // de laudos/PDF e sem criação automática ao salvar laudo.
       // Dedupe: OS + TAG normalizados, ignorando rota. TAG com texto junto
@@ -6728,28 +7048,15 @@
         if (/SEM DEVOLUTIVA|ABERTA/.test(t)) return { valor: ORD_STATUS[0].valor, reconhecido: true };
         return { valor: ORD_STATUS[0].valor, reconhecido: false };
       }
-      function rotaDaTagPlanilha(fabrica, tag) {
-        var cod = codigoTag(tag);
-        var mapas = [];
-        if (typeof fabricaTagMap !== 'undefined' && fabricaTagMap[fabrica]) mapas.push(fabricaTagMap[fabrica]);
-        if (typeof defaultTagMap !== 'undefined') mapas.push(defaultTagMap);
-        for (var i = 0; i < mapas.length; i++) {
-          var rotas = Object.keys(mapas[i] || {});
-          for (var j = 0; j < rotas.length; j++) {
-            var tags = mapas[i][rotas[j]] || [];
-            for (var k = 0; k < tags.length; k++) if (codigoTag(tags[k]) === cod) return rotas[j];
-          }
-        }
-        return '';
-      }
       function normalizarCandidatoPlanilha(c) {
         var st = statusOrdemPlanilha(c.status);
-        var fabrica = String(c.fabrica || '').trim() || (typeof currentFabrica !== 'undefined' ? currentFabrica : '');
-        var rota = String(c.rota || '').trim();
-        if (!rota) rota = rotaDaTagPlanilha(fabrica, c.tag);
-        return {
+        var tagDigitada = String(c.tag || '').trim();
+        var cad = buscarCadastroTag(tagDigitada, String(c.fabrica || '').trim() || undefined);
+        var fabrica = (cad && cad.fabrica) || String(c.fabrica || '').trim() || (typeof currentFabrica !== 'undefined' ? currentFabrica : '');
+        var rota = (cad && cad.rota) || String(c.rota || '').trim();
+        return Object.assign({
           ordem: String(c.ordem == null ? '' : c.ordem).trim(),
-          tag: String(c.tag || '').trim(),
+          tag: cad ? cad.tagCadastro : tagDigitada,
           fabrica: fabrica,
           rota: rota || 'Sem rota definida',
           semRota: !rota,
@@ -6758,7 +7065,7 @@
           severidade: severidadeOrdem(c.severidade),
           status: st.valor, statusReconhecido: st.reconhecido,
           devolutiva: String(c.devolutiva || '').trim()
-        };
+        }, camposVinculo(cad));
       }
       function classificarPlanilha(candidatos) {
         var vistos = {};
@@ -6776,7 +7083,7 @@
         });
       }
       function gravarItensPlanilha(itens) {
-        var res = { novas: 0, existentes: 0, excluidas: 0, invalidas: 0, duplicadas: 0, semRota: 0 };
+        var res = { novas: 0, existentes: 0, excluidas: 0, invalidas: 0, duplicadas: 0, semRota: 0, semCadastro: 0 };
         (itens || []).forEach(function (item) {
           if (item.classe === 'invalida') { res.invalidas++; return; }
           if (item.classe === 'duplicada') { res.duplicadas++; return; }
@@ -6795,6 +7102,14 @@
             if ((!completado.rota || completado.rota === 'Sem rota definida') && cand.rota && cand.rota !== 'Sem rota definida') {
               completado.rota = cand.rota; mudou = true;
             }
+            // Vínculo com o cadastro: completa/atualiza os dados de exibição
+            // (a ordem reflete o cadastro atual), sem tocar no resto.
+            if (cand.vinculoTag) {
+              ['vinculoTag', 'equipamento', 'composicao', 'setor', 'area', 'sap_number'].forEach(function (k) {
+                if (cand[k] && completado[k] !== cand[k]) { completado[k] = cand[k]; mudou = true; }
+              });
+              if (completado.semCadastro) { completado.semCadastro = false; mudou = true; }
+            }
             // status e devolutiva preenchidos nunca são sobrescritos.
             if (mudou) {
               completado.atualizadoEm = Date.now();
@@ -6807,12 +7122,16 @@
             id: novoId(), ordem: cand.ordem, fabrica: cand.fabrica, rota: cand.rota,
             tag: cand.tag, abertura: cand.abertura || '', falha: cand.falha,
             severidade: cand.severidade, status: cand.status, devolutiva: cand.devolutiva,
+            vinculoTag: cand.vinculoTag || '', equipamento: cand.equipamento || '',
+            composicao: cand.composicao || '', setor: cand.setor || '', area: cand.area || '',
+            sap_number: cand.sap_number || '', semCadastro: !!cand.semCadastro,
             origem: 'planilha', excluida: false, atualizadoEm: Date.now()
           };
           ordens = mesclarOrdens(ordens, [registro]);
           enviarNuvem(registro);
           res.novas++;
           if (cand.semRota) res.semRota++;
+          if (cand.semCadastro) res.semCadastro++;
         });
         persistirLocal();
         renderOrdensLista();
@@ -6943,7 +7262,7 @@
           tag: ['TAG MAQUINA', 'TAG', 'MAQUINA', 'EQUIPAMENTO', 'OBJETO TECNICO', 'TAG EQUIPAMENTO'],
           abertura: ['DATA ABERTURA', 'DATA DE ABERTURA', 'DATA CRIACAO', 'CRIADO EM', 'ABERTURA'],
           severidade: ['SEVERIDADE', 'PRIORIDADE'],
-          falha: ['FALHA', 'DESCRICAO', 'TEXTO BREVE', 'FALHA ENCONTRADA'],
+          falha: ['DESCRITIVO DA OS', 'DESCRITIVO', 'DESCRICAO DA OS', 'FALHA', 'DESCRICAO', 'TEXTO BREVE', 'FALHA ENCONTRADA'],
           status: ['STATUS', 'SITUACAO', 'STATUS DO SISTEMA'],
           devolutiva: ['DEVOLUTIVA', 'O QUE FOI FEITO', 'SERVICO EXECUTADO']
         };
@@ -6960,7 +7279,7 @@
           if (tentativa.ordem != null && tentativa.tag != null) { idxCab = i; mapa = tentativa; break; }
         }
         if (idxCab < 0) {
-          throw new Error('Não reconheci as colunas. Use o modelo padrão com cabeçalho: ordem, fabrica, rota, tag_maquina, data_abertura, severidade, falha, status, devolutiva.');
+          throw new Error('Não reconheci as colunas. Use o modelo padrão com cabeçalho: TAG | OS | Descritivo da OS (o modelo antigo ordem/fabrica/rota/tag_maquina/... também é aceito).');
         }
         return linhas.slice(idxCab + 1).map(function (linha) {
           var c = {};
@@ -6973,10 +7292,11 @@
       function renderPreviaPlanilha(itens, nomeArquivo) {
         var box = el('ord-import-preview');
         if (!box) return;
-        var cont = { nova: 0, existente: 0, excluida: 0, invalida: 0, duplicada: 0, semRota: 0, statusDesconhecido: 0 };
+        var cont = { nova: 0, existente: 0, excluida: 0, invalida: 0, duplicada: 0, semRota: 0, semCadastro: 0, statusDesconhecido: 0 };
         itens.forEach(function (it) {
           cont[it.classe]++;
           if (it.classe === 'nova' && it.cand.semRota) cont.semRota++;
+          if (it.classe === 'nova' && it.cand.semCadastro) cont.semCadastro++;
           if (!it.cand.statusReconhecido) cont.statusDesconhecido++;
         });
         var selo = {
@@ -6992,6 +7312,9 @@
           return '<label class="flex items-start gap-2.5 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 text-xs ' + (marcavel ? 'cursor-pointer' : 'opacity-60') + '">' +
             '<input type="checkbox" class="ord-planilha-check mt-0.5 accent-sky-500" data-idx="' + idx + '" ' + (marcavel ? 'checked' : 'disabled') + '>' +
             '<span class="flex-1 min-w-0"><span class="font-mono font-bold text-white">OS ' + esc(it.cand.ordem || '—') + '</span> · <span class="font-mono text-sky-300">' + esc(it.cand.tag || '—') + '</span> · ' + esc(it.cand.rota) + onde +
+            (it.cand.semCadastro
+              ? '<span class="block text-[11px] font-bold text-amber-300 mt-0.5">TAG sem cadastro — preenchimento manual</span>'
+              : '<span class="block text-[11px] text-sky-300 mt-0.5">🔗 vinculada ao cadastro' + (it.cand.equipamento ? ': ' + esc(it.cand.equipamento) : '') + (it.cand.setor || it.cand.area ? ' · ' + esc([it.cand.setor, it.cand.area].filter(Boolean).join('/')) : '') + '</span>') +
             (it.cand.falha ? '<span class="block text-slate-400 mt-0.5">' + esc(it.cand.falha) + '</span>' : '') +
             '<span class="block text-[10.5px] text-slate-500 mt-0.5">' + esc(it.cand.status) + (it.cand.severidade ? ' · ' + esc(it.cand.severidade) : '') + (it.cand.abertura ? ' · abertura ' + esc(it.cand.abertura.split('-').reverse().join('/')) : ' · sem data de abertura') + '</span></span>' +
             selo[it.classe] + '</label>';
@@ -6999,7 +7322,7 @@
         box.innerHTML =
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
             '<h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider font-mono">Prévia da importação — ' + esc(nomeArquivo || 'planilha') + '</h4>' +
-            '<span class="text-[11px] text-slate-400">' + itens.length + ' linha(s): <b class="text-emerald-300">' + cont.nova + ' nova(s)</b> · <b class="text-sky-300">' + cont.existente + ' já existe(m)</b> · ' + cont.excluida + ' excluída(s) antes · ' + cont.duplicada + ' duplicada(s) · ' + cont.invalida + ' inválida(s)' + (cont.semRota ? ' · <b class="text-amber-300">' + cont.semRota + ' sem rota</b>' : '') + '</span>' +
+            '<span class="text-[11px] text-slate-400">' + itens.length + ' linha(s): <b class="text-emerald-300">' + cont.nova + ' nova(s)</b> · <b class="text-sky-300">' + cont.existente + ' já existe(m)</b> · ' + cont.excluida + ' excluída(s) antes · ' + cont.duplicada + ' duplicada(s) · ' + cont.invalida + ' inválida(s)' + (cont.semCadastro ? ' · <b class="text-amber-300">' + cont.semCadastro + ' TAG sem cadastro (manual)</b>' : '') + (cont.semRota ? ' · <b class="text-amber-300">' + cont.semRota + ' sem rota</b>' : '') + '</span>' +
           '</div>' +
           '<p class="text-[11px] text-slate-500">Confira e desmarque o que não quiser. Nada é gravado antes de confirmar. Existente só completa campo vazio; status e devolutiva nunca são sobrescritos.' +
           (cont.statusDesconhecido ? ' <b class="text-amber-300">' + cont.statusDesconhecido + ' status não reconhecido(s)</b> entram como “Aberta sem devolutiva”.' : '') + '</p>' +
@@ -7027,7 +7350,7 @@
         var res = gravarItensPlanilha(selecionados);
         cancelarImportacaoPlanilha();
         alert('Importação da planilha concluída:\n\n' +
-          '• ' + res.novas + ' ordem(ns) nova(s) entrou(aram)' + (res.semRota ? ' (' + res.semRota + ' sem rota definida, corrija no Editar)' : '') + '\n' +
+          '• ' + res.novas + ' ordem(ns) nova(s) entrou(aram)' + (res.semCadastro ? ' (' + res.semCadastro + ' com TAG sem cadastro, p/ preenchimento manual)' : '') + (res.semRota ? ' (' + res.semRota + ' sem rota definida, corrija no Editar)' : '') + '\n' +
           '• ' + res.existentes + ' já existia(m) (nada foi sobrescrito)\n' +
           '• ' + res.excluidas + ' excluída(s) anteriormente (não recriada(s))');
       };
@@ -7073,6 +7396,8 @@
         classificarPlanilha: classificarPlanilha, gravarItensPlanilha: gravarItensPlanilha,
         linhasParaCandidatos: linhasParaCandidatos, parseTextoPlanilha: parseTextoPlanilha,
         parseXlsxPlanilha: parseXlsxPlanilha, codigoTag: codigoTag, chaveOrdem: chaveOrdem,
+        buscarCadastroTag: buscarCadastroTag, cadastroDaOrdem: cadastroDaOrdem,
+        normalizarCandidatoPlanilha: normalizarCandidatoPlanilha,
         getOrdens: function () { return ordens; }, setOrdens: function (v) { ordens = v; } };
     })();
   </script>
