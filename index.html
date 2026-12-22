@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v6.2</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.3: recriar/importar rota excluída limpa tombstone legado; v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v6.3</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -2191,6 +2191,17 @@
             const [rota, tag, composicao, equipamento, sapNumber, setor, area] = cols;
             if (!defaultRotas.includes(rota)) defaultRotas.push(rota);
             deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, rota));
+            // v6.3: importar equipamentos recria a rota explicitamente; limpa
+            // também tombstone legado sem fábrica, preservando exclusão em
+            // outra fábrica que já tenha rota homônima cadastrada.
+            if (deletedRotas.includes(rota)) {
+              deletedRotas = deletedRotas.filter(r => r !== rota);
+              Object.keys(fabricaRotasMap || {}).forEach(fab => {
+                if (fab !== currentFabrica && (fabricaRotasMap[fab] || []).includes(rota)) {
+                  deletedRotas.push(rotaTombKey(fab, rota));
+                }
+              });
+            }
             if (!defaultTagMap[rota]) defaultTagMap[rota] = [];
             const cleanTag = tag.toUpperCase();
             if (!defaultTagMap[rota].includes(cleanTag)) defaultTagMap[rota].push(cleanTag);
