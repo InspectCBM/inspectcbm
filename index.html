@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v7.0: regra dura anti-duplicação (nenhum caminho automático duplica tag; cadastro/importação de tag existente exige confirmação mostrando onde ela está; apagar duplicada nunca apaga foto/informação da outra) e laudo compactado p/ caber no limite da nuvem, com reenvio do laudo que ficou só local; v6.9: recuperar fotos do histórico em Gerenciar Tags (só tag sem foto da rota selecionada, com prévia, sem sobrescrever foto existente); v6.8: apagar tag manualmente nunca apaga o cadastro/foto se ela existe em outra rota ou fábrica (remove só da rota atual, com tombstone); v6.7: laudo salva só as tags das rotas selecionadas, recuperação pelo histórico nunca copia tag que já tem rota dona em outra fábrica/rota e limpar duplicadas enxerga outras fábricas; v6.6: ordem dos equipamentos propaga entre aparelhos e aviso honesto se a nuvem não salvar; v6.5: reordenar equipamentos da rota; v6.4: transferir rota entre fábricas; v6.3: recriar/importar rota excluída limpa tombstone legado; v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v7.0</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v8.1: importação de proposta CSV na migração (só preenche seletores, não grava). v8.0: cadastro único por tag com fábrica/rota dona e ordem; lista da rota é derivada do cadastro, config não cria/move/apaga tag, sem recuperação automática nem limpar duplicadas; migração guiada com backup e escolha da rota dona. Mantém laudo compacto/reenvio da v7.0 e recuperação de fotos da v6.9">v8.1</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -1126,9 +1126,33 @@
       </div>
       <div class="flex flex-wrap justify-between pt-2 gap-2">
         <button onclick="recuperarFotosDoHistorico()" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs border border-emerald-500/40"><i class="fa-solid fa-camera-rotate mr-1"></i>Recuperar fotos do histórico</button>
-        <button onclick="limparDuplicadasDaRota()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold px-3 py-2 rounded-xl text-xs border border-rose-500/40">Limpar duplicadas de outras rotas</button>
+        <button onclick="abrirMigracaoV8(true)" class="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 font-semibold px-3 py-2 rounded-xl text-xs border border-sky-500/40">Migração v8 / rota dona</button>
         <button onclick="closeTagsModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700">Concluído</button>
       </div>
+    </div>
+  </div>
+
+
+  <div id="modal-migracao-v8" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-3xl w-full space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <h3 class="text-sm font-bold text-amber-400 uppercase tracking-widest font-mono">Migração v8.1 — rota dona de cada tag</h3>
+      <p class="text-xs text-slate-300">Na v8.1 cada tag existe <b>uma vez</b>, num cadastro único com fábrica e rota dona. A lista de equipamentos da rota passa a ser derivada desse cadastro. Nada é migrado sozinho: exporte o backup, confira o inventário, escolha a rota dona das duplicadas (ou deixe sem rota) e só então confirme. Foto e informação não são apagadas.</p>
+      <div id="migracao-v8-resumo" class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-3 whitespace-pre-wrap"></div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="exportarBackupMigracaoV8()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-2 rounded-xl text-xs">1. Exportar backup JSON</button>
+        <button onclick="atualizarPreviaMigracaoV8()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-2 rounded-xl text-xs border border-slate-700">Atualizar prévia</button>
+        <button onclick="document.getElementById('migracao-v8-proposta-arquivo').click()" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-2 rounded-xl text-xs">Importar proposta CSV</button>
+        <input type="file" id="migracao-v8-proposta-arquivo" accept=".csv,text/csv" class="hidden" onchange="importarPropostaMigracaoV81(event)">
+      </div>
+      <div id="migracao-v8-proposta-resultado" class="hidden text-xs text-slate-200 bg-slate-950 border border-sky-500/40 rounded-xl p-3 whitespace-pre-wrap"></div>
+      <div id="migracao-v8-lista" class="space-y-2 text-xs"></div>
+      <div id="migracao-v8-previa" class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-3 whitespace-pre-wrap"></div>
+      <label class="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" id="migracao-v8-confirmo" class="mt-0.5"> Conferi o inventário e a prévia. Pode gravar a rota dona escolhida no cadastro único de cada tag.</label>
+      <div class="flex flex-wrap justify-between gap-2 pt-1">
+        <button onclick="fecharMigracaoV8()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700">Depois (não coletar ainda)</button>
+        <button id="migracao-v8-aplicar" onclick="aplicarMigracaoV8()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">2. Gravar migração</button>
+      </div>
+      <div id="migracao-v8-resultado" class="text-xs whitespace-pre-wrap"></div>
     </div>
   </div>
 
@@ -1288,18 +1312,12 @@
       return (rotas || []).filter(r => r && !isDeletedRota(fab, r));
     }
     let deletedTags = [];
-    let deletedRouteTags = []; // 'fabrica|rota|tag' removidas só daquela rota
-    let duplicadasAutorizadas = []; // v7.0: 'fabrica|rota|tag' que o usuário confirmou explicitamente cadastrar mesmo já existindo em outra rota/fábrica
     let deletedFabricas = [];
     let deletedInspetores = [];
     let cloudConfigLoaded = false;
 
     let defaultRotas = ["Central de pó", "Sopradores Massas", "Extrusoras"];
-    let defaultTagMap = { 
-      "Central de pó": ["FM7011", "EX7002"],
-      "Sopradores Massas": ["SP8001"],
-      "Extrusoras": ["EXT101"]
-    };
+    let defaultTagMap = {}; // v8.0: derivado do cadastro único, nunca fonte
     let defaultInspetores = ["TÉCNICO RESPONSÁVEL", "CARLOS SILVA"];
     let cloudLaudos = [];
     let cloudPreLaudos = [];
@@ -1307,6 +1325,411 @@
     let currentPhotoBase64 = "";
     let cloudRecords = [];
     let cloudTagRegistry = {};   
+
+    // ===== v8.0 MODELO NOVO (raiz da mistura de rotas) =====
+    // Cada tag existe UMA vez em inspectcbm_tags/<tag normalizada>, com
+    // fabrica, rota e ordem da rota dona. fabricaTagMap/defaultTagMap são
+    // apenas visão derivada em memória p/ as telas existentes: nunca são
+    // gravados como ocorrência nem mesclados entre aparelhos.
+    let legacyConfigV8 = null;      // config antiga, só p/ inventário da migração
+    let migracaoV8Estado = null;    // {concluida, data, versao} vindo da config
+    let tagsCloudLoadedV8 = false;
+    let migracaoV8BackupExportado = false;
+    let migracaoV8Inventario = null;
+    let migracaoV8JaMostrada = false;
+    function regKeyV8(tag) { return String(tag || '').trim().toUpperCase().replace(/\//g, '_'); }
+    function regGetV8(tag) { return (cloudTagRegistry || {})[regKeyV8(tag)] || null; }
+    function donoDaTagV8(tag) {
+      const r = regGetV8(tag);
+      if (!r || !r.fabrica || !r.rota) return null;
+      return { fabrica: r.fabrica, rota: r.rota };
+    }
+    // [v8-puro-inicio]
+    function derivarMapasV8(registry, rotasPorFabrica) {
+      const out = {};
+      Object.keys(rotasPorFabrica || {}).forEach(fab => {
+        out[fab] = {};
+        (rotasPorFabrica[fab] || []).forEach(rota => { out[fab][rota] = []; });
+      });
+      const itens = Object.keys(registry || {}).map(id => ({ id, reg: registry[id] || {} }))
+        .filter(x => x.reg.fabrica && x.reg.rota && out[x.reg.fabrica] && out[x.reg.fabrica][x.reg.rota]);
+      itens.sort((a, b) => (Number(a.reg.ordem) || 0) - (Number(b.reg.ordem) || 0) ||
+        String(a.reg.tag || a.id).localeCompare(String(b.reg.tag || b.id)));
+      itens.forEach(x => out[x.reg.fabrica][x.reg.rota].push(x.reg.tag || x.id));
+      return out;
+    }
+    function inventarioMigracaoV8(legacyTagMap, registry) {
+      const norm = t => String(t || '').trim().toUpperCase().replace(/\//g, '_');
+      const porTag = {};
+      const garante = (tag) => {
+        const n = norm(tag);
+        if (!porTag[n]) porTag[n] = { tag: String(tag || '').trim().toUpperCase(), norm: n, lugares: [], temCadastro: false, donoAtual: null };
+        return porTag[n];
+      };
+      Object.keys(legacyTagMap || {}).forEach(fab => Object.keys(legacyTagMap[fab] || {}).forEach(rota => {
+        ((legacyTagMap[fab] || {})[rota] || []).forEach((tag, idx) => {
+          if (!tag) return;
+          const it = garante(tag);
+          if (!it.lugares.some(l => l.fabrica === fab && l.rota === rota)) it.lugares.push({ fabrica: fab, rota, ordemLegada: idx });
+        });
+      }));
+      Object.keys(registry || {}).forEach(id => {
+        const reg = registry[id] || {};
+        const it = garante(reg.tag || id);
+        it.temCadastro = true;
+        if (reg.fabrica && reg.rota) {
+          it.donoAtual = { fabrica: reg.fabrica, rota: reg.rota };
+          if (!it.lugares.some(l => l.fabrica === reg.fabrica && l.rota === reg.rota)) {
+            it.lugares.push({ fabrica: reg.fabrica, rota: reg.rota, ordemLegada: Number(reg.ordem) || 0 });
+          }
+        }
+      });
+      const itens = Object.values(porTag).sort((a, b) => a.tag.localeCompare(b.tag));
+      return {
+        itens,
+        duplicadas: itens.filter(i => i.lugares.length > 1),
+        semCadastro: itens.filter(i => !i.temCadastro),
+        semRota: itens.filter(i => i.temCadastro && !i.donoAtual && i.lugares.length === 0),
+        totalOcorrenciasLegadas: itens.reduce((s, i) => s + i.lugares.length, 0)
+      };
+    }
+    function contagensPorRotaV8(pares) {
+      const c = {};
+      (pares || []).forEach(p => {
+        const k = p && p.fabrica && p.rota ? p.fabrica + ' / ' + p.rota : '(sem rota definida)';
+        c[k] = (c[k] || 0) + 1;
+      });
+      return c;
+    }
+
+    // ===== v8.1: importar proposta CSV na migração (só preenche seletores) =====
+    function parseCsvPropostaV81(texto) {
+      const src = String(texto || '').replace(/^\uFEFF/, '');
+      const linhasBrutas = [];
+      let campo = '', linha = [], aspas = false;
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (aspas) {
+          if (ch === '"') { if (src[i + 1] === '"') { campo += '"'; i++; } else aspas = false; }
+          else campo += ch;
+        } else if (ch === '"') aspas = true;
+        else if (ch === ';') { linha.push(campo); campo = ''; }
+        else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && src[i + 1] === '\n') i++;
+          linha.push(campo); campo = '';
+          if (linha.some(c => String(c).trim() !== '')) linhasBrutas.push(linha);
+          linha = [];
+        } else campo += ch;
+      }
+      linha.push(campo);
+      if (linha.some(c => String(c).trim() !== '')) linhasBrutas.push(linha);
+      if (!linhasBrutas.length) return { linhas: [], erros: ['CSV vazio.'] };
+      const normCab = h => String(h || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const cab = linhasBrutas[0].map(normCab);
+      const idx = (nomes) => { for (const n of nomes) { const i = cab.indexOf(n); if (i >= 0) return i; } return -1; };
+      const iTag = idx(['tag']);
+      const iFab = idx(['fabrica_proposta', 'fabrica_dona', 'fabrica']);
+      const iRota = idx(['rota_proposta', 'rota_dona', 'rota']);
+      const iConf = idx(['confianca']);
+      const erros = [];
+      if (iTag < 0) erros.push('Coluna tag não encontrada no cabeçalho.');
+      if (iFab < 0) erros.push('Coluna fabrica_proposta não encontrada no cabeçalho.');
+      if (iRota < 0) erros.push('Coluna rota_proposta não encontrada no cabeçalho.');
+      if (erros.length) return { linhas: [], erros };
+      const linhas = linhasBrutas.slice(1).map((cols, i) => ({
+        linha: i + 2,
+        tag: String(cols[iTag] || '').trim(),
+        fabrica: String(cols[iFab] || '').trim(),
+        rota: String(cols[iRota] || '').trim(),
+        confianca: iConf >= 0 ? String(cols[iConf] || '').trim() : ''
+      }));
+      return { linhas, erros };
+    }
+    function aplicarPropostaV81(linhasCsv, inventario, rotasValidas, escolhasAtuais) {
+      const norm = t => String(t || '').trim().toUpperCase().replace(/\//g, '_');
+      const semRotaTxt = v => ['', '(SEM ROTA)', 'SEM ROTA', '(SEM ROTA DEFINIDA)', 'SEM ROTA DEFINIDA'].includes(String(v || '').trim().toUpperCase());
+      const invMap = {};
+      ((inventario && inventario.itens) || []).forEach(i => { invMap[i.norm || norm(i.tag)] = i; });
+      const validas = new Set((rotasValidas || []).map(r => r.fabrica + '|' + r.rota));
+      const escolhas = { ...(escolhasAtuais || {}) };
+      const aplicadas = [], divergencias = [], vistas = new Set();
+      (linhasCsv || []).forEach(l => {
+        const tag = String(l.tag || '').trim();
+        const n = norm(tag);
+        if (!tag) { divergencias.push(`Linha ${l.linha}: sem tag.`); return; }
+        if (vistas.has(n)) { divergencias.push(`Linha ${l.linha}: tag ${tag} repetida no CSV (mantida a primeira ocorrência).`); return; }
+        vistas.add(n);
+        if (!invMap[n]) { divergencias.push(`Linha ${l.linha}: tag ${tag} fora do inventário atual (ignorada).`); return; }
+        const fab = String(l.fabrica || '').trim(), rota = String(l.rota || '').trim();
+        let escolha;
+        if (semRotaTxt(fab) && semRotaTxt(rota)) escolha = '';
+        else if (!fab || !rota || semRotaTxt(fab) || semRotaTxt(rota)) {
+          divergencias.push(`Linha ${l.linha}: tag ${tag} com fábrica/rota incompleta ("${fab}" / "${rota}").`); return;
+        } else if (!validas.has(fab + '|' + rota)) {
+          divergencias.push(`Linha ${l.linha}: tag ${tag} para fábrica/rota inexistente ou divergente: ${fab} / ${rota}.`); return;
+        } else escolha = fab + '|' + rota;
+        escolhas[n] = escolha;
+        aplicadas.push({ tag, norm: n, escolha, confianca: l.confianca || '' });
+      });
+      const foraCsv = ((inventario && inventario.itens) || []).filter(i => !vistas.has(i.norm || norm(i.tag)));
+      const pares = ((inventario && inventario.itens) || []).map(i => {
+        const e = escolhas[i.norm || norm(i.tag)] || '';
+        const [fabrica, rota] = e ? e.split('|') : ['', ''];
+        return { fabrica, rota };
+      });
+      return { escolhas, aplicadas, divergencias, foraCsv, contagens: contagensPorRotaV8(pares) };
+    }
+    // [v8-puro-fim]
+    function reconstruirMapasDerivadosV8() {
+      fabricaTagMap = derivarMapasV8(cloudTagRegistry, fabricaRotasMap);
+      if (!fabricaRotasMap[currentFabrica]) fabricaRotasMap[currentFabrica] = defaultRotas || [];
+      defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
+      defaultTagMap = fabricaTagMap[currentFabrica] || {};
+      defaultRotas.forEach(r => { if (!defaultTagMap[r]) defaultTagMap[r] = []; });
+      return fabricaTagMap;
+    }
+    async function gravarTagsEmLoteV8(escritas) {
+      // escritas: [{tag, dados}] merge no cadastro único; relatório parcial honesto.
+      let ok = 0; const falhas = [];
+      for (let i = 0; i < escritas.length; i += 400) {
+        const lote = escritas.slice(i, i + 400);
+        try {
+          const batch = db.batch();
+          lote.forEach(e => batch.set(db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)), e.dados, { merge: true }));
+          await batch.commit();
+          lote.forEach(e => {
+            const k = regKeyV8(e.tag);
+            cloudTagRegistry[k] = { ...(cloudTagRegistry[k] || {}), ...e.dados };
+          });
+          ok += lote.length;
+        } catch (err) {
+          console.error('Falha em lote v8:', err);
+          // tenta um a um p/ salvar o máximo e nomear quem falhou
+          for (const e of lote) {
+            try {
+              await db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)).set(e.dados, { merge: true });
+              const k = regKeyV8(e.tag);
+              cloudTagRegistry[k] = { ...(cloudTagRegistry[k] || {}), ...e.dados };
+              ok++;
+            } catch (e2) { falhas.push(e.tag); }
+          }
+        }
+      }
+      try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch(e) {}
+      reconstruirMapasDerivadosV8();
+      return { ok, falhas };
+    }
+    function sugestaoDonoV8(tag) {
+      const alvo = regKeyV8(tag); const votos = {};
+      const vota = (fab, rota) => { if (fab && rota) { const k = fab + '|' + rota; votos[k] = (votos[k] || 0) + 1; } };
+      (cloudRecords || []).forEach(r => { if (regKeyV8(r.baseTag || r.tag) === alvo) vota(r.fabrica || 'Planta Curitiba', r.rota); });
+      (cloudLaudos || []).forEach(l => {
+        const fab = (l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba';
+        ((l.snapshot && l.snapshot.equipamentos) || []).forEach(eq => {
+          if (regKeyV8(eq.baseTag || eq.tag) === alvo) vota(fab, eq.rota);
+        });
+      });
+      const top = Object.entries(votos).sort((a, b) => b[1] - a[1])[0];
+      if (!top) return null;
+      const [fabrica, rota] = top[0].split('|');
+      return { fabrica, rota, votos: top[1] };
+    }
+    function legacyTagMapV8() {
+      const c = legacyConfigV8 || {};
+      if (c.fabricaTagMap && Object.keys(c.fabricaTagMap).length) return c.fabricaTagMap;
+      try {
+        const cache = JSON.parse(localStorage.getItem('inspectcbm_fabrica_tag_map') || 'null');
+        if (cache && Object.keys(cache).length) return cache;
+      } catch(e) {}
+      if (c.tagMap) return { [currentFabrica]: c.tagMap };
+      return {};
+    }
+    function todasRotasV8() {
+      const out = [];
+      availableFabricas.forEach(fab => filtrarRotasVivas(fab, fabricaRotasMap[fab]).forEach(rota => out.push({ fabrica: fab, rota })));
+      return out;
+    }
+    function abrirMigracaoV8(manual) {
+      migracaoV8Inventario = inventarioMigracaoV8(legacyTagMapV8(), cloudTagRegistry);
+      const inv = migracaoV8Inventario;
+      const contAntes = {};
+      inv.itens.forEach(i => i.lugares.forEach(l => { const k = l.fabrica + ' / ' + l.rota; contAntes[k] = (contAntes[k] || 0) + 1; }));
+      const linhasCont = Object.entries(contAntes).sort().map(([k, v]) => `  ${k}: ${v}`).join('\n') || '  (nenhuma ocorrência legada)';
+      document.getElementById('migracao-v8-resumo').textContent =
+        `Tags únicas: ${inv.itens.length} | ocorrências nas listas antigas: ${inv.totalOcorrenciasLegadas}\n` +
+        `Duplicadas em mais de uma rota: ${inv.duplicadas.length} | sem cadastro: ${inv.semCadastro.length} | cadastro sem rota: ${inv.semRota.length}\n` +
+        `Contagem antiga por rota:\n${linhasCont}` +
+        (migracaoV8Estado && migracaoV8Estado.concluida ? `\nMigração já concluída em ${migracaoV8Estado.data || ''} (v${migracaoV8Estado.versao || '8.0'}). Reabrir aqui só confere/ajusta donas; nada é refeito sozinho.` : '');
+      const lista = document.getElementById('migracao-v8-lista');
+      lista.innerHTML = '';
+      const rotas = todasRotasV8();
+      const precisaEscolha = inv.itens; // v8.1: seletor p/ toda tag, proposta CSV preenche todas
+      if (!precisaEscolha.length) {
+        lista.innerHTML = '<div class="text-slate-300">Nenhuma tag no inventário.</div>';
+      }
+      precisaEscolha.forEach(item => {
+        const sug = sugestaoDonoV8(item.tag);
+        const reg = regGetV8(item.tag) || {};
+        const div = document.createElement('div');
+        div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1';
+        const opcoes = [];
+        item.lugares.forEach(l => opcoes.push({ v: l.fabrica + '|' + l.rota, t: l.fabrica + ' / ' + l.rota }));
+        rotas.forEach(r => { const v = r.fabrica + '|' + r.rota; if (!opcoes.some(o => o.v === v)) opcoes.push({ v, t: r.fabrica + ' / ' + r.rota }); });
+        let selecionado = '';
+        try {
+          const salvas = JSON.parse(localStorage.getItem('inspectcbm_migracao_v8_escolhas') || '{}');
+          selecionado = salvas[item.norm] || '';
+        } catch(e) {}
+        if (!selecionado && item.donoAtual) selecionado = item.donoAtual.fabrica + '|' + item.donoAtual.rota;
+        div.innerHTML = `<div class="font-mono text-amber-300 font-bold">${item.tag}${reg.equipamento_nome ? ' - ' + reg.equipamento_nome : ''}</div>` +
+          `<div class="text-slate-400">${item.lugares.length ? 'Aparece em: ' + item.lugares.map(l => l.fabrica + ' / ' + l.rota).join('; ') : 'Não aparece em nenhuma lista antiga.'}${item.temCadastro ? '' : ' Sem cadastro (será criado só com a dona escolhida).'}${reg.photo ? ' Tem foto salva.' : ''}</div>` +
+          (sug ? `<div class="text-sky-300">Sugestão (não é decisão): ${sug.fabrica} / ${sug.rota}, pelo histórico de registros/laudos.</div>` : '') +
+          `<label class="block text-slate-300">Rota dona: <select data-migracao-tag="${item.norm}" class="ml-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">` +
+          `<option value="">(sem rota definida — não apaga foto/informação)</option>` +
+          opcoes.map(o => `<option value="${o.v.replace(/"/g, '&quot;')}"${o.v === selecionado ? ' selected' : ''}>${o.t}</option>`).join('') +
+          `</select></label>`;
+        lista.appendChild(div);
+      });
+      lista.querySelectorAll('select[data-migracao-tag]').forEach(sel => sel.addEventListener('change', atualizarPreviaMigracaoV8));
+      document.getElementById('migracao-v8-resultado').textContent = '';
+      document.getElementById('migracao-v8-confirmo').checked = false;
+      document.getElementById('modal-migracao-v8').classList.remove('hidden');
+      atualizarPreviaMigracaoV8();
+    }
+    function escolhasMigracaoV8() {
+      const inv = migracaoV8Inventario || inventarioMigracaoV8(legacyTagMapV8(), cloudTagRegistry);
+      const selects = {};
+      document.querySelectorAll('select[data-migracao-tag]').forEach(sel => { selects[sel.getAttribute('data-migracao-tag')] = sel.value; });
+      return inv.itens.map(item => {
+        let escolha = selects[item.norm];
+        if (escolha === undefined) {
+          escolha = item.lugares.length === 1 ? item.lugares[0].fabrica + '|' + item.lugares[0].rota : '';
+        }
+        const [fabrica, rota] = escolha ? escolha.split('|') : ['', ''];
+        const lugar = item.lugares.find(l => l.fabrica === fabrica && l.rota === rota);
+        return { item, fabrica, rota, ordem: lugar ? lugar.ordemLegada : 9999 };
+      });
+    }
+    function atualizarPreviaMigracaoV8() {
+      const el = document.getElementById('migracao-v8-previa');
+      if (!el) return;
+      const escolhas = escolhasMigracaoV8();
+      try {
+        const salvas = {};
+        escolhas.forEach(e => { salvas[e.item.norm] = e.fabrica && e.rota ? e.fabrica + '|' + e.rota : ''; });
+        localStorage.setItem('inspectcbm_migracao_v8_escolhas', JSON.stringify(salvas));
+      } catch(e) {}
+      const cont = contagensPorRotaV8(escolhas);
+      el.textContent = 'Prévia depois da migração (uma ocorrência por tag):\n' +
+        Object.entries(cont).sort().map(([k, v]) => `  ${k}: ${v}`).join('\n') +
+        `\nTotal: ${escolhas.length} tag(s) únicas.` +
+        (migracaoV8BackupExportado ? '\nBackup exportado neste aparelho: sim.' : '\nBackup exportado neste aparelho: NÃO — exporte antes de gravar.');
+    }
+    function exportarBackupMigracaoV8() {
+      const backup = {
+        exportadoEm: new Date().toISOString(), versaoApp: '8.1',
+        configAntiga: legacyConfigV8, fabricas: availableFabricas,
+        fabricaRotasMap, listaAntigaDeTags: legacyTagMapV8(),
+        cadastroUnicoTags: cloudTagRegistry,
+        contagens: { tagsUnicas: Object.keys(cloudTagRegistry || {}).length }
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'inspectcbm-backup-antes-migracao-v8-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      migracaoV8BackupExportado = true;
+      atualizarPreviaMigracaoV8();
+    }
+    async function aplicarMigracaoV8() {
+      const resultado = document.getElementById('migracao-v8-resultado');
+      if (!migracaoV8BackupExportado) { resultado.textContent = 'Exporte o backup JSON antes de gravar. Nada foi gravado.'; return; }
+      if (!document.getElementById('migracao-v8-confirmo').checked) { resultado.textContent = 'Marque a confirmação de que conferiu inventário e prévia. Nada foi gravado.'; return; }
+      const escolhas = escolhasMigracaoV8();
+      // ordem sequencial dentro de cada rota, respeitando a ordem legada escolhida
+      const porRota = {};
+      escolhas.forEach(e => { if (e.fabrica && e.rota) { const k = e.fabrica + '|' + e.rota; (porRota[k] = porRota[k] || []).push(e); } });
+      Object.values(porRota).forEach(lista => lista.sort((a, b) => a.ordem - b.ordem || a.item.tag.localeCompare(b.item.tag))
+        .forEach((e, idx) => { e.ordemFinal = idx; }));
+      const escritas = escolhas.map(e => ({
+        tag: e.item.tag,
+        dados: { tag: e.item.tag, fabrica: e.fabrica || '', rota: e.rota || '', ordem: e.ordemFinal != null ? e.ordemFinal : 9999, modeloV8: true, atualizadoEm: new Date().toISOString() }
+      }));
+      resultado.textContent = 'Gravando ' + escritas.length + ' cadastro(s)...';
+      const r = await gravarTagsEmLoteV8(escritas);
+      if (r.falhas.length) {
+        resultado.textContent = `Migração PARCIAL: ${r.ok} tag(s) gravadas, ${r.falhas.length} falharam (${r.falhas.join(', ')}). A migração NÃO foi marcada como concluída. Suas escolhas ficaram salvas neste aparelho; tente de novo fora da rede da planta.`;
+        return;
+      }
+      migracaoV8Estado = { concluida: true, data: new Date().toISOString(), versao: '8.1', totalTags: escritas.length };
+      const configOk = await saveConfigToCloud();
+      reconstruirMapasDerivadosV8();
+      updateFabricaUI(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
+      resultado.textContent = configOk
+        ? `Migração concluída: ${r.ok} tag(s) com rota dona única gravada. Confira as contagens rota a rota nos dois aparelhos antes de voltar a coletar.`
+        : `Tags gravadas (${r.ok}), mas a marca de migração concluída não foi confirmada na config. Não limpe o navegador; abra de novo e confira antes de coletar.`;
+    }
+
+    async function importarPropostaMigracaoV81(event) {
+      const input = event && event.target;
+      const arquivo = input && input.files && input.files[0];
+      const resultado = document.getElementById('migracao-v8-proposta-resultado');
+      const mostra = (txt) => { if (resultado) { resultado.textContent = txt; resultado.classList.remove('hidden'); } };
+      try {
+        if (!arquivo) return;
+        const texto = await arquivo.text();
+        const parsed = parseCsvPropostaV81(texto);
+        if (parsed.erros.length) { mostra('Proposta NÃO importada:\n' + parsed.erros.join('\n') + '\nNada foi alterado nem gravado.'); return; }
+        const inv = migracaoV8Inventario || inventarioMigracaoV8(legacyTagMapV8(), cloudTagRegistry);
+        const antes = contagensPorRotaV8(escolhasMigracaoV8());
+        const atuais = {};
+        escolhasMigracaoV8().forEach(e => { atuais[e.item.norm] = e.fabrica && e.rota ? e.fabrica + '|' + e.rota : ''; });
+        const r = aplicarPropostaV81(parsed.linhas, inv, todasRotasV8(), atuais);
+        // Só preenche seletores na tela. Nenhuma gravação na nuvem/cadastro aqui.
+        r.aplicadas.forEach(a => {
+          const sel = document.querySelector(`select[data-migracao-tag="${a.norm}"]`);
+          if (sel) sel.value = a.escolha;
+        });
+        atualizarPreviaMigracaoV8();
+        const depois = contagensPorRotaV8(escolhasMigracaoV8());
+        const chaves = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].sort();
+        const diff = chaves.filter(k => (antes[k] || 0) !== (depois[k] || 0))
+          .map(k => `  ${k}: ${antes[k] || 0} -> ${depois[k] || 0} (${(depois[k] || 0) - (antes[k] || 0) >= 0 ? '+' : ''}${(depois[k] || 0) - (antes[k] || 0)})`);
+        const conf = {};
+        r.aplicadas.forEach(a => { const c = a.confianca || '(sem confiança)'; conf[c] = (conf[c] || 0) + 1; });
+        mostra(
+          `Proposta importada para os seletores: ${r.aplicadas.length} tag(s) preenchida(s)` +
+          (Object.keys(conf).length ? ` (${Object.entries(conf).map(([k, v]) => k + ': ' + v).join(', ')})` : '') + '.\n' +
+          'NADA foi gravado. A gravação continua só com backup exportado neste aparelho + caixa de confirmação + botão Gravar migração.\n' +
+          `\nDivergências (${r.divergencias.length}):\n` + (r.divergencias.length ? r.divergencias.map(d => '  ' + d).join('\n') : '  nenhuma') +
+          `\n\nTags do inventário fora do CSV, sem alteração (${r.foraCsv.length}):\n` +
+          (r.foraCsv.length ? '  ' + r.foraCsv.map(i => i.tag).join(', ') : '  nenhuma') +
+          '\n\nContagens depois da proposta:\n' +
+          Object.entries(depois).sort().map(([k, v]) => `  ${k}: ${v}`).join('\n') +
+          '\n\nDiferença para a prévia anterior:\n' + (diff.length ? diff.join('\n') : '  nenhuma')
+        );
+      } catch (e) {
+        console.error('Erro ao importar proposta CSV:', e);
+        mostra('Não consegui ler esse CSV. Nada foi alterado nem gravado. Confira se é o arquivo proposta-rota-dona.csv com separador ;');
+      } finally {
+        if (input) input.value = '';
+      }
+    }
+    function fecharMigracaoV8() { document.getElementById('modal-migracao-v8').classList.add('hidden'); }
+    function renderTagsListSafeV8() {
+      const modal = document.getElementById('modal-tags');
+      if (modal && !modal.classList.contains('hidden') && typeof renderTagsList === 'function') renderTagsList();
+    }
+    function verificarMigracaoV8() {
+      if (!cloudConfigLoaded || !tagsCloudLoadedV8 || migracaoV8JaMostrada) return;
+      if (migracaoV8Estado && migracaoV8Estado.concluida) return;
+      const inv = inventarioMigracaoV8(legacyTagMapV8(), cloudTagRegistry);
+      if (!inv.itens.length) return;
+      migracaoV8JaMostrada = true;
+      abrirMigracaoV8(false);
+    }
+
     let relatorioAnalysisState = {};
     let supDoughnutInstance = null;
     let supBarInstance = null;
@@ -1481,17 +1904,8 @@
       
       if (!fabricaRotasMap[currentFabrica] || fabricaRotasMap[currentFabrica].length === 0) {
         fabricaRotasMap[currentFabrica] = ["Rota Principal"];
-        fabricaTagMap[currentFabrica] = { "Rota Principal": [] };
       }
-      defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
-      if (defaultRotas.length === 0) {
-        defaultRotas = ["Rota Principal"];
-        fabricaRotasMap[currentFabrica] = defaultRotas;
-      }
-      defaultTagMap = fabricaTagMap[currentFabrica] || {};
-      defaultRotas.forEach(r => {
-        if (!defaultTagMap[r]) defaultTagMap[r] = [];
-      });
+      reconstruirMapasDerivadosV8();
 
       mergeAndPersistRotasAndTags();
       updateFabricaUI();
@@ -1595,7 +2009,6 @@
       deletedFabricas = deletedFabricas.filter(f => f !== val);
       availableFabricas.push(val);
       fabricaRotasMap[val] = ["Rota 01 - Principal"];
-      fabricaTagMap[val] = { "Rota 01 - Principal": [] };
       
       await saveConfigToCloud();
       if (input) input.value = '';
@@ -1615,22 +2028,28 @@
       availableFabricas = availableFabricas.filter(f => f !== fabName);
       if (!deletedFabricas.includes(fabName)) deletedFabricas.push(fabName);
       delete fabricaRotasMap[fabName];
-      delete fabricaTagMap[fabName];
-      
+      // v8.0: tags da fábrica excluída ficam sem rota, sem apagar foto/info
+      const tagsDaFabrica = Object.keys(cloudTagRegistry || {}).filter(id => (cloudTagRegistry[id] || {}).fabrica === fabName)
+        .map(id => cloudTagRegistry[id].tag || id);
+      if (tagsDaFabrica.length) {
+        const rFab = await gravarTagsEmLoteV8(tagsDaFabrica.map(tag => ({ tag, dados: { tag, fabrica: '', rota: '', ordem: 9999, modeloV8: true, atualizadoEm: new Date().toISOString() } })));
+        if (rFab.falhas.length) { alert('Exclusão interrompida: algumas tags não saíram da fábrica. Nada foi apagado.'); return; }
+      }
       if (currentFabrica === fabName) {
         currentFabrica = availableFabricas[0];
         try { localStorage.setItem('inspectcbm_current_fabrica', currentFabrica); } catch(e) {}
         defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
-        defaultTagMap = fabricaTagMap[currentFabrica] || {};
+        reconstruirMapasDerivadosV8();
       }
       await saveConfigToCloud();
+      reconstruirMapasDerivadosV8();
       updateFabricaUI();
       loadSavedRotas();
       populateFilters();
       updateSupervisoryKPIs();
       renderActiveTab();
       renderFabricasTab();
-      showToast("Fábrica excluída com sucesso.", "success");
+      showToast("Fábrica excluída. Tags dela ficaram sem rota, sem apagar foto/informação.", "success");
     }
 
     async function renameFabrica(fabName) {
@@ -1644,9 +2063,14 @@
       const idx = availableFabricas.indexOf(fabName);
       if (idx !== -1) availableFabricas[idx] = cleanNome;
       fabricaRotasMap[cleanNome] = fabricaRotasMap[fabName] || [];
-      fabricaTagMap[cleanNome] = fabricaTagMap[fabName] || {};
       delete fabricaRotasMap[fabName];
-      delete fabricaTagMap[fabName];
+      // v8.0: renomear fábrica atualiza a dona no cadastro único
+      const tagsRenomear = Object.keys(cloudTagRegistry || {}).filter(id => (cloudTagRegistry[id] || {}).fabrica === fabName)
+        .map(id => ({ tag: cloudTagRegistry[id].tag || id, rota: cloudTagRegistry[id].rota, ordem: cloudTagRegistry[id].ordem }));
+      if (tagsRenomear.length) {
+        const rRen = await gravarTagsEmLoteV8(tagsRenomear.map(x => ({ tag: x.tag, dados: { tag: x.tag, fabrica: cleanNome, rota: x.rota, ordem: x.ordem, modeloV8: true, atualizadoEm: new Date().toISOString() } })));
+        if (rRen.falhas.length) { alert('Renomeação parcial nas tags: confira a fábrica dona antes de coletar.'); }
+      }
       
       if (currentFabrica === fabName) currentFabrica = cleanNome;
       
@@ -1664,223 +2088,42 @@
       showToast("Fábrica renomeada com sucesso!", "success");
     }
 
-    // v7.0 REGRA DURA (Rafael, 23/12/2026): tag não duplica por nada.
-    // Nenhum caminho automático (recuperação, enriquecimento, mescla de
-    // configuração, laudo, ordens) cria segunda ocorrência de tag que já
-    // existe em qualquer rota/fábrica. Só cadastro manual/importação com
-    // confirmação explícita (duplicadasAutorizadas) pode duplicar. Apagar
-    // uma ocorrência duplicada nunca apaga foto/informação da outra.
-    function normTagIdCBM(tag) { return String(tag || '').trim().toUpperCase().replace(/\//g, '_'); }
-    function tagJaTemRotaDona(fab, rota, tag) {
-      if (!tag) return false;
-      const alvo = normTagIdCBM(tag);
-      return Object.keys(fabricaTagMap || {}).some(f =>
-        Object.keys(fabricaTagMap[f] || {}).some(r =>
-          !(f === fab && r === rota) && (fabricaTagMap[f][r] || []).some(t => normTagIdCBM(t) === alvo)));
-    }
-    function lugaresDaTag(tag, fab, rota) {
-      const lugares = [];
-      if (!tag) return lugares;
-      const alvo = normTagIdCBM(tag);
-      Object.keys(fabricaTagMap || {}).forEach(f => {
-        Object.keys(fabricaTagMap[f] || {}).forEach(r => {
-          const tags = fabricaTagMap[f][r];
-          if (!(f === fab && r === rota) && Array.isArray(tags) && tags.some(t => normTagIdCBM(t) === alvo)) lugares.push(`${f} / ${r}`);
-        });
-      });
-      return lugares;
-    }
-    // Mescla segura v7.0: recebe mapas já unidos (nuvem+local) e remove
-    // ocorrência extra NÃO autorizada de tag que já tem dona. Prioridade de
-    // quem fica: ocorrência que já estava na nuvem (mapaReferencia), depois
-    // ocorrência autorizada explicitamente, depois a primeira. Assim um
-    // aparelho antigo/contaminado empurrando configuração não cria duplicada
-    // nova nem ressuscita a removida; duplicada antiga já na nuvem continua
-    // visível para limpeza manual com prévia (não escolhemos a dona sozinhos).
-    function aplicarRegraTagUnicaCBM(mapaUnido, mapaReferencia, autorizadas) {
-      const auth = new Set(autorizadas || []);
-      const refKeys = new Set();
-      Object.keys(mapaReferencia || {}).forEach(fab => Object.keys(mapaReferencia[fab] || {}).forEach(rota =>
-        (mapaReferencia[fab][rota] || []).forEach(tag => refKeys.add(routeTagKey(fab, rota, normTagIdCBM(tag))))));
-      const ocorrencias = {};
-      Object.keys(mapaUnido || {}).forEach(fab => Object.keys(mapaUnido[fab] || {}).forEach(rota =>
-        (mapaUnido[fab][rota] || []).forEach(tag => {
-          const n = normTagIdCBM(tag);
-          (ocorrencias[n] = ocorrencias[n] || []).push({ fab, rota, tag, key: routeTagKey(fab, rota, n) });
-        })));
-      const remover = new Set();
-      Object.values(ocorrencias).forEach(lista => {
-        if (lista.length < 2) return;
-        const naReferencia = lista.filter(o => refKeys.has(o.key));
-        const autorizadasLista = lista.filter(o => auth.has(o.key));
-        const manter = new Set();
-        if (naReferencia.length) naReferencia.forEach(o => manter.add(o.key));
-        else manter.add(lista[0].key);
-        autorizadasLista.forEach(o => manter.add(o.key));
-        lista.forEach(o => { if (!manter.has(o.key)) remover.add(o.key); });
-      });
-      const out = {};
-      Object.keys(mapaUnido || {}).forEach(fab => {
-        out[fab] = {};
-        Object.keys(mapaUnido[fab] || {}).forEach(rota => {
-          const vistas = new Set();
-          out[fab][rota] = (mapaUnido[fab][rota] || []).filter(tag => {
-            const n = normTagIdCBM(tag);
-            if (vistas.has(n)) return false;
-            vistas.add(n);
-            return !remover.has(routeTagKey(fab, rota, n));
-          });
-        });
-      });
-      return out;
-    }
+    // v8.0: helpers antigos de mescla/limpeza de duplicadas foram removidos.
+    // Ocorrência de tag não vive mais em lista: ver cadastro único acima.
+    function normTagIdCBM(tag) { return regKeyV8(tag); }
 
     function mergeAndPersistRotasAndTags() {
-      // 1. Filtrar rotas excluídas pelo usuário para NUNCA ressuscitarem
-      defaultRotas = filtrarRotasVivas(currentFabrica, defaultRotas);
-      // v6.2: poda rotas excluídas de TODAS as fábricas (tombstone por fábrica),
-      // sem apagar o mapa de tags guardado da rota excluída.
+      // v8.0: nenhuma ocorrência é criada aqui. Só metadados de rotas e a
+      // visão derivada do cadastro único.
       Object.keys(fabricaRotasMap || {}).forEach(fab => {
         fabricaRotasMap[fab] = filtrarRotasVivas(fab, fabricaRotasMap[fab]);
       });
-      
-      // 2. Atualizar mapas da fábrica ativa
-      if (!fabricaRotasMap[currentFabrica]) fabricaRotasMap[currentFabrica] = defaultRotas;
-      else fabricaRotasMap[currentFabrica] = defaultRotas;
-
-      if (!fabricaTagMap[currentFabrica]) fabricaTagMap[currentFabrica] = defaultTagMap;
-      else fabricaTagMap[currentFabrica] = defaultTagMap;
-
-      defaultRotas.forEach(r => {
-        if (!defaultTagMap[r]) defaultTagMap[r] = [];
-      });
-
-      // 3. Enriquecer tags apenas para a fábrica ativa e para rotas que não foram excluídas
-      (cloudRecords || []).forEach(r => {
-        const rFab = r.fabrica || 'Planta Curitiba';
-        if (rFab === currentFabrica && r.rota && r.baseTag && !isDeletedRota(currentFabrica, r.rota)) {
-          if (defaultRotas.includes(r.rota)) {
-            if (!defaultTagMap[r.rota]) defaultTagMap[r.rota] = [];
-            if (!defaultTagMap[r.rota].includes(r.baseTag) && !tagJaTemRotaDona(currentFabrica, r.rota, r.baseTag) && !deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(r.baseTag)) && !deletedRouteTags.includes(routeTagKey(currentFabrica, r.rota, normTagIdCBM(r.baseTag)))) {
-              defaultTagMap[r.rota].push(r.baseTag);
-            }
-          }
-        }
-      });
-
+      if (!fabricaRotasMap[currentFabrica] || !fabricaRotasMap[currentFabrica].length) {
+        fabricaRotasMap[currentFabrica] = (defaultRotas && defaultRotas.length) ? defaultRotas : ["Rota Principal"];
+      }
+      reconstruirMapasDerivadosV8();
       try {
         localStorage.setItem('inspectcbm_saved_rotas', JSON.stringify(defaultRotas));
-        localStorage.setItem('inspectcbm_saved_tagmap', JSON.stringify(defaultTagMap));
         localStorage.setItem('inspectcbm_fabricas', JSON.stringify(availableFabricas));
         localStorage.setItem('inspectcbm_current_fabrica', currentFabrica);
         localStorage.setItem('inspectcbm_deleted_rotas', JSON.stringify(deletedRotas));
         localStorage.setItem('inspectcbm_deleted_tags', JSON.stringify(deletedTags));
-        localStorage.setItem('inspectcbm_duplicadas_autorizadas', JSON.stringify(duplicadasAutorizadas));
         localStorage.setItem('inspectcbm_deleted_fabricas', JSON.stringify(deletedFabricas));
         localStorage.setItem('inspectcbm_deleted_inspetores', JSON.stringify(deletedInspetores));
         localStorage.setItem('inspectcbm_fabrica_rotas_map', JSON.stringify(fabricaRotasMap));
-        localStorage.setItem('inspectcbm_fabrica_tag_map', JSON.stringify(fabricaTagMap));
         localStorage.setItem('inspectcbm_cached_cfg', JSON.stringify({
-          rotas: defaultRotas,
-          tagMap: defaultTagMap,
-          inspetores: defaultInspetores,
-          availableFalhaTypes: availableFalhaTypes,
-          fabricas: availableFabricas,
-          currentFabrica: currentFabrica,
-          deletedRotas: deletedRotas
+          rotas: defaultRotas, inspetores: defaultInspetores,
+          availableFalhaTypes: availableFalhaTypes, fabricas: availableFabricas,
+          currentFabrica: currentFabrica, deletedRotas: deletedRotas, modeloV8: true
         }));
       } catch(e) {}
     }
 
-
     let recoverConfigTimer = null;
     function recoverConfigFromHistory() {
-      if (!cloudConfigLoaded) return;
-      clearTimeout(recoverConfigTimer);
-      recoverConfigTimer = setTimeout(async () => {
-        let changed = false;
-        const ensureFab = (fab) => {
-          if (!fab || deletedFabricas.includes(fab)) return false;
-          if (!availableFabricas.includes(fab)) { availableFabricas.push(fab); changed = true; }
-          if (!fabricaRotasMap[fab]) fabricaRotasMap[fab] = [];
-          if (!fabricaTagMap[fab]) fabricaTagMap[fab] = {};
-          return true;
-        };
-        const ensureRouteTag = (fab, rota, tag) => {
-          if (!ensureFab(fab) || !rota || isDeletedRota(fab, rota)) return;
-          if (!fabricaRotasMap[fab].includes(rota)) { fabricaRotasMap[fab].push(rota); changed = true; }
-          if (!fabricaTagMap[fab][rota]) fabricaTagMap[fab][rota] = [];
-          const jaEmOutraRota = tagJaTemRotaDona(fab, rota, tag);
-          if (tag && !jaEmOutraRota && !deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(tag)) && !deletedRouteTags.includes(routeTagKey(fab, rota, normTagIdCBM(tag))) && !fabricaTagMap[fab][rota].some(t => normTagIdCBM(t) === normTagIdCBM(tag))) {
-            fabricaTagMap[fab][rota].push(tag); changed = true;
-          }
-        };
-        const tagRouteLookup = {};
-        (cloudRecords || []).forEach(r => {
-          const fab = r.fabrica || 'Planta Curitiba';
-          ensureRouteTag(fab, r.rota, r.baseTag || r.tag);
-          if ((r.baseTag || r.tag) && r.rota) tagRouteLookup[r.baseTag || r.tag] = { fab, rota: r.rota };
-        });
-        (cloudPreLaudos || []).forEach(pl => {
-          const fab = pl.fabrica || 'Planta Curitiba';
-          ensureFab(fab);
-          if (pl.rota && pl.rota !== 'TODAS_ROTAS') ensureRouteTag(fab, pl.rota, null);
-          (pl.registros || []).forEach(r => ensureRouteTag(r.fabrica || fab, r.rota, r.baseTag || r.tag));
-        });
-        (cloudLaudos || []).forEach(l => {
-          const fab = (l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba';
-          ensureFab(fab);
-          const rotasLaudo = (l.rotas && l.rotas.length ? l.rotas : (l.rota ? l.rota.split(',').map(x => x.trim()).filter(Boolean) : []))
-            .filter(r => r && r !== 'TODAS_ROTAS');
-          rotasLaudo.forEach(rota => ensureRouteTag(fab, rota, null));
-          // v6.7: estar no state de um laudo NÃO prova que a tag é daquela
-          // rota (o state antigo acumulava tags de todas as rotas já
-          // renderizadas). Só recupera tag de laudo pelo snapshot, onde cada
-          // equipamento traz sua rota explícita; sem snapshot, só pelo dono
-          // conhecido num registro de coleta. A trava global de
-          // ensureRouteTag impede copiar tag que já tem rota dona.
-          const equipsSnap = (l.snapshot && Array.isArray(l.snapshot.equipamentos)) ? l.snapshot.equipamentos : null;
-          if (equipsSnap) {
-            equipsSnap.forEach(eq => {
-              const tag = eq && (eq.baseTag || eq.tag);
-              if (tag && eq.rota) ensureRouteTag(fab, eq.rota, tag);
-            });
-          } else {
-            Object.keys(l.state || {}).forEach(tag => {
-              const known = tagRouteLookup[tag];
-              if (known) ensureRouteTag(known.fab, known.rota, tag);
-            });
-          }
-        });
-        // Backup diário da configuração (criado antes da 1ª gravação do dia):
-        // se existir e tiver fábricas/rotas/tags a mais, mescla de volta.
-        if (!recoverConfigFromHistory._backupChecked) {
-          recoverConfigFromHistory._backupChecked = true;
-          try {
-            const ids = [0,1].map(d => new Date(Date.now() - d*864e5).toISOString().slice(0,10));
-            for (const bid of ids) {
-              const bsnap = await db.collection('inspectcbm_config_backups').doc(bid).get();
-              if (!bsnap.exists) continue;
-              const b = bsnap.data() || {};
-              (b.fabricas || []).forEach(fab => {
-                ensureFab(fab);
-                ((b.fabricaRotasMap || {})[fab] || []).forEach(rota => {
-                  ensureRouteTag(fab, rota, null);
-                  (((b.fabricaTagMap || {})[fab] || {})[rota] || []).forEach(tag => ensureRouteTag(fab, rota, tag));
-                });
-              });
-            }
-          } catch(e) { console.warn('Backup de configuração não lido:', e); }
-        }
-        if (!changed) return;
-        if (!availableFabricas.includes(currentFabrica)) currentFabrica = availableFabricas[0] || 'Planta Curitiba';
-        defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
-        defaultTagMap = fabricaTagMap[currentFabrica] || {};
-        mergeAndPersistRotasAndTags();
-        updateFabricaUI(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
-        await saveConfigToCloud();
-        if (typeof showToast === 'function') showToast('Rotas e tags recuperadas do histórico de registros e laudos.', 'success');
-      }, 800);
+      // v8.0: recuperação automática REMOVIDA. Histórico não cria nem move
+      // tag; divergência aparece só no inventário da migração v8.
+      return;
     }
 
     function initCloudListeners() {
@@ -1931,8 +2174,6 @@
         if (!fabricaRotasMap["Planta Curitiba"]) fabricaRotasMap["Planta Curitiba"] = defaultRotas;
         if (!fabricaTagMap["Planta Curitiba"]) fabricaTagMap["Planta Curitiba"] = defaultTagMap;
 
-        const cachedAuth = localStorage.getItem('inspectcbm_duplicadas_autorizadas');
-        if (cachedAuth) { const p = JSON.parse(cachedAuth); if (Array.isArray(p)) duplicadasAutorizadas = p; }
         const cachedTags = localStorage.getItem('inspectcbm_cached_tags');
         if (cachedTags) cloudTagRegistry = JSON.parse(cachedTags);
         const cachedRecords = localStorage.getItem('inspectcbm_cached_records');
@@ -1958,79 +2199,32 @@
       db.collection("inspectcbm_config").doc("rotas_tags").onSnapshot((doc) => {
         cloudConfigLoaded = true;
         if (doc.exists) {
-          const data = doc.data();
-          if (data) {
-            if (Array.isArray(data.deletedRotas)) {
-              data.deletedRotas.forEach(dr => {
-                if (dr && !deletedRotas.includes(dr)) deletedRotas.push(dr);
-              });
-            }
-            if (Array.isArray(data.deletedTags)) deletedTags = [...new Set([...deletedTags, ...data.deletedTags])];
-            if (Array.isArray(data.deletedRouteTags)) deletedRouteTags = [...new Set([...deletedRouteTags, ...data.deletedRouteTags])];
-            if (Array.isArray(data.deletedFabricas)) deletedFabricas = [...new Set([...deletedFabricas, ...data.deletedFabricas])];
-            if (Array.isArray(data.deletedInspetores)) deletedInspetores = [...new Set([...deletedInspetores, ...data.deletedInspetores])];
-            if (Array.isArray(data.duplicadasAutorizadas)) duplicadasAutorizadas = [...new Set([...duplicadasAutorizadas, ...data.duplicadasAutorizadas])];
-            // Mescla (união) nuvem + local: uma configuração truncada na
-            // nuvem nunca apaga fábricas/rotas/tags que este aparelho já tem.
-            availableFabricas = unionStrings(data.fabricas, availableFabricas)
-              .filter(f => !deletedFabricas.includes(f));
-            if (availableFabricas.length === 0) availableFabricas = [currentFabrica || 'Planta Curitiba'];
-            const _delR = new Set(deletedRotas), _delT = new Set(deletedTags);
-            availableFabricas.forEach(fab => {
-              const cloudRoutes = (data.fabricaRotasMap || {})[fab] || (fab === currentFabrica ? data.rotas : []);
-              fabricaRotasMap[fab] = unionStrings(cloudRoutes, fabricaRotasMap[fab])
-                .filter(r => !_delR.has(r) && !_delR.has(rotaTombKey(fab, r)));
-              const cloudTags = (data.fabricaTagMap || {})[fab] || (fab === currentFabrica ? data.tagMap : {});
-              fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT, fab, false);
-              fabricaRotasMap[fab].forEach(r => { if (!fabricaTagMap[fab][r]) fabricaTagMap[fab][r] = []; });
-            });
-            // v7.0: união nuvem+local não pode criar duplicada nova.
-            fabricaTagMap = aplicarRegraTagUnicaCBM(fabricaTagMap, data.fabricaTagMap || {}, duplicadasAutorizadas);
-            if (!availableFabricas.includes(currentFabrica)) {
-              currentFabrica = availableFabricas[0] || 'Planta Curitiba';
-            }
-            if (!fabricaRotasMap[currentFabrica]) {
-              fabricaRotasMap[currentFabrica] = Array.isArray(data.rotas) ? data.rotas : defaultRotas;
-            }
-            if (!fabricaTagMap[currentFabrica]) {
-              fabricaTagMap[currentFabrica] = (data.tagMap && typeof data.tagMap === 'object') ? data.tagMap : defaultTagMap;
-            }
-
-            defaultRotas = filtrarRotasVivas(currentFabrica, fabricaRotasMap[currentFabrica]);
-            defaultTagMap = fabricaTagMap[currentFabrica] || {};
-            defaultRotas.forEach(r => {
-              if (!defaultTagMap[r]) defaultTagMap[r] = [];
-            });
-
-            defaultInspetores = unionStrings(data.inspetores, defaultInspetores)
-              .filter(i => !deletedInspetores.includes(i));
-            availableFalhaTypes = unionStrings(data.availableFalhaTypes, availableFalhaTypes);
-          }
-        } else {
-          fabricaTagMap = aplicarRegraTagUnicaCBM(fabricaTagMap, {}, duplicadasAutorizadas);
-          defaultTagMap = fabricaTagMap[currentFabrica] || defaultTagMap;
-          db.collection("inspectcbm_config").doc("rotas_tags").set({
-            rotas: defaultRotas,
-            tagMap: defaultTagMap,
-            inspetores: defaultInspetores,
-            availableFalhaTypes: availableFalhaTypes,
-            fabricas: availableFabricas,
-            fabricaRotasMap: { [currentFabrica]: defaultRotas },
-            fabricaTagMap: { [currentFabrica]: defaultTagMap },
-            deletedRotas: deletedRotas, deletedTags: deletedTags, deletedRouteTags: deletedRouteTags, duplicadasAutorizadas: duplicadasAutorizadas
-          }, { merge: true }).catch(() => {});
+          const data = doc.data() || {};
+          legacyConfigV8 = data;
+          if (data.migracaoV8) migracaoV8Estado = data.migracaoV8;
+          if (Array.isArray(data.deletedRotas)) data.deletedRotas.forEach(dr => { if (dr && !deletedRotas.includes(dr)) deletedRotas.push(dr); });
+          if (Array.isArray(data.deletedTags)) deletedTags = [...new Set([...deletedTags, ...data.deletedTags])];
+          if (Array.isArray(data.deletedFabricas)) deletedFabricas = [...new Set([...deletedFabricas, ...data.deletedFabricas])];
+          if (Array.isArray(data.deletedInspetores)) deletedInspetores = [...new Set([...deletedInspetores, ...data.deletedInspetores])];
+          availableFabricas = unionStrings(data.fabricas, availableFabricas).filter(f => !deletedFabricas.includes(f));
+          if (!availableFabricas.length) availableFabricas = [currentFabrica || 'Planta Curitiba'];
+          // v8.0: config guarda só metadados. Listas antigas de tags são
+          // ignoradas para montar rotas (ficam só no inventário da migração),
+          // então aparelho em versão antiga não contamina a ocorrência.
+          availableFabricas.forEach(fab => {
+            const cloudRoutes = (data.fabricaRotasMap || {})[fab] || (fab === currentFabrica ? data.rotas : []);
+            fabricaRotasMap[fab] = unionStrings(cloudRoutes, fabricaRotasMap[fab])
+              .filter(r => !deletedRotas.includes(r) && !deletedRotas.includes(rotaTombKey(fab, r)));
+          });
+          if (!availableFabricas.includes(currentFabrica)) currentFabrica = availableFabricas[0] || 'Planta Curitiba';
+          defaultInspetores = unionStrings(data.inspetores, defaultInspetores).filter(i => !deletedInspetores.includes(i));
+          availableFalhaTypes = unionStrings(data.availableFalhaTypes, availableFalhaTypes);
         }
         mergeAndPersistRotasAndTags();
-        updateFabricaUI();
-        loadSavedRotas();
-        loadSavedInspetores();
-        populateFilters();
-        updateSupervisoryKPIs();
-        renderActiveTab();
-        recoverConfigFromHistory();
-      }, (err) => {
-        console.warn("Firestore config listener offline:", err);
-      });
+        updateFabricaUI(); loadSavedRotas(); loadSavedInspetores(); populateFilters();
+        updateSupervisoryKPIs(); renderActiveTab();
+        verificarMigracaoV8();
+      }, (err) => { console.warn("Firestore config listener offline:", err); });
 
       db.collection("inspectcbm_records").onSnapshot((snapshot) => {
         cloudRecords = [];
@@ -2055,6 +2249,10 @@
           cloudTagRegistry[doc.id] = doc.data();
         });
         try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch(e) {}
+        tagsCloudLoadedV8 = true;
+        reconstruirMapasDerivadosV8();
+        loadSavedRotas(); populateFilters(); renderTagsListSafeV8();
+        verificarMigracaoV8();
         const currentTag = getBaseTag();
         if(currentTag) loadTagData(currentTag);
         updateSupervisoryKPIs();
@@ -2146,250 +2344,154 @@
     }
 
     function routeTagKey(fab, rota, tag) { return fab + '|' + rota + '|' + tag; }
-    function mergeTagMaps(cloudMap, localMap, deletedRouteSet, deletedTagSet, fab, preferLocalOrder) {
-      const out = {};
-      const routes = unionStrings(Object.keys(cloudMap || {}), Object.keys(localMap || {}));
-      routes.forEach(rota => {
-        // v6.2: rota excluída sai da lista de rotas, mas suas tags cadastradas
-        // ficam guardadas no mapa (recriar a rota com o mesmo nome as restaura).
-        // v6.6: quem manda na ORDEM depende do caminho. Ao SALVAR, a ordem
-        // local (a que o usuário acabou de arrumar) vence. Ao RECEBER da
-        // nuvem (listener), a ordem da nuvem vence e tag só-local entra no
-        // fim; antes o listener usava a ordem local antiga e a reordenação
-        // feita em outro aparelho nunca aparecia neste.
-        out[rota] = (preferLocalOrder
-          ? unionStrings((localMap || {})[rota], (cloudMap || {})[rota])
-          : unionStrings((cloudMap || {})[rota], (localMap || {})[rota]))
-          .filter(tag => !deletedTagSet.has(tag) && ![...deletedTagSet].some(t => normTagIdCBM(t) === normTagIdCBM(tag)))
-          .filter(tag => !fab || !deletedRouteTags.includes(routeTagKey(fab, rota, normTagIdCBM(tag))));
-      });
-      return out;
-    }
 
     async function saveConfigToCloud() {
+      // v8.0: grava SÓ metadados (fábricas, nomes/ordem de rotas,
+      // inspetores, tipos de falha, tombstones, marca da migração).
+      // Nenhum salvamento de config cria, move ou apaga ocorrência de tag:
+      // tagMap/fabricaTagMap não são mais gravados (campos antigos que já
+      // estejam no documento ficam intocados e são ignorados pela v8).
       try {
-        mergeAndPersistRotasAndTags();
         const ref = db.collection("inspectcbm_config").doc("rotas_tags");
         const backupId = new Date().toISOString().slice(0, 10);
         const backupRef = db.collection("inspectcbm_config_backups").doc(backupId);
-
         await db.runTransaction(async (tx) => {
           const snap = await tx.get(ref);
           const backupSnap = await tx.get(backupRef);
           const cloud = snap.exists ? (snap.data() || {}) : {};
-
-          // Backup diário da configuração anterior, antes de qualquer gravação.
-          if (snap.exists && !backupSnap.exists) {
-            tx.set(backupRef, { ...cloud, backupAt: new Date().toISOString() });
+          if (snap.exists && !backupSnap.exists) tx.set(backupRef, { ...cloud, backupAt: new Date().toISOString() });
+          if (cloud.migracaoV8 && cloud.migracaoV8.concluida && !(migracaoV8Estado && migracaoV8Estado.concluida)) {
+            migracaoV8Estado = cloud.migracaoV8;
           }
-
-          // Itens presentes localmente vencem tombstones antigos: recriar uma
-          // rota/tag/fábrica/inspetor com o mesmo nome volta a funcionar.
-          const rotaPresenteLocal = (fab, rota) =>
-            ((fabricaRotasMap || {})[fab] || []).includes(rota) ||
-            (fab === currentFabrica && defaultRotas.includes(rota));
-          const localTagsAll = unionStrings(
-            Object.values(defaultTagMap || {}).flat(),
-            Object.values(fabricaTagMap || {}).flatMap(m => Object.values(m || {}).flat()));
-          // v6.2: tombstone 'fabrica|rota' só cai se a rota foi recriada
-          // NAQUELA fábrica neste aparelho; rota homônima em outra fábrica
-          // não cancela a exclusão (era a causa da rota que "não apagava").
-          const mergedDeletedRotas = unionStrings(cloud.deletedRotas, deletedRotas)
-            .filter(entry => {
-              const i = String(entry).indexOf('|');
-              if (i >= 0) return !rotaPresenteLocal(entry.slice(0, i), entry.slice(i + 1));
-              return !unionStrings(cloud.fabricas, availableFabricas).some(f => rotaPresenteLocal(f, entry));
-            });
-          const mergedAutorizadas = unionStrings(cloud.duplicadasAutorizadas, duplicadasAutorizadas);
-          duplicadasAutorizadas = mergedAutorizadas;
-          // v7.0: tombstone NÃO cai só porque um aparelho antigo ainda tem a
-          // tag na rota (era assim que duplicada removida ressuscitava). Só
-          // cai se o recadastro foi explícito/autorizado naquela rota.
-          const mergedDeletedTags = unionStrings(cloud.deletedTags, deletedTags)
-            .filter(t => !mergedAutorizadas.some(k => normTagIdCBM(k.split('|')[2]) === normTagIdCBM(t)));
-          const mergedDeletedRouteTags = unionStrings(cloud.deletedRouteTags, deletedRouteTags)
-            .filter(k => !mergedAutorizadas.includes(k));
-          deletedRouteTags = mergedDeletedRouteTags;
-          const mergedDeletedFabricas = unionStrings(cloud.deletedFabricas, deletedFabricas)
-            .filter(f => !availableFabricas.includes(f));
-          const mergedDeletedInspetores = unionStrings(cloud.deletedInspetores, deletedInspetores)
-            .filter(i => !defaultInspetores.includes(i));
-          const deletedRouteSet = new Set(mergedDeletedRotas);
-          const deletedTagSet = new Set(mergedDeletedTags);
-
-          const mergedFabricas = unionStrings(cloud.fabricas, availableFabricas)
-            .filter(f => !mergedDeletedFabricas.includes(f));
-          if (mergedFabricas.length === 0) mergedFabricas.push(currentFabrica || 'Planta Curitiba');
-
-          const mergedFabricaRotas = {};
-          const mergedFabricaTags = {};
-          mergedFabricas.forEach(fab => {
-            const cloudRoutes = (cloud.fabricaRotasMap || {})[fab] ||
-              (fab === currentFabrica ? cloud.rotas : []);
-            const localRoutes = (fabricaRotasMap || {})[fab] ||
-              (fab === currentFabrica ? defaultRotas : []);
-            mergedFabricaRotas[fab] = unionStrings(cloudRoutes, localRoutes)
-              .filter(r => !deletedRouteSet.has(r) && !deletedRouteSet.has(rotaTombKey(fab, r)));
-            const cloudTags = (cloud.fabricaTagMap || {})[fab] ||
-              (fab === currentFabrica ? cloud.tagMap : {});
-            const localTags = (fabricaTagMap || {})[fab] ||
-              (fab === currentFabrica ? defaultTagMap : {});
-            mergedFabricaTags[fab] = mergeTagMaps(cloudTags, localTags, deletedRouteSet, deletedTagSet, fab, true);
-            mergedFabricaRotas[fab].forEach(r => {
-              if (!mergedFabricaTags[fab][r]) mergedFabricaTags[fab][r] = [];
-            });
+          const mergedDeletedFabricas = unionStrings(cloud.deletedFabricas, deletedFabricas).filter(f => !availableFabricas.includes(f));
+          const mergedFabricas = unionStrings(cloud.fabricas, availableFabricas).filter(f => !mergedDeletedFabricas.includes(f));
+          if (!mergedFabricas.length) mergedFabricas.push(currentFabrica || 'Planta Curitiba');
+          const rotaPresenteLocal = (fab, rota) => ((fabricaRotasMap || {})[fab] || []).includes(rota);
+          const mergedDeletedRotas = unionStrings(cloud.deletedRotas, deletedRotas).filter(entry => {
+            const i = String(entry).indexOf('|');
+            if (i >= 0) return !rotaPresenteLocal(entry.slice(0, i), entry.slice(i + 1));
+            return !mergedFabricas.some(f => rotaPresenteLocal(f, entry));
           });
-
-          // v7.0: mesmo com aparelho antigo empurrando config contaminada,
-          // a gravação não cria duplicada nova (referência = nuvem atual).
-          const mergedFabricaTagsUnicas = aplicarRegraTagUnicaCBM(mergedFabricaTags, cloud.fabricaTagMap || {}, mergedAutorizadas);
-          Object.keys(mergedFabricaTagsUnicas).forEach(fab => { mergedFabricaTags[fab] = mergedFabricaTagsUnicas[fab]; });
+          const mergedDeletedInspetores = unionStrings(cloud.deletedInspetores, deletedInspetores).filter(i => !defaultInspetores.includes(i));
+          const mergedRotas = {};
+          mergedFabricas.forEach(fab => {
+            mergedRotas[fab] = unionStrings((cloud.fabricaRotasMap || {})[fab], (fabricaRotasMap || {})[fab])
+              .filter(r => !mergedDeletedRotas.includes(r) && !mergedDeletedRotas.includes(rotaTombKey(fab, r)));
+          });
+          const cloudRotaCount = Object.values(cloud.fabricaRotasMap || {}).flat().length;
+          const mergedRotaCount = Object.values(mergedRotas).flat().length;
+          if (cloudRotaCount > 0 && mergedRotaCount === 0) throw new Error('Gravação bloqueada: configuração mesclada ficou sem rotas.');
           const merged = {
-            rotas: mergedFabricaRotas[currentFabrica] || defaultRotas,
-            tagMap: mergedFabricaTags[currentFabrica] || defaultTagMap,
-            inspetores: unionStrings(cloud.inspetores, defaultInspetores)
-              .filter(i => !mergedDeletedInspetores.includes(i)),
+            rotas: mergedRotas[currentFabrica] || defaultRotas,
+            inspetores: unionStrings(cloud.inspetores, defaultInspetores).filter(i => !mergedDeletedInspetores.includes(i)),
             availableFalhaTypes: unionStrings(cloud.availableFalhaTypes, availableFalhaTypes),
             fabricas: mergedFabricas,
-            fabricaRotasMap: mergedFabricaRotas,
-            fabricaTagMap: mergedFabricaTags,
+            fabricaRotasMap: mergedRotas,
             deletedRotas: mergedDeletedRotas,
-            deletedTags: mergedDeletedTags,
-            deletedRouteTags: mergedDeletedRouteTags,
+            deletedTags: unionStrings(cloud.deletedTags, deletedTags),
             deletedFabricas: mergedDeletedFabricas,
             deletedInspetores: mergedDeletedInspetores,
-            duplicadasAutorizadas: mergedAutorizadas,
+            modeloV8: true,
+            migracaoV8: migracaoV8Estado || cloud.migracaoV8 || null,
             updatedAt: new Date().toISOString()
           };
-
-          // Trava de segurança: nunca gravar configuração vazia por cima de uma cheia.
-          const cloudTagCount = Object.values(cloud.fabricaTagMap || {})
-            .flatMap(m => Object.values(m || {}).flat()).length;
-          const mergedTagCount = Object.values(mergedFabricaTags)
-            .flatMap(m => Object.values(m || {}).flat()).length;
-          if (cloudTagCount > 0 && mergedTagCount === 0) {
-            throw new Error('Gravação bloqueada: configuração mesclada ficou sem tags.');
-          }
-
           tx.set(ref, merged, { merge: true });
-
-          // Reflete o resultado mesclado no estado local.
           availableFabricas = mergedFabricas;
-          fabricaRotasMap = mergedFabricaRotas;
-          fabricaTagMap = mergedFabricaTags;
+          fabricaRotasMap = mergedRotas;
           deletedRotas = mergedDeletedRotas;
-          deletedTags = mergedDeletedTags;
+          deletedTags = merged.deletedTags;
           deletedFabricas = mergedDeletedFabricas;
           deletedInspetores = mergedDeletedInspetores;
           defaultInspetores = merged.inspetores;
           availableFalhaTypes = merged.availableFalhaTypes;
           if (!availableFabricas.includes(currentFabrica)) currentFabrica = availableFabricas[0];
-          defaultRotas = fabricaRotasMap[currentFabrica] || [];
-          defaultTagMap = fabricaTagMap[currentFabrica] || {};
         });
         mergeAndPersistRotasAndTags();
         updateSupervisoryKPIs();
         return true;
       } catch (err) {
         console.error("Erro ao salvar configuração na nuvem:", err);
-        if (typeof showToast === 'function') {
-          showToast('Não foi possível salvar a configuração na nuvem. Ficou só neste aparelho: não limpe os dados do navegador e tente de novo fora da rede da planta.', 'error');
-        }
+        if (typeof showToast === 'function') showToast('Não foi possível salvar a configuração na nuvem. Ficou só neste aparelho: não limpe os dados do navegador e tente de novo fora da rede da planta.', 'error');
         return false;
       }
     }
 
     async function importExcelData(e) {
       const file = e.target.files[0];
-      if(!file) return;
+      if (!file) return;
       const reader = new FileReader();
       reader.onload = async function(event) {
-        const text = event.target.result;
-        const lines = text.split(/\r\n|\n/);
-        const firstLine = lines[0] || "";
-        const delimiter = firstLine.includes(';') ? ';' : ',';
+        const lines = String(event.target.result || '').split(/\r\n|\n/);
+        const delimiter = (lines[0] || '').includes(';') ? ';' : ',';
         const rows = [];
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim();
-          if(!line) continue;
+          if (!line) continue;
           const cols = line.split(delimiter).map(c => c.replace(/^["']|["']$/g, '').trim());
-          if (cols.length >= 7) rows.push(cols);
+          if (cols.length >= 2) rows.push(cols);
         }
-        // v7.0: importar tag que já existe em outra rota/fábrica (ou em
-        // outra rota da própria planilha) nunca duplica em silêncio.
-        fabricaTagMap[currentFabrica] = defaultTagMap;
-        const planejadas = {}; // norm -> rota da planilha
-        const conflitos = [];
+        // Classificação da prévia (v8.0): nova / já está nesta rota /
+        // já está em outra rota ou fábrica (confirmar só MOVE, nunca
+        // duplica) / repetida na própria planilha.
+        const vistas = {}; const novas = []; const mesmas = []; const conflitos = []; const repetidas = [];
         rows.forEach(cols => {
           const [rota, tag] = cols;
           const cleanTag = String(tag || '').trim().toUpperCase();
-          if (!cleanTag || !rota) return;
-          const lugares = lugaresDaTag(cleanTag, currentFabrica, rota);
-          const norm = normTagIdCBM(cleanTag);
-          if (planejadas[norm] && planejadas[norm] !== rota) lugares.push(`${currentFabrica} / ${planejadas[norm]} (na própria planilha)`);
-          if (lugares.length) conflitos.push({ tag: cleanTag, rota, lugares });
-          if (!planejadas[norm]) planejadas[norm] = rota;
+          if (!rota || !cleanTag) return;
+          const norm = regKeyV8(cleanTag);
+          if (vistas[norm]) { repetidas.push(cleanTag); return; }
+          vistas[norm] = rota;
+          const dono = donoDaTagV8(cleanTag);
+          const item = { cols, rota, tag: cleanTag, dono };
+          if (!regGetV8(cleanTag)) novas.push(item);
+          else if (dono && dono.fabrica === currentFabrica && dono.rota === rota) mesmas.push(item);
+          else conflitos.push(item);
         });
-        let duplicarAutorizado = false;
+        const fmtConflito = c => `${c.tag} já está cadastrada em ${c.dono ? c.dono.fabrica + ' / ' + c.dono.rota : '(sem rota definida)'}; planilha manda para ${currentFabrica} / ${c.rota}`;
+        const previa = `Importar para ${currentFabrica}?\n\nNovas: ${novas.length}\nJá estão na rota da planilha (só atualiza informação, campo vazio não apaga): ${mesmas.length}\nJá existem em outro lugar: ${conflitos.length}${conflitos.length ? '\n' + conflitos.slice(0, 20).map(fmtConflito).join('\n') : ''}\nRepetidas na planilha (puladas): ${repetidas.length}`;
+        if (!(await customConfirm(previa + '\n\nConfirmar importa as novas e atualiza as que já estão na rota.'))) {
+          document.getElementById('excel_file_input').value = ''; return;
+        }
+        let moverConflitos = false;
         if (conflitos.length) {
-          const lista = conflitos.slice(0, 20).map(c => `${c.tag} → já está em ${c.lugares.join('; ')}; planilha manda para ${currentFabrica} / ${c.rota}`).join('\n');
-          duplicarAutorizado = await customConfirm(`ATENÇÃO: ${conflitos.length} tag(s) da planilha já existem em outra rota/fábrica:\n\n${lista}${conflitos.length > 20 ? `\n... e mais ${conflitos.length - 20}` : ''}\n\nConfirmar DUPLICA essas tags também na rota da planilha. Cancelar importa o resto e pula só essas duplicadas, sem mexer na foto/informação da rota dona.`);
+          moverConflitos = await customConfirm(`ATENÇÃO: ${conflitos.length} tag(s) já estão cadastradas em outro lugar:\n\n${conflitos.slice(0, 20).map(fmtConflito).join('\n')}\n\nEssa tag já está cadastrada lá. Tem certeza que quer MOVER para a rota da planilha? Ela sai da rota anterior e foto/informação acompanham. Ela NÃO fica nos dois lugares.\n\nCancelar não move essas ${conflitos.length} (o resto da importação continua).`);
         }
-        let importedCount = 0;
-        const puladas = [];
-        for (const cols of rows) {
-            const [rota, tag, composicao, equipamento, sapNumber, setor, area] = cols;
-            const cleanTag = String(tag || '').trim().toUpperCase();
-            if (!rota || !cleanTag) continue;
-            const lugares = lugaresDaTag(cleanTag, currentFabrica, rota);
-            if (lugares.length && !duplicarAutorizado) { puladas.push(cleanTag); continue; }
-            if (!defaultRotas.includes(rota)) defaultRotas.push(rota);
-            deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, rota));
-            if (deletedRotas.includes(rota)) {
-              deletedRotas = deletedRotas.filter(r => r !== rota);
-              Object.keys(fabricaRotasMap || {}).forEach(fab => {
-                if (fab !== currentFabrica && (fabricaRotasMap[fab] || []).includes(rota)) {
-                  deletedRotas.push(rotaTombKey(fab, rota));
-                }
-              });
-            }
-            if (!defaultTagMap[rota]) defaultTagMap[rota] = [];
-            if (!defaultTagMap[rota].some(t => normTagIdCBM(t) === normTagIdCBM(cleanTag))) defaultTagMap[rota].push(cleanTag);
-            fabricaTagMap[currentFabrica] = defaultTagMap;
-            if (lugares.length && duplicarAutorizado) {
-              const k = routeTagKey(currentFabrica, rota, normTagIdCBM(cleanTag));
-              if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
-            }
-            deletedTags = deletedTags.filter(t => normTagIdCBM(t) !== normTagIdCBM(cleanTag));
-            deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, normTagIdCBM(cleanTag)));
-            // Campo vazio da planilha nunca apaga informação já cadastrada.
-            const tData = {};
-            if (composicao) tData.composicao = composicao;
-            if (equipamento) tData.equipamento_nome = equipamento;
-            if (sapNumber) tData.sap_number = sapNumber;
-            if (setor) tData.setor = setor;
-            if (area) tData.area = area;
-            try {
-              if (Object.keys(tData).length) {
-                await db.collection("inspectcbm_tags").doc(String(cleanTag).replace(/\//g, "_")).set(tData, { merge: true });
-                cloudTagRegistry[cleanTag] = { ...cloudTagRegistry[cleanTag], ...tData };
-              }
-              importedCount++;
-            } catch (err) {
-              console.error("Erro ao salvar item importado na nuvem:", err);
-            }
-        }
-        const configSalva = await saveConfigToCloud();
-        loadSavedRotas();
-        populateFilters();
-        const avisoPuladas = puladas.length ? ` ${puladas.length} duplicada(s) pulada(s) sem mexer na rota dona: ${puladas.slice(0, 20).join(', ')}.` : '';
-        if (configSalva) {
-          alert(`Importação concluída! ${importedCount} registos por Tag salvos na nuvem.${avisoPuladas}`);
-        } else {
-          alert(`Atenção: ${importedCount} registos por Tag foram salvos, mas a rota/configuração NÃO foi confirmada na nuvem. Ela ficou só neste aparelho. Não limpe os dados do navegador; tente de novo fora da rede da planta e confira no outro aparelho antes de importar de novo.${avisoPuladas}`);
-        }
-        document.getElementById('excel_file_input').value = "";
+        const aplicar = [...novas, ...mesmas, ...(moverConflitos ? conflitos : [])];
+        const puladas = moverConflitos ? [] : conflitos.map(c => c.tag);
+        // rotas novas entram só como metadado
+        let rotaNova = false;
+        aplicar.forEach(item => {
+          if (!fabricaRotasMap[currentFabrica]) fabricaRotasMap[currentFabrica] = [];
+          if (!fabricaRotasMap[currentFabrica].includes(item.rota)) { fabricaRotasMap[currentFabrica].push(item.rota); rotaNova = true; }
+          deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, item.rota));
+        });
+        const ordemBase = {};
+        const escritas = aplicar.map(item => {
+          const [rota, tag, composicao, equipamento, sapNumber, setor, area] = item.cols;
+          const k = currentFabrica + '|' + rota;
+          if (ordemBase[k] == null) ordemBase[k] = (derivarMapasV8(cloudTagRegistry, fabricaRotasMap)[currentFabrica] || {})[rota]?.length || 0;
+          const dados = { tag: item.tag, fabrica: currentFabrica, rota, modeloV8: true, atualizadoEm: new Date().toISOString() };
+          const jaNaRota = item.dono && item.dono.fabrica === currentFabrica && item.dono.rota === rota;
+          if (!jaNaRota) dados.ordem = ordemBase[k]++;
+          if (composicao) dados.composicao = composicao;
+          if (equipamento) dados.equipamento_nome = equipamento;
+          if (sapNumber) dados.sap_number = sapNumber;
+          if (setor) dados.setor = setor;
+          if (area) dados.area = area;
+          return { tag: item.tag, dados };
+        });
+        const r = await gravarTagsEmLoteV8(escritas);
+        deletedTags = deletedTags.filter(t => !aplicar.some(i => regKeyV8(i.tag) === regKeyV8(t)));
+        const configOk = rotaNova ? await saveConfigToCloud() : true;
+        reconstruirMapasDerivadosV8();
+        loadSavedRotas(); populateFilters(); renderTagsListSafeV8();
         onRotaChange(document.getElementById('rota_select').value);
+        document.getElementById('excel_file_input').value = '';
+        const aviso = `${r.ok} tag(s) gravadas (${novas.length} novas, ${mesmas.length} já na rota${moverConflitos && conflitos.length ? ', ' + conflitos.length + ' movidas de outro lugar' : ''}).` +
+          (puladas.length ? ` ${puladas.length} não movidas e continuam onde estavam: ${puladas.slice(0, 20).join(', ')}.` : '') +
+          (r.falhas.length ? ` FALHARAM ${r.falhas.length}: ${r.falhas.join(', ')}.` : '') +
+          (configOk ? '' : ' Rota nova não foi confirmada na config; não limpe o navegador.');
+        alert('Importação v8.0: ' + aviso);
       };
       reader.readAsText(file, 'UTF-8');
     }
@@ -2603,9 +2705,7 @@
           });
         }
         defaultRotas.push(val);
-        if(!defaultTagMap[val]) defaultTagMap[val] = [];
         fabricaRotasMap[currentFabrica] = defaultRotas;
-        fabricaTagMap[currentFabrica] = defaultTagMap;
         const savedRota = await saveConfigToCloud();
         document.getElementById('nova_rota_input').value = '';
         renderRotasList();
@@ -2625,61 +2725,42 @@
       if (escolha === null) return;
       const destino = destinos[parseInt(escolha,10)-1];
       if (!destino) { alert('Número inválido. Transferência cancelada.'); return; }
-      const tags = [...(defaultTagMap[rotaName] || [])];
+      reconstruirMapasDerivadosV8();
+      const tags = [...((fabricaTagMap[currentFabrica] || {})[rotaName] || [])];
       const destinoJaTem = (fabricaRotasMap[destino] || []).includes(rotaName);
       const tagsDestino = ((fabricaTagMap[destino] || {})[rotaName] || []).length;
-      const avisoDestino = destinoJaTem ? `\n\nATENÇÃO: já existe uma rota "${rotaName}" em ${destino} com ${tagsDestino} tag(s). As tags das duas serão JUNTADAS numa rota só, sem duplicar tag igual.` : '';
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      const conflitosTransfer = tags.filter(t => lugaresDaTag(t, currentFabrica, rotaName).some(l => l !== `${destino} / ${rotaName}`));
-      const avisoConflitos = conflitosTransfer.length ? `\n\nATENÇÃO: ${conflitosTransfer.length} tag(s) já existem em outra rota/fábrica e NÃO serão duplicadas no destino (continuam só na rota dona): ${conflitosTransfer.slice(0, 20).join(', ')}.` : '';
-      const confirmed = await customConfirm(`Transferir a rota "${rotaName}" (${tags.length} tag(s)) de ${currentFabrica} para ${destino}?\n\nA rota sai da fábrica atual e entra na de destino com as tags. Registros e laudos históricos não são apagados nem alterados.${avisoDestino}${avisoConflitos}`);
+      const aviso = destinoJaTem ? `\n\nATENÇÃO: já existe rota "${rotaName}" em ${destino} com ${tagsDestino} tag(s). As ${tags.length} tag(s) entram no fim dela, sem duplicar nenhuma.` : '';
+      const confirmed = await customConfirm(`Transferir a rota "${rotaName}" (${tags.length} tag(s)) de ${currentFabrica} para ${destino}?\n\nMuda só a fábrica dona no cadastro único de cada tag; foto/informação acompanham. Registros e laudos históricos não são alterados.${aviso}`);
       if (!confirmed) return;
       if (!fabricaRotasMap[destino]) fabricaRotasMap[destino] = [];
-      if (!fabricaTagMap[destino]) fabricaTagMap[destino] = {};
       if (!fabricaRotasMap[destino].includes(rotaName)) fabricaRotasMap[destino].push(rotaName);
-      fabricaTagMap[destino][rotaName] = [...new Set([...(fabricaTagMap[destino][rotaName] || []), ...tags.filter(t => !conflitosTransfer.includes(t))])];
-      defaultRotas = defaultRotas.filter(r => r !== rotaName);
-      delete defaultTagMap[rotaName];
-      fabricaRotasMap[currentFabrica] = defaultRotas;
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(destino, rotaName) && r !== rotaName);
+      deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(destino, rotaName));
+      const escritas = tags.map((tag, i) => ({ tag, dados: { tag, fabrica: destino, rota: rotaName, ordem: tagsDestino + i, modeloV8: true, atualizadoEm: new Date().toISOString() } }));
+      const r = await gravarTagsEmLoteV8(escritas);
+      if (r.falhas.length) { alert(`Transferência PARCIAL: ${r.ok} tag(s) movidas, ${r.falhas.length} falharam (${r.falhas.join(', ')}). A rota continua nas duas fábricas até conferir; nada foi duplicado nem apagado.`); }
+      fabricaRotasMap[currentFabrica] = (fabricaRotasMap[currentFabrica] || []).filter(x => x !== rotaName);
       if (!deletedRotas.includes(rotaTombKey(currentFabrica, rotaName))) deletedRotas.push(rotaTombKey(currentFabrica, rotaName));
-      const savedTransfer = await saveConfigToCloud();
+      const saved = await saveConfigToCloud();
+      reconstruirMapasDerivadosV8();
       renderRotasList(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
-      if (savedTransfer) showToast(`Rota "${rotaName}" transferida para ${destino}! Confira no outro aparelho.`, 'success');
+      if (saved && !r.falhas.length) showToast(`Rota "${rotaName}" transferida para ${destino} com ${tags.length} tag(s). Confira no outro aparelho.`, 'success');
     }
 
     async function removeRota(index) {
-      if(defaultRotas.length <= 1) { alert("Deve manter pelo menos uma rota cadastrada nesta fábrica."); return; }
+      if (defaultRotas.length <= 1) { alert("Deve manter pelo menos uma rota cadastrada nesta fábrica."); return; }
       const rotaName = defaultRotas[index];
-      const qtdTags = (defaultTagMap[rotaName] || []).length;
-      const confirmed = await customConfirm(`Excluir a rota "${rotaName}" da fábrica ${currentFabrica}?\n\nEla sai do campo Rota de Inspeção desta fábrica e não volta pela sincronização nem pela recuperação automática. As ${qtdTags} tag(s) cadastradas ficam guardadas (recriar a rota com o mesmo nome as traz de volta) e registros/laudos históricos NÃO são apagados. Rotas com o mesmo nome em outras fábricas não são afetadas.`);
-      if(!confirmed) return;
-
-      defaultRotas = defaultRotas.filter(r => r !== rotaName);
-      // v6.2: tombstone por fábrica+rota. Não apaga defaultTagMap[rotaName]
-      // (tags guardadas) nem registros/laudos históricos.
-      if(!deletedRotas.includes(rotaTombKey(currentFabrica, rotaName))) {
-        deletedRotas.push(rotaTombKey(currentFabrica, rotaName));
-      }
-      fabricaRotasMap[currentFabrica] = defaultRotas;
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-
-      try {
-        localStorage.setItem('inspectcbm_deleted_rotas', JSON.stringify(deletedRotas));
-        localStorage.setItem('inspectcbm_saved_rotas', JSON.stringify(defaultRotas));
-        localStorage.setItem('inspectcbm_saved_tagmap', JSON.stringify(defaultTagMap));
-        localStorage.setItem('inspectcbm_fabrica_rotas_map', JSON.stringify(fabricaRotasMap));
-        localStorage.setItem('inspectcbm_fabrica_tag_map', JSON.stringify(fabricaTagMap));
-      } catch(e) {}
-
-      const savedRemove = await saveConfigToCloud();
-      renderRotasList();
-      loadSavedRotas();
-      populateFilters();
-      updateSupervisoryKPIs();
-      renderActiveTab();
-      if (savedRemove) showToast(`Rota "${rotaName}" excluída desta fábrica!`, "success");
+      reconstruirMapasDerivadosV8();
+      const tags = [...((fabricaTagMap[currentFabrica] || {})[rotaName] || [])];
+      const confirmed = await customConfirm(`Excluir a rota "${rotaName}" da fábrica ${currentFabrica}?\n\nAs ${tags.length} tag(s) dela NÃO são apagadas: ficam sem rota definida, com foto e informação, para você cadastrar/mover depois. Registros e laudos históricos não são apagados.`);
+      if (!confirmed) return;
+      const r = await gravarTagsEmLoteV8(tags.map(tag => ({ tag, dados: { tag, fabrica: '', rota: '', ordem: 9999, modeloV8: true, atualizadoEm: new Date().toISOString() } })));
+      if (r.falhas.length) { alert(`Exclusão interrompida: ${r.falhas.length} tag(s) não saíram da rota (${r.falhas.join(', ')}). A rota foi mantida.`); return; }
+      fabricaRotasMap[currentFabrica] = (fabricaRotasMap[currentFabrica] || []).filter(x => x !== rotaName);
+      if (!deletedRotas.includes(rotaTombKey(currentFabrica, rotaName))) deletedRotas.push(rotaTombKey(currentFabrica, rotaName));
+      const saved = await saveConfigToCloud();
+      reconstruirMapasDerivadosV8();
+      renderRotasList(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
+      if (saved) showToast(`Rota "${rotaName}" excluída. ${tags.length} tag(s) ficaram sem rota, sem apagar foto/informação.`, "success");
     }
 
     function manageTagsModal() {
@@ -2715,136 +2796,70 @@
     }
 
     async function moveTag(rota, index, delta) {
-      const tags = defaultTagMap[rota] || [];
+      reconstruirMapasDerivadosV8();
+      const tags = [...(defaultTagMap[rota] || [])];
       if (index < 0 || index >= tags.length) return;
       let destino = delta === -999 ? 0 : delta === 999 ? tags.length - 1 : index + delta;
       destino = Math.max(0, Math.min(tags.length - 1, destino));
       if (destino === index) return;
       const [tag] = tags.splice(index, 1);
       tags.splice(destino, 0, tag);
-      defaultTagMap[rota] = tags;
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      renderTagsList();
-      const savedMove = await saveConfigToCloud();
-      renderTagsList();
-      onRotaChange(document.getElementById('rota_select').value);
-      populateFilters();
-      if (savedMove) showToast(`Equipamento ${tag} movido para a posição ${destino+1} da rota ${rota}.`, 'success');
+      const r = await gravarTagsEmLoteV8(tags.map((t, i) => ({ tag: t, dados: { tag: t, fabrica: currentFabrica, rota, ordem: i, modeloV8: true, atualizadoEm: new Date().toISOString() } })));
+      renderTagsList(); onRotaChange(document.getElementById('rota_select').value); populateFilters();
+      if (!r.falhas.length) showToast(`Equipamento ${tag} movido para a posição ${destino+1} da rota ${rota}.`, 'success');
+      else showToast(`Reordenação parcial: falharam ${r.falhas.join(', ')}. Confira a ordem antes de coletar.`, 'error');
     }
 
     async function addNewTag() {
       const rota = document.getElementById('modal_tag_rota_select').value;
       const tagVal = document.getElementById('nova_tag_input').value.trim().toUpperCase();
-      if(!tagVal) return;
-      if(!defaultTagMap[rota]) defaultTagMap[rota] = [];
-      if(defaultTagMap[rota].some(t => normTagIdCBM(t) === normTagIdCBM(tagVal))) { alert("Esta tag já está cadastrada nesta rota."); return; }
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      const lugares = lugaresDaTag(tagVal, currentFabrica, rota);
-      if (lugares.length) {
-        const confirmed = await customConfirm(`A tag ${tagVal} já está cadastrada em: ${lugares.join('; ')}.\n\nCadastrar também em ${currentFabrica} / ${rota} vai DUPLICAR essa tag. Só confirme se for isso mesmo que você quer.`);
+      if (!tagVal || !rota) return;
+      reconstruirMapasDerivadosV8();
+      const existente = regGetV8(tagVal);
+      const dono = donoDaTagV8(tagVal);
+      if (dono && dono.fabrica === currentFabrica && dono.rota === rota) { alert("Esta tag já está cadastrada nesta rota."); return; }
+      if (existente && dono) {
+        // Refinamento Rafael 23/12/2026: confirmar só MOVE. Nunca fica
+        // em duas rotas/fábricas ao mesmo tempo. Cancelar não faz nada.
+        const confirmed = await customConfirm(`Essa tag já está cadastrada em ${dono.fabrica} / ${dono.rota}. Tem certeza?\n\nConfirmar MOVE a tag ${tagVal} para ${currentFabrica} / ${rota}: ela sai de ${dono.fabrica} / ${dono.rota} e foto/informação acompanham. Ela NÃO fica nos dois lugares.\n\nCancelar não faz nada.`);
         if (!confirmed) return;
-        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal));
-        if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
-      } else if (deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(tagVal)) || deletedRouteTags.includes(routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal)))) {
-        // Recadastro explícito na rota de onde ela foi removida.
-        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal));
-        if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
+      } else if (existente && !dono) {
+        const confirmed = await customConfirm(`A tag ${tagVal} já existe no cadastro, sem rota definida. Cadastrar em ${currentFabrica} / ${rota}? Foto e informação que ela já tem acompanham.`);
+        if (!confirmed) return;
       }
-      deletedTags = deletedTags.filter(t => normTagIdCBM(t) !== normTagIdCBM(tagVal));
-      deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal)));
-      defaultTagMap[rota].push(tagVal);
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      const savedAdd = await saveConfigToCloud();
+      const ordem = (defaultTagMap[rota] || []).length;
+      const r = await gravarTagsEmLoteV8([{ tag: tagVal, dados: { tag: tagVal, fabrica: currentFabrica, rota, ordem, modeloV8: true, atualizadoEm: new Date().toISOString() } }]);
+      if (r.falhas.length) { alert(`Não foi possível gravar a tag ${tagVal} na nuvem. Nada foi duplicado nem movido; tente de novo fora da rede da planta.`); return; }
+      deletedTags = deletedTags.filter(t => regKeyV8(t) !== regKeyV8(tagVal));
       document.getElementById('nova_tag_input').value = '';
-      renderTagsList();
-      onRotaChange(document.getElementById('rota_select').value);
-      populateFilters();
-      if (savedAdd) showToast(`Tag ${tagVal} cadastrada em ${rota}.`, 'success');
+      renderTagsList(); onRotaChange(document.getElementById('rota_select').value); populateFilters();
+      showToast(existente && dono ? `Tag ${tagVal} movida para ${currentFabrica} / ${rota}. Ela saiu da rota anterior.` : `Tag ${tagVal} cadastrada em ${currentFabrica} / ${rota}.`, 'success');
     }
 
     async function removeTag(rota, index) {
+      reconstruirMapasDerivadosV8();
       const tagToRemove = (defaultTagMap[rota] || [])[index];
       if (!tagToRemove) return;
-      // v6.8: a rota dona pode estar em OUTRA fábrica (ex.: tag da
-      // Bis 01/Chocolate Fabricação duplicada no Forno 6). Antes, a
-      // checagem só olhava a fábrica atual e caía na exclusão permanente,
-      // gravando deletedTags e apagando foto/parâmetros da rota dona.
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      const lugares = lugaresDaTag(tagToRemove, currentFabrica, rota);
-      const removerDaRotaAtual = () => {
-        const tags = defaultTagMap[rota] || [];
-        const idx = tags[index] === tagToRemove ? index : tags.indexOf(tagToRemove);
-        if (idx >= 0) tags.splice(idx, 1);
-        defaultTagMap[rota] = tags;
-        fabricaTagMap[currentFabrica] = defaultTagMap;
-      };
-      if (lugares.length) {
-        const confirmed = await customConfirm(`Remover a Tag ${tagToRemove} somente da rota ${rota} (${currentFabrica})?\n\nEla também existe em: ${lugares.join('; ')}.\n\nEla continua existindo lá, com foto e parâmetros. Nada será apagado do cadastro dela.`);
-        if (!confirmed) return;
-        removerDaRotaAtual();
-        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => x !== routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove)));
-        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove));
-        if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
-        const savedRemoveTag = await saveConfigToCloud();
-        renderTagsList();
-        onRotaChange(document.getElementById('rota_select').value);
-        populateFilters();
-        if (savedRemoveTag) showToast(`Tag ${tagToRemove} removida somente da rota ${rota}. Ela continua em ${lugares.join('; ')}.`, "success");
+      const dono = donoDaTagV8(tagToRemove) || { fabrica: currentFabrica, rota };
+      const reg = regGetV8(tagToRemove) || {};
+      // v8.0: não existe apagar ocorrência/duplicada. Só exclusão da tag
+      // inteira, com confirmação forte mostrando a dona.
+      const confirmed = await customConfirm(`EXCLUIR a tag inteira ${tagToRemove}?\n\nRota dona: ${dono.fabrica} / ${dono.rota}${reg.equipamento_nome ? '\nEquipamento: ' + reg.equipamento_nome : ''}\n\nIsso apaga o cadastro único dela, incluindo foto e informação salvas. Registros e laudos históricos não são apagados.\n\nSe a ideia é só tirar desta rota, cancele e mova a tag cadastrando ela na rota certa (confirmar move), ou exclua a rota para ela ficar sem rota definida.`);
+      if (!confirmed) return;
+      try {
+        await db.collection("inspectcbm_tags").doc(regKeyV8(tagToRemove)).delete();
+      } catch (e) {
+        console.error("Erro ao excluir tag:", e);
+        alert(`Não foi possível excluir a tag ${tagToRemove} na nuvem. Nada foi apagado; tente de novo fora da rede da planta.`);
         return;
       }
-      const confirmed = await customConfirm(`Deseja realmente EXCLUIR permanentemente a Tag ${tagToRemove} e todos os seus parâmetros salvos?\n\nEla não existe em nenhuma outra rota ou fábrica.`);
-      if (confirmed) {
-        removerDaRotaAtual();
-        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => normTagIdCBM(x.split('|')[2]) !== normTagIdCBM(tagToRemove));
-        if (!deletedTags.includes(tagToRemove)) deletedTags.push(tagToRemove);
-        const _k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove));
-        if (!deletedRouteTags.includes(_k)) deletedRouteTags.push(_k);
-        const savedDeleteTag = await saveConfigToCloud();
-        // Só apaga o cadastro global depois que a configuração salvou na
-        // nuvem; se a gravação falhar, foto/parâmetros ficam intactos.
-        if (savedDeleteTag) {
-          try {
-            await db.collection("inspectcbm_tags").doc(String(tagToRemove).replace(/\//g, "_")).delete();
-            delete cloudTagRegistry[tagToRemove];
-          } catch(e) {
-            console.error("Erro ao remover tag da nuvem:", e);
-          }
-        }
-        renderTagsList();
-        onRotaChange(document.getElementById('rota_select').value);
-        populateFilters();
-        if (savedDeleteTag) showToast(`Tag ${tagToRemove} excluída com sucesso!`, "success");
-      }
+      delete cloudTagRegistry[regKeyV8(tagToRemove)];
+      if (!deletedTags.some(t => regKeyV8(t) === regKeyV8(tagToRemove))) deletedTags.push(tagToRemove);
+      await saveConfigToCloud();
+      reconstruirMapasDerivadosV8();
+      renderTagsList(); onRotaChange(document.getElementById('rota_select').value); populateFilters();
+      showToast(`Tag ${tagToRemove} excluída por completo de ${dono.fabrica} / ${dono.rota}.`, "success");
     }
-
-    async function limparDuplicadasDaRota() {
-      const rota = document.getElementById('modal_tag_rota_select').value;
-      const tags = defaultTagMap[rota] || [];
-      // v6.7: duplicada pode ter a rota dona em OUTRA fábrica (ex.: tag da
-      // Bis 01/Chocolate Fabricação dentro do Forno 6). A prévia mostra onde
-      // mais cada tag existe; a remoção é só desta rota, com tombstone, e a
-      // tag continua na rota dona.
-      const ondeMais = (tag) => lugaresDaTag(tag, currentFabrica, rota);
-      const duplicadas = tags.filter(tag => ondeMais(tag).length > 0);
-      if (!duplicadas.length) { alert('Nenhuma tag desta rota está duplicada em outra rota ou fábrica.'); return; }
-      const linhas = duplicadas.slice(0, 30).map(tag => `${tag} → também em ${ondeMais(tag).join('; ')}`);
-      const lista = linhas.join('\n') + (duplicadas.length > 30 ? `\n... e mais ${duplicadas.length - 30} tag(s)` : '');
-      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) SOMENTE da rota ${rota} (${currentFabrica})? Elas continuam existindo na rota dona indicada:\n\n${lista}\n\nATENÇÃO: se alguma tag desta lista for DESTA rota e só estiver duplicada na outra, cancele e limpe primeiro a outra rota, senão ela sai daqui.`);
-      if (!confirmed) return;
-      duplicadas.forEach(tag => {
-        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => x !== routeTagKey(currentFabrica, rota, normTagIdCBM(tag)));
-        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tag));
-        if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
-      });
-      defaultTagMap[rota] = tags.filter(tag => !duplicadas.includes(tag));
-      fabricaTagMap[currentFabrica] = defaultTagMap;
-      const savedClean = await saveConfigToCloud();
-      renderTagsList();
-      onRotaChange(document.getElementById('rota_select').value);
-      populateFilters();
-      if (savedClean) showToast(`${duplicadas.length} tag(s) duplicada(s) removida(s) da rota ${rota}. Confira no outro aparelho.`, "success");
-    }
-
 
     // v6.9: recuperação segura de foto apagada do cadastro da tag.
     // Só para tag já cadastrada na rota selecionada e SEM foto no cadastro.
@@ -3206,9 +3221,18 @@
       Object.keys(tData).forEach(k => { if (tData[k] === '' || tData[k] == null) delete tData[k]; });
       if (tData.comp2) Object.keys(tData.comp2).forEach(k => { if (tData.comp2[k] === '' || tData.comp2[k] == null) delete tData.comp2[k]; });
       if (currentPhotoBase64) tData.photo = currentPhotoBase64;
+      // v8.0: salvar cadastro/foto nunca move tag de rota. Dona só é
+      // preenchida se a tag ainda não tem rota definida.
+      tData.tag = tag; tData.modeloV8 = true;
+      if (!donoDaTagV8(tag)) {
+        tData.fabrica = currentFabrica;
+        tData.rota = document.getElementById('rota_select').value || '';
+        tData.ordem = (defaultTagMap[tData.rota] || []).length;
+      }
       try {
-        await db.collection("inspectcbm_tags").doc(String(tag).replace(/\//g, "_")).set(tData, { merge: true });
-        cloudTagRegistry[tag] = { ...cloudTagRegistry[tag], ...tData };
+        await db.collection("inspectcbm_tags").doc(regKeyV8(tag)).set(tData, { merge: true });
+        cloudTagRegistry[regKeyV8(tag)] = { ...(cloudTagRegistry[regKeyV8(tag)] || {}), ...tData };
+        reconstruirMapasDerivadosV8();
         alert(`Dados individuais, parâmetros e foto da Tag "${tag}" salvos na nuvem com sucesso!`);
         document.getElementById('auto-fill-route-badge').classList.remove('hidden');
       } catch (err) { alert("Não foi possível salvar os dados da tag na nuvem. Confira a conexão e tente de novo; nada foi apagado."); }
@@ -3219,9 +3243,9 @@
       if(!tag) { alert("Selecione uma Tag primeiro para salvar a foto."); return; }
       if(!currentPhotoBase64) { alert("Por favor, tire ou selecione uma foto antes de salvar."); return; }
       try {
-        await db.collection("inspectcbm_tags").doc(String(tag).replace(/\//g, "_")).set({ photo: currentPhotoBase64 }, { merge: true });
-        if(!cloudTagRegistry[tag]) cloudTagRegistry[tag] = {};
-        cloudTagRegistry[tag].photo = currentPhotoBase64;
+        await db.collection("inspectcbm_tags").doc(regKeyV8(tag)).set({ tag, photo: currentPhotoBase64, modeloV8: true }, { merge: true });
+        if(!cloudTagRegistry[regKeyV8(tag)]) cloudTagRegistry[regKeyV8(tag)] = {};
+        cloudTagRegistry[regKeyV8(tag)].photo = currentPhotoBase64;
         alert(`Foto do equipamento da Tag "${tag}" salva com sucesso na nuvem!`);
       } catch (err) { alert("Não foi possível salvar a foto na nuvem. Confira a conexão e tente de novo."); }
     }
