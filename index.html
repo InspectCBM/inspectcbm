@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v8.1: importação de proposta CSV na migração (só preenche seletores, não grava). v8.0: cadastro único por tag com fábrica/rota dona e ordem; lista da rota é derivada do cadastro, config não cria/move/apaga tag, sem recuperação automática nem limpar duplicadas; migração guiada com backup e escolha da rota dona. Mantém laudo compacto/reenvio da v7.0 e recuperação de fotos da v6.9">v8.1</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v8.2: histórico mensal lê laudo antigo sem snapshot e PDF de laudo salvo deriva histórico da nuvem carregada sem reescrever o laudo. v8.1: importação de proposta CSV na migração (só preenche seletores, não grava). v8.0: cadastro único por tag com fábrica/rota dona e ordem; lista da rota é derivada do cadastro, config não cria/move/apaga tag, sem recuperação automática nem limpar duplicadas; migração guiada com backup e escolha da rota dona. Mantém laudo compacto/reenvio da v7.0 e recuperação de fotos da v6.9">v8.2</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -1135,8 +1135,8 @@
 
   <div id="modal-migracao-v8" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-3xl w-full space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
-      <h3 class="text-sm font-bold text-amber-400 uppercase tracking-widest font-mono">Migração v8.1 — rota dona de cada tag</h3>
-      <p class="text-xs text-slate-300">Na v8.1 cada tag existe <b>uma vez</b>, num cadastro único com fábrica e rota dona. A lista de equipamentos da rota passa a ser derivada desse cadastro. Nada é migrado sozinho: exporte o backup, confira o inventário, escolha a rota dona das duplicadas (ou deixe sem rota) e só então confirme. Foto e informação não são apagadas.</p>
+      <h3 class="text-sm font-bold text-amber-400 uppercase tracking-widest font-mono">Migração v8.2 — rota dona de cada tag</h3>
+      <p class="text-xs text-slate-300">Na v8.2 cada tag existe <b>uma vez</b>, num cadastro único com fábrica e rota dona. A lista de equipamentos da rota passa a ser derivada desse cadastro. Nada é migrado sozinho: exporte o backup, confira o inventário, escolha a rota dona das duplicadas (ou deixe sem rota) e só então confirme. Foto e informação não são apagadas.</p>
       <div id="migracao-v8-resumo" class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-3 whitespace-pre-wrap"></div>
       <div class="flex flex-wrap gap-2">
         <button onclick="exportarBackupMigracaoV8()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-2 rounded-xl text-xs">1. Exportar backup JSON</button>
@@ -4472,28 +4472,138 @@
       });
       return out;
     }
-    function resumirStateHistoricoCBM(state) {
+
+    // ===== v8.2: histórico mensal compatível com laudo antigo =====
+    // Laudo antigo (sem snapshot) pode guardar a medição em state,
+    // analysisState ou na lista de equipamentos, com chave da tag com
+    // sufixo (ex.: "SP6007 (Motor)") e sem isMedido. Só entra no histórico
+    // com evidência real de medição; isMedido=false ou NÃO MEDIDO nunca vira
+    // medido.
+    function chaveTagHistoricoCBM(tag) {
+      return String(tag || '').trim().toUpperCase().split('(')[0].trim().replace(/\//g, '_').replace(/\s+/g, ' ');
+    }
+    function statusHistoricoCBM(st) {
+      const bruto = String((st && (st.statusVal || st.severidade || st.status || st.severity)) || '').trim().toUpperCase();
+      if (!bruto || /N[ÃA]O[ _-]?MEDIDO|N\/M/.test(bruto)) return '';
+      if (/EMERG/.test(bruto)) return 'EMERGÊNCIA';
+      if (/ALARME/.test(bruto)) return 'ALARME';
+      if (/ALERTA/.test(bruto)) return 'ALERTA';
+      if (/OBSERVA/.test(bruto)) return 'OBSERVAÇÃO';
+      if (/NORMAL/.test(bruto)) return 'NORMAL';
+      return '';
+    }
+    function estadoMedidoHistoricoCBM(st) {
+      if (!st || typeof st !== 'object') return null;
+      if (st.isMedido === false || st.medido === false) return null;
+      const status = statusHistoricoCBM(st);
+      if (!status) return null;
+      if (st.isMedido === true || st.medido === true) return { isMedido: true, statusVal: status, falhas: st.falhas || [], components: st.components || {} };
+      // Sem isMedido (formato antigo): status sozinho pode ser padrão da
+      // tela; exige evidência gravada da análise/medição.
+      const comps = st.components && typeof st.components === 'object' ? Object.values(st.components) : [];
+      const evidencia = (st.falhas || []).length > 0 || comps.some(c => c && (((c.falhas || []).length > 0) || statusHistoricoCBM(c))) ||
+        ['problema','diagnostico','diagnóstico','recomendacao','recomendação','obs','observacao','observação','os','prazo'].some(k => String(st[k] || '').trim() && String(st[k]).trim() !== '-');
+      return evidencia ? { isMedido: true, statusVal: status, falhas: st.falhas || [], components: st.components || {} } : null;
+    }
+    function estadosMedidosLaudoCBM(l) {
+      const out = {};
+      const considerar = (tag, st) => {
+        const chave = chaveTagHistoricoCBM(tag);
+        const medido = estadoMedidoHistoricoCBM(st);
+        if (chave && medido && !out[chave]) out[chave] = medido;
+      };
+      const considerarMapa = mapa => { if (mapa && typeof mapa === 'object' && !Array.isArray(mapa)) Object.keys(mapa).forEach(tag => considerar(tag, mapa[tag])); };
+      const considerarLista = lista => { if (Array.isArray(lista)) lista.forEach(eq => { if (eq) considerar(eq.baseTag || eq.tag || eq.tagBase, eq.analysisState || eq.state || eq); }); };
+      if (!l) return out;
+      considerarMapa(l.snapshot && l.snapshot.state);
+      considerarMapa(l.state);
+      considerarMapa(l.analysisState);
+      considerarLista(l.snapshot && l.snapshot.equipamentos);
+      considerarLista(l.equipamentos);
+      considerarLista(l.tags);
+      return out;
+    }
+    function estadoTagLaudoCBM(l, baseTag) {
+      return estadosMedidosLaudoCBM(l)[chaveTagHistoricoCBM(baseTag)] || null;
+    }
+    function historicoDerivadoCBM(snapshotLaudo, fabricaFonte) {
+      // Histórico é leitura derivada: conteúdo principal do snapshot segue
+      // imutável e nenhum documento salvo é reescrito. Mescla o histórico
+      // congelado com laudos elegíveis já carregados da nuvem (inclui laudo
+      // antigo sem snapshot); pendente local fora do PDF de laudo salvo.
+      const fabrica = fabricaFonte || (snapshotLaudo && snapshotLaudo.fabrica) || currentFabrica;
+      const vistos = new Set();
+      const out = [];
+      const adicionar = (l, exigirNuvem) => {
+        if (!l || (exigirNuvem && l.pendenteNuvem && !l.docId)) return;
+        if (((l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba') !== fabrica) return;
+        const chave = String(l.docId || l.id || '') || [l.dataColeta || l.dataAnalise || '', (l.rotas || []).join(','), l.rota || ''].join('|');
+        if (vistos.has(chave)) return;
+        vistos.add(chave);
+        out.push(l);
+      };
+      ((snapshotLaudo && snapshotLaudo.historico) || []).forEach(l => adicionar(l, false));
+      (cloudLaudos || []).forEach(l => adicionar(l, true));
+      return out;
+    }
+    function resumirStateHistoricoCBM(state, tagsRelevantes) {
+      const relevantes = tagsRelevantes ? new Set([...tagsRelevantes].map(chaveTagHistoricoCBM)) : null;
       const out = {};
       Object.keys(state || {}).forEach(tag => {
-        const st = state[tag] || {};
-        if (!st.isMedido) return;
+        const chave = chaveTagHistoricoCBM(tag);
+        if (relevantes && !relevantes.has(chave)) return;
+        const st = estadoMedidoHistoricoCBM(state[tag]);
+        if (!st) return;
         const comps = {};
         if (st.components) Object.keys(st.components).forEach(k => {
           const c = st.components[k] || {};
           if ((c.falhas || []).length) comps[k] = { falhas: c.falhas };
         });
-        out[tag] = { isMedido: true, statusVal: st.statusVal || 'NORMAL', falhas: st.falhas || [], components: comps };
+        out[chave] = { isMedido: true, statusVal: st.statusVal, falhas: st.falhas || [], components: comps };
       });
       return out;
     }
-    function snapshotHistoricoCBM() {
+    function resumirLaudoHistoricoCBM(l, tagsRelevantes) {
+      const relevantes = tagsRelevantes ? new Set([...tagsRelevantes].map(chaveTagHistoricoCBM)) : null;
+      const estados = estadosMedidosLaudoCBM(l);
+      const state = {};
+      Object.keys(estados).forEach(chave => {
+        if (relevantes && !relevantes.has(chave)) return;
+        const st = estados[chave];
+        const comps = {};
+        if (st.components) Object.keys(st.components).forEach(k => {
+          const c = st.components[k] || {};
+          if ((c.falhas || []).length) comps[k] = { falhas: c.falhas };
+        });
+        state[chave] = { isMedido: true, statusVal: st.statusVal, falhas: st.falhas || [], components: comps };
+      });
+      return state;
+    }
+    function snapshotHistoricoCBM(laudoObj) {
+      // v8.2: relevantes às tags/rotas e aos meses exibidos (grade 6,
+      // cartão 8), não só 24 recentes genéricos. State resumido só com as
+      // tags deste laudo, para caber sem apagar o histórico inteiro.
+      const tagsRelevantes = new Set(Object.keys((laudoObj && laudoObj.state) || {}).map(chaveTagHistoricoCBM));
+      const rotasRelevantes = new Set(((laudoObj && laudoObj.rotas) || []).filter(r => r && r !== 'TODAS_ROTAS'));
+      const dataBase = String((laudoObj && (laudoObj.dataColeta || laudoObj.dataAnalise)) || '').slice(0, 7);
+      const meses = /^\d{4}-\d{2}$/.test(dataBase) ? new Set(mesesHistoricoLaudo(dataBase + '-01', 8).map(m => m.chave)) : null;
       return (cloudLaudos || [])
-        .filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica && !l.pendenteNuvem)
-        .slice(0, 24)
-        .map(l => ({
-          fabrica: l.fabrica || currentFabrica, dataColeta: l.dataColeta || '', dataAnalise: l.dataAnalise || '',
-          rotas: deepCloneCBM(l.rotas || []), rota: l.rota || '',
-          state: resumirStateHistoricoCBM((l.snapshot && l.snapshot.state) || l.state || {})
+        .filter(l => ((l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba') === currentFabrica && !l.pendenteNuvem)
+        .map(l => {
+          const data = String(l.dataColeta || l.dataAnalise || '').slice(0, 10);
+          const state = resumirLaudoHistoricoCBM(l, tagsRelevantes.size ? tagsRelevantes : null);
+          const rotasLaudo = [...(l.rotas || []), l.rota || ''];
+          const rotaRelevante = !rotasRelevantes.size || rotasLaudo.some(r => rotasRelevantes.has(r) || r === 'TODAS_ROTAS');
+          return { l, data, state, relevante: Object.keys(state).length > 0 && rotaRelevante && (!meses || meses.has(data.slice(0, 7))) };
+        })
+        .filter(x => x.relevante)
+        .sort((a, b) => String(b.data).localeCompare(String(a.data)) || (Number(b.l.id) || 0) - (Number(a.l.id) || 0))
+        .slice(0, 60)
+        .map(({ l, state }) => ({
+          id: l.id || null, docId: l.docId || null,
+          fabrica: (l.snapshot && l.snapshot.fabrica) || l.fabrica || currentFabrica,
+          dataColeta: l.dataColeta || '', dataAnalise: l.dataAnalise || '',
+          rotas: deepCloneCBM(l.rotas || []), rota: l.rota || '', state
         }));
     }
     // v7.0: tamanho estimado do documento (bytes UTF-8 do JSON).
@@ -4536,9 +4646,17 @@
       if (tamanhoDocCBM(doc) <= limite) return { doc, fotosOmitidas, historicoOmitido: false };
       let historicoOmitido = false;
       if (doc.snapshot && (doc.snapshot.historico || []).length) {
-        doc.snapshot.historico = [];
-        doc.snapshot.historicoOmitidoPorTamanho = true;
-        historicoOmitido = true;
+        // v8.2: poda gradual (só tags deste laudo, depois os mais antigos)
+        // antes de desistir do histórico; dezembro relevante não some
+        // inteiro por causa de foto grande.
+        const tagsDoc = new Set(Object.keys(doc.state || {}).map(chaveTagHistoricoCBM));
+        doc.snapshot.historico = doc.snapshot.historico.map(h => ({ ...h, state: resumirLaudoHistoricoCBM(h, tagsDoc.size ? tagsDoc : null) })).filter(h => Object.keys(h.state).length);
+        while (doc.snapshot.historico.length > 1 && tamanhoDocCBM(doc) > limite) doc.snapshot.historico.pop();
+        if (tamanhoDocCBM(doc) > limite && doc.snapshot.historico.length) {
+          // Mantém ao menos o histórico mais recente relevante; fotos são
+          // reduzidas na etapa seguinte antes de apagar esse último.
+          doc.snapshot.historico = doc.snapshot.historico.slice(0, 1);
+        }
       }
       const equips = (doc.snapshot && doc.snapshot.equipamentos) || [];
       // foto repetida em tagRegistry (formato antigo/pendente local) sai
@@ -4559,6 +4677,11 @@
         // Último recurso: sem foto no snapshot, mantendo tag/dados/laudo.
         equips.forEach(eq => { if (eq && eq.photo) { eq.photo = null; eq.fotoOmitidaPorTamanho = true; fotosOmitidas++; } });
       }
+      if (tamanhoDocCBM(doc) > limite && doc.snapshot && (doc.snapshot.historico || []).length) {
+        doc.snapshot.historico = [];
+        doc.snapshot.historicoOmitidoPorTamanho = true;
+        historicoOmitido = true;
+      }
       return { doc, fotosOmitidas, historicoOmitido };
     }
     async function buildLaudoSnapshotCBM(laudoObj) {
@@ -4570,7 +4693,7 @@
         // state fica só no nível do laudo (não repetido dentro do snapshot);
         // equipamentos não repetem analysisState (hidratado na leitura).
         equipamentos: snapshotEquipamentosCBM(laudoObj.rotas, laudoObj.dataColeta, laudoObj.state),
-        historico: snapshotHistoricoCBM()
+        historico: snapshotHistoricoCBM(laudoObj)
       };
       return snap;
     }
@@ -4580,9 +4703,14 @@
         const snap = deepCloneCBM(laudo.snapshot);
         if (!snap.state) snap.state = deepCloneCBM(laudo.state || {});
         snap.equipamentos.forEach(eq => {
-          if (eq && !eq.analysisState) eq.analysisState = deepCloneCBM((snap.state || {})[eq.baseTag || eq.tag] || {});
+          if (eq && !eq.analysisState) eq.analysisState = deepCloneCBM(estadoTagLaudoCBM({ state: snap.state || {} }, eq.baseTag || eq.tag) || (snap.state || {})[eq.baseTag || eq.tag] || {});
           if (eq && !eq.photo && eq.tagRegistry && eq.tagRegistry.photo) eq.photo = eq.tagRegistry.photo;
         });
+        snap.historico = historicoDerivadoCBM(snap, snap.fabrica || laudo.fabrica || currentFabrica);
+        if ((!snap.rotas || !snap.rotas.length) && Array.isArray(snap.equipamentos)) {
+          snap.rotas = [...new Set(snap.equipamentos.map(eq => eq && eq.rota).filter(Boolean))];
+          snap.rota = snap.rota || snap.rotas.join(', ');
+        }
         return snap;
       }
       return null; // laudo antigo sem snapshot: fallback mínimo nos chamadores
@@ -4656,11 +4784,12 @@
       Object.keys(relatorioAnalysisState || {}).forEach(tag => {
         if (tagsDoLaudo.has(tag)) stateFiltrado[tag] = relatorioAnalysisState[tag];
       });
+      const rotasGravadas = (selectedRotas.includes('TODAS_ROTAS') || selectedRotas.length === 0) ? rotasDoLaudo.slice() : selectedRotas;
       const laudoObj = {
         id: Date.now(),
         fabrica: currentFabrica,
-        rotas: selectedRotas,
-        rota: selectedRotas.join(', '),
+        rotas: rotasGravadas,
+        rota: rotasGravadas.join(', '),
         dataColeta: dataColeta,
         dataAnalise: dataAnalise,
         responsavelTecnico: respTecnicoInput,
@@ -5263,9 +5392,9 @@
       const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
       const porMes = {};
       (historicoFonte || cloudLaudos || []).forEach(l => {
-        if ((l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
-        const st = ((l.snapshot && l.snapshot.state) || l.state) && ((l.snapshot && l.snapshot.state) || l.state)[baseTag];
-        if (!st || !st.isMedido) return;
+        if (((l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
+        const st = estadoTagLaudoCBM(l, baseTag);
+        if (!st) return;
         const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
         const mes = data.slice(0,7);
@@ -5306,11 +5435,11 @@
       }
       let melhor = null;
       (historicoFonte || cloudLaudos || []).forEach(l => {
-        if ((l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
+        if (((l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba') !== (fabricaFonte || currentFabrica)) return;
         const data = String(l.dataColeta || l.dataAnalise || '').slice(0,10);
         if (!data.startsWith(mesChave)) return;
-        const st = ((l.snapshot && l.snapshot.state) || l.state) && ((l.snapshot && l.snapshot.state) || l.state)[baseTag];
-        if (!st || !st.isMedido) return;
+        const st = estadoTagLaudoCBM(l, baseTag);
+        if (!st) return;
         if (!melhor || data > melhor.data) melhor = { data, status: (st.statusVal || 'NORMAL').toUpperCase() };
       });
       return melhor ? melhor.status : 'N/M';
@@ -5708,7 +5837,7 @@
         const dataAnaliseInput = snapshotLaudo ? (snapshotLaudo.dataAnalise || '') : (document.getElementById('rel_data_analise') ? document.getElementById('rel_data_analise').value : '');
         const respTecnicoInput = snapshotLaudo ? (snapshotLaudo.responsavelTecnico || 'Técnico Responsável') : ((document.getElementById('rel_responsavel_tecnico')?.value || document.getElementById('rel_responsavel_tecnico_bar')?.value || '').trim() || localStorage.getItem('inspectcbm_last_resp_tecnico') || 'CARLOS SILVA');
         if (!snapshotLaudo) localStorage.setItem('inspectcbm_last_resp_tecnico', respTecnicoInput);
-        const historicoFonte = snapshotLaudo ? (snapshotLaudo.historico || []) : null;
+        const historicoFonte = snapshotLaudo ? historicoDerivadoCBM(snapshotLaudo, snapshotLaudo.fabrica || currentFabrica) : null;
         const fabricaFonte = snapshotLaudo ? (snapshotLaudo.fabrica || currentFabrica) : currentFabrica;
         
         let dataColetaFmt = new Date().toLocaleDateString('pt-PT');
