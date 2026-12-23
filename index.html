@@ -89,7 +89,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v6.3: recriar/importar rota excluída limpa tombstone legado; v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v6.3</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v7.0: regra dura anti-duplicação (nenhum caminho automático duplica tag; cadastro/importação de tag existente exige confirmação mostrando onde ela está; apagar duplicada nunca apaga foto/informação da outra) e laudo compactado p/ caber no limite da nuvem, com reenvio do laudo que ficou só local; v6.9: recuperar fotos do histórico em Gerenciar Tags (só tag sem foto da rota selecionada, com prévia, sem sobrescrever foto existente); v6.8: apagar tag manualmente nunca apaga o cadastro/foto se ela existe em outra rota ou fábrica (remove só da rota atual, com tombstone); v6.7: laudo salva só as tags das rotas selecionadas, recuperação pelo histórico nunca copia tag que já tem rota dona em outra fábrica/rota e limpar duplicadas enxerga outras fábricas; v6.6: ordem dos equipamentos propaga entre aparelhos e aviso honesto se a nuvem não salvar; v6.5: reordenar equipamentos da rota; v6.4: transferir rota entre fábricas; v6.3: recriar/importar rota excluída limpa tombstone legado; v6.2: exclusão de rota corrigida (tombstone por fábrica), supervisório em cascata fábricas/rotas com todas as fábricas no cabeçalho, prioridades no fim da página e exclusão de ordens SAP em lote">v7.0</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -1124,7 +1124,8 @@
         <label class="block text-xs text-slate-400 font-mono">Tags na Rota Selecionada:</label>
         <div id="lista-tags-cadastradas" class="max-h-40 overflow-y-auto space-y-1.5 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs"></div>
       </div>
-      <div class="flex justify-between pt-2 gap-2">
+      <div class="flex flex-wrap justify-between pt-2 gap-2">
+        <button onclick="recuperarFotosDoHistorico()" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs border border-emerald-500/40"><i class="fa-solid fa-camera-rotate mr-1"></i>Recuperar fotos do histórico</button>
         <button onclick="limparDuplicadasDaRota()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold px-3 py-2 rounded-xl text-xs border border-rose-500/40">Limpar duplicadas de outras rotas</button>
         <button onclick="closeTagsModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2 rounded-xl text-xs border border-slate-700">Concluído</button>
       </div>
@@ -1288,6 +1289,7 @@
     }
     let deletedTags = [];
     let deletedRouteTags = []; // 'fabrica|rota|tag' removidas só daquela rota
+    let duplicadasAutorizadas = []; // v7.0: 'fabrica|rota|tag' que o usuário confirmou explicitamente cadastrar mesmo já existindo em outra rota/fábrica
     let deletedFabricas = [];
     let deletedInspetores = [];
     let cloudConfigLoaded = false;
@@ -1662,6 +1664,77 @@
       showToast("Fábrica renomeada com sucesso!", "success");
     }
 
+    // v7.0 REGRA DURA (Rafael, 23/12/2026): tag não duplica por nada.
+    // Nenhum caminho automático (recuperação, enriquecimento, mescla de
+    // configuração, laudo, ordens) cria segunda ocorrência de tag que já
+    // existe em qualquer rota/fábrica. Só cadastro manual/importação com
+    // confirmação explícita (duplicadasAutorizadas) pode duplicar. Apagar
+    // uma ocorrência duplicada nunca apaga foto/informação da outra.
+    function normTagIdCBM(tag) { return String(tag || '').trim().toUpperCase().replace(/\//g, '_'); }
+    function tagJaTemRotaDona(fab, rota, tag) {
+      if (!tag) return false;
+      const alvo = normTagIdCBM(tag);
+      return Object.keys(fabricaTagMap || {}).some(f =>
+        Object.keys(fabricaTagMap[f] || {}).some(r =>
+          !(f === fab && r === rota) && (fabricaTagMap[f][r] || []).some(t => normTagIdCBM(t) === alvo)));
+    }
+    function lugaresDaTag(tag, fab, rota) {
+      const lugares = [];
+      if (!tag) return lugares;
+      const alvo = normTagIdCBM(tag);
+      Object.keys(fabricaTagMap || {}).forEach(f => {
+        Object.keys(fabricaTagMap[f] || {}).forEach(r => {
+          const tags = fabricaTagMap[f][r];
+          if (!(f === fab && r === rota) && Array.isArray(tags) && tags.some(t => normTagIdCBM(t) === alvo)) lugares.push(`${f} / ${r}`);
+        });
+      });
+      return lugares;
+    }
+    // Mescla segura v7.0: recebe mapas já unidos (nuvem+local) e remove
+    // ocorrência extra NÃO autorizada de tag que já tem dona. Prioridade de
+    // quem fica: ocorrência que já estava na nuvem (mapaReferencia), depois
+    // ocorrência autorizada explicitamente, depois a primeira. Assim um
+    // aparelho antigo/contaminado empurrando configuração não cria duplicada
+    // nova nem ressuscita a removida; duplicada antiga já na nuvem continua
+    // visível para limpeza manual com prévia (não escolhemos a dona sozinhos).
+    function aplicarRegraTagUnicaCBM(mapaUnido, mapaReferencia, autorizadas) {
+      const auth = new Set(autorizadas || []);
+      const refKeys = new Set();
+      Object.keys(mapaReferencia || {}).forEach(fab => Object.keys(mapaReferencia[fab] || {}).forEach(rota =>
+        (mapaReferencia[fab][rota] || []).forEach(tag => refKeys.add(routeTagKey(fab, rota, normTagIdCBM(tag))))));
+      const ocorrencias = {};
+      Object.keys(mapaUnido || {}).forEach(fab => Object.keys(mapaUnido[fab] || {}).forEach(rota =>
+        (mapaUnido[fab][rota] || []).forEach(tag => {
+          const n = normTagIdCBM(tag);
+          (ocorrencias[n] = ocorrencias[n] || []).push({ fab, rota, tag, key: routeTagKey(fab, rota, n) });
+        })));
+      const remover = new Set();
+      Object.values(ocorrencias).forEach(lista => {
+        if (lista.length < 2) return;
+        const naReferencia = lista.filter(o => refKeys.has(o.key));
+        const autorizadasLista = lista.filter(o => auth.has(o.key));
+        const manter = new Set();
+        if (naReferencia.length) naReferencia.forEach(o => manter.add(o.key));
+        else manter.add(lista[0].key);
+        autorizadasLista.forEach(o => manter.add(o.key));
+        lista.forEach(o => { if (!manter.has(o.key)) remover.add(o.key); });
+      });
+      const out = {};
+      Object.keys(mapaUnido || {}).forEach(fab => {
+        out[fab] = {};
+        Object.keys(mapaUnido[fab] || {}).forEach(rota => {
+          const vistas = new Set();
+          out[fab][rota] = (mapaUnido[fab][rota] || []).filter(tag => {
+            const n = normTagIdCBM(tag);
+            if (vistas.has(n)) return false;
+            vistas.add(n);
+            return !remover.has(routeTagKey(fab, rota, n));
+          });
+        });
+      });
+      return out;
+    }
+
     function mergeAndPersistRotasAndTags() {
       // 1. Filtrar rotas excluídas pelo usuário para NUNCA ressuscitarem
       defaultRotas = filtrarRotasVivas(currentFabrica, defaultRotas);
@@ -1688,7 +1761,7 @@
         if (rFab === currentFabrica && r.rota && r.baseTag && !isDeletedRota(currentFabrica, r.rota)) {
           if (defaultRotas.includes(r.rota)) {
             if (!defaultTagMap[r.rota]) defaultTagMap[r.rota] = [];
-            if (!defaultTagMap[r.rota].includes(r.baseTag) && !deletedRouteTags.includes(routeTagKey(currentFabrica, r.rota, r.baseTag))) {
+            if (!defaultTagMap[r.rota].includes(r.baseTag) && !tagJaTemRotaDona(currentFabrica, r.rota, r.baseTag) && !deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(r.baseTag)) && !deletedRouteTags.includes(routeTagKey(currentFabrica, r.rota, normTagIdCBM(r.baseTag)))) {
               defaultTagMap[r.rota].push(r.baseTag);
             }
           }
@@ -1702,6 +1775,7 @@
         localStorage.setItem('inspectcbm_current_fabrica', currentFabrica);
         localStorage.setItem('inspectcbm_deleted_rotas', JSON.stringify(deletedRotas));
         localStorage.setItem('inspectcbm_deleted_tags', JSON.stringify(deletedTags));
+        localStorage.setItem('inspectcbm_duplicadas_autorizadas', JSON.stringify(duplicadasAutorizadas));
         localStorage.setItem('inspectcbm_deleted_fabricas', JSON.stringify(deletedFabricas));
         localStorage.setItem('inspectcbm_deleted_inspetores', JSON.stringify(deletedInspetores));
         localStorage.setItem('inspectcbm_fabrica_rotas_map', JSON.stringify(fabricaRotasMap));
@@ -1736,8 +1810,8 @@
           if (!ensureFab(fab) || !rota || isDeletedRota(fab, rota)) return;
           if (!fabricaRotasMap[fab].includes(rota)) { fabricaRotasMap[fab].push(rota); changed = true; }
           if (!fabricaTagMap[fab][rota]) fabricaTagMap[fab][rota] = [];
-          const jaEmOutraRota = tag && Object.keys(fabricaTagMap[fab] || {}).some(r => r !== rota && (fabricaTagMap[fab][r] || []).includes(tag));
-          if (tag && !jaEmOutraRota && !deletedTags.includes(tag) && !deletedRouteTags.includes(routeTagKey(fab, rota, tag)) && !fabricaTagMap[fab][rota].includes(tag)) {
+          const jaEmOutraRota = tagJaTemRotaDona(fab, rota, tag);
+          if (tag && !jaEmOutraRota && !deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(tag)) && !deletedRouteTags.includes(routeTagKey(fab, rota, normTagIdCBM(tag))) && !fabricaTagMap[fab][rota].some(t => normTagIdCBM(t) === normTagIdCBM(tag))) {
             fabricaTagMap[fab][rota].push(tag); changed = true;
           }
         };
@@ -1754,15 +1828,29 @@
           (pl.registros || []).forEach(r => ensureRouteTag(r.fabrica || fab, r.rota, r.baseTag || r.tag));
         });
         (cloudLaudos || []).forEach(l => {
-          const fab = l.fabrica || 'Planta Curitiba';
+          const fab = (l.snapshot && l.snapshot.fabrica) || l.fabrica || 'Planta Curitiba';
           ensureFab(fab);
-          const rotasLaudo = (l.rotas && l.rotas.length ? l.rotas : (l.rota ? l.rota.split(',').map(x => x.trim()).filter(Boolean) : []));
+          const rotasLaudo = (l.rotas && l.rotas.length ? l.rotas : (l.rota ? l.rota.split(',').map(x => x.trim()).filter(Boolean) : []))
+            .filter(r => r && r !== 'TODAS_ROTAS');
           rotasLaudo.forEach(rota => ensureRouteTag(fab, rota, null));
-          Object.keys(l.state || {}).forEach(tag => {
-            const known = tagRouteLookup[tag];
-            if (known) ensureRouteTag(known.fab, known.rota, tag);
-            else if (rotasLaudo.length === 1) ensureRouteTag(fab, rotasLaudo[0], tag);
-          });
+          // v6.7: estar no state de um laudo NÃO prova que a tag é daquela
+          // rota (o state antigo acumulava tags de todas as rotas já
+          // renderizadas). Só recupera tag de laudo pelo snapshot, onde cada
+          // equipamento traz sua rota explícita; sem snapshot, só pelo dono
+          // conhecido num registro de coleta. A trava global de
+          // ensureRouteTag impede copiar tag que já tem rota dona.
+          const equipsSnap = (l.snapshot && Array.isArray(l.snapshot.equipamentos)) ? l.snapshot.equipamentos : null;
+          if (equipsSnap) {
+            equipsSnap.forEach(eq => {
+              const tag = eq && (eq.baseTag || eq.tag);
+              if (tag && eq.rota) ensureRouteTag(fab, eq.rota, tag);
+            });
+          } else {
+            Object.keys(l.state || {}).forEach(tag => {
+              const known = tagRouteLookup[tag];
+              if (known) ensureRouteTag(known.fab, known.rota, tag);
+            });
+          }
         });
         // Backup diário da configuração (criado antes da 1ª gravação do dia):
         // se existir e tiver fábricas/rotas/tags a mais, mescla de volta.
@@ -1843,6 +1931,8 @@
         if (!fabricaRotasMap["Planta Curitiba"]) fabricaRotasMap["Planta Curitiba"] = defaultRotas;
         if (!fabricaTagMap["Planta Curitiba"]) fabricaTagMap["Planta Curitiba"] = defaultTagMap;
 
+        const cachedAuth = localStorage.getItem('inspectcbm_duplicadas_autorizadas');
+        if (cachedAuth) { const p = JSON.parse(cachedAuth); if (Array.isArray(p)) duplicadasAutorizadas = p; }
         const cachedTags = localStorage.getItem('inspectcbm_cached_tags');
         if (cachedTags) cloudTagRegistry = JSON.parse(cachedTags);
         const cachedRecords = localStorage.getItem('inspectcbm_cached_records');
@@ -1879,6 +1969,7 @@
             if (Array.isArray(data.deletedRouteTags)) deletedRouteTags = [...new Set([...deletedRouteTags, ...data.deletedRouteTags])];
             if (Array.isArray(data.deletedFabricas)) deletedFabricas = [...new Set([...deletedFabricas, ...data.deletedFabricas])];
             if (Array.isArray(data.deletedInspetores)) deletedInspetores = [...new Set([...deletedInspetores, ...data.deletedInspetores])];
+            if (Array.isArray(data.duplicadasAutorizadas)) duplicadasAutorizadas = [...new Set([...duplicadasAutorizadas, ...data.duplicadasAutorizadas])];
             // Mescla (união) nuvem + local: uma configuração truncada na
             // nuvem nunca apaga fábricas/rotas/tags que este aparelho já tem.
             availableFabricas = unionStrings(data.fabricas, availableFabricas)
@@ -1890,9 +1981,11 @@
               fabricaRotasMap[fab] = unionStrings(cloudRoutes, fabricaRotasMap[fab])
                 .filter(r => !_delR.has(r) && !_delR.has(rotaTombKey(fab, r)));
               const cloudTags = (data.fabricaTagMap || {})[fab] || (fab === currentFabrica ? data.tagMap : {});
-              fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT, fab);
+              fabricaTagMap[fab] = mergeTagMaps(cloudTags, fabricaTagMap[fab], _delR, _delT, fab, false);
               fabricaRotasMap[fab].forEach(r => { if (!fabricaTagMap[fab][r]) fabricaTagMap[fab][r] = []; });
             });
+            // v7.0: união nuvem+local não pode criar duplicada nova.
+            fabricaTagMap = aplicarRegraTagUnicaCBM(fabricaTagMap, data.fabricaTagMap || {}, duplicadasAutorizadas);
             if (!availableFabricas.includes(currentFabrica)) {
               currentFabrica = availableFabricas[0] || 'Planta Curitiba';
             }
@@ -1914,6 +2007,8 @@
             availableFalhaTypes = unionStrings(data.availableFalhaTypes, availableFalhaTypes);
           }
         } else {
+          fabricaTagMap = aplicarRegraTagUnicaCBM(fabricaTagMap, {}, duplicadasAutorizadas);
+          defaultTagMap = fabricaTagMap[currentFabrica] || defaultTagMap;
           db.collection("inspectcbm_config").doc("rotas_tags").set({
             rotas: defaultRotas,
             tagMap: defaultTagMap,
@@ -1922,7 +2017,7 @@
             fabricas: availableFabricas,
             fabricaRotasMap: { [currentFabrica]: defaultRotas },
             fabricaTagMap: { [currentFabrica]: defaultTagMap },
-            deletedRotas: deletedRotas
+            deletedRotas: deletedRotas, deletedTags: deletedTags, deletedRouteTags: deletedRouteTags, duplicadasAutorizadas: duplicadasAutorizadas
           }, { merge: true }).catch(() => {});
         }
         mergeAndPersistRotasAndTags();
@@ -1974,9 +2069,21 @@
           fetched.push({ docId: doc.id, ...doc.data() });
         });
         fetched.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-        if (fetched.length > 0) {
-          cloudLaudos = fetched;
+        // v7.0: laudo que ficou só local (pendente) nunca é apagado pelo
+        // listener; ele é mantido e reenviado sem duplicar o da nuvem.
+        let pendentesLocais = (cloudLaudos || []).filter(l => l && l.pendenteNuvem && !l.docId);
+        if (!pendentesLocais.length) {
+          try {
+            const cachedP = JSON.parse(localStorage.getItem('inspectcbm_cached_laudos') || '[]');
+            if (Array.isArray(cachedP)) pendentesLocais = cachedP.filter(l => l && l.pendenteNuvem && !l.docId);
+          } catch(e) {}
+        }
+        const idsFetched = new Set(fetched.map(l => String(l.id)));
+        pendentesLocais = pendentesLocais.filter(l => !idsFetched.has(String(l.id)));
+        if (fetched.length > 0 || pendentesLocais.length) {
+          cloudLaudos = [...pendentesLocais, ...fetched].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
           try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+          if (pendentesLocais.length) setTimeout(() => reenviarLaudosPendentesCBM(false), 600);
         } else if (cloudLaudos.length === 0) {
           try {
             const cached = localStorage.getItem('inspectcbm_cached_laudos');
@@ -2039,15 +2146,22 @@
     }
 
     function routeTagKey(fab, rota, tag) { return fab + '|' + rota + '|' + tag; }
-    function mergeTagMaps(cloudMap, localMap, deletedRouteSet, deletedTagSet, fab) {
+    function mergeTagMaps(cloudMap, localMap, deletedRouteSet, deletedTagSet, fab, preferLocalOrder) {
       const out = {};
       const routes = unionStrings(Object.keys(cloudMap || {}), Object.keys(localMap || {}));
       routes.forEach(rota => {
         // v6.2: rota excluída sai da lista de rotas, mas suas tags cadastradas
         // ficam guardadas no mapa (recriar a rota com o mesmo nome as restaura).
-        out[rota] = unionStrings((cloudMap || {})[rota], (localMap || {})[rota])
-          .filter(tag => !deletedTagSet.has(tag))
-          .filter(tag => !fab || !deletedRouteTags.includes(routeTagKey(fab, rota, tag)));
+        // v6.6: quem manda na ORDEM depende do caminho. Ao SALVAR, a ordem
+        // local (a que o usuário acabou de arrumar) vence. Ao RECEBER da
+        // nuvem (listener), a ordem da nuvem vence e tag só-local entra no
+        // fim; antes o listener usava a ordem local antiga e a reordenação
+        // feita em outro aparelho nunca aparecia neste.
+        out[rota] = (preferLocalOrder
+          ? unionStrings((localMap || {})[rota], (cloudMap || {})[rota])
+          : unionStrings((cloudMap || {})[rota], (localMap || {})[rota]))
+          .filter(tag => !deletedTagSet.has(tag) && ![...deletedTagSet].some(t => normTagIdCBM(t) === normTagIdCBM(tag)))
+          .filter(tag => !fab || !deletedRouteTags.includes(routeTagKey(fab, rota, normTagIdCBM(tag))));
       });
       return out;
     }
@@ -2086,10 +2200,15 @@
               if (i >= 0) return !rotaPresenteLocal(entry.slice(0, i), entry.slice(i + 1));
               return !unionStrings(cloud.fabricas, availableFabricas).some(f => rotaPresenteLocal(f, entry));
             });
+          const mergedAutorizadas = unionStrings(cloud.duplicadasAutorizadas, duplicadasAutorizadas);
+          duplicadasAutorizadas = mergedAutorizadas;
+          // v7.0: tombstone NÃO cai só porque um aparelho antigo ainda tem a
+          // tag na rota (era assim que duplicada removida ressuscitava). Só
+          // cai se o recadastro foi explícito/autorizado naquela rota.
           const mergedDeletedTags = unionStrings(cloud.deletedTags, deletedTags)
-            .filter(t => !localTagsAll.includes(t));
+            .filter(t => !mergedAutorizadas.some(k => normTagIdCBM(k.split('|')[2]) === normTagIdCBM(t)));
           const mergedDeletedRouteTags = unionStrings(cloud.deletedRouteTags, deletedRouteTags)
-            .filter(k => { const [f, r, t] = k.split('|'); const m = (fabricaTagMap[f] || {})[r] || []; return !m.includes(t); });
+            .filter(k => !mergedAutorizadas.includes(k));
           deletedRouteTags = mergedDeletedRouteTags;
           const mergedDeletedFabricas = unionStrings(cloud.deletedFabricas, deletedFabricas)
             .filter(f => !availableFabricas.includes(f));
@@ -2115,12 +2234,16 @@
               (fab === currentFabrica ? cloud.tagMap : {});
             const localTags = (fabricaTagMap || {})[fab] ||
               (fab === currentFabrica ? defaultTagMap : {});
-            mergedFabricaTags[fab] = mergeTagMaps(cloudTags, localTags, deletedRouteSet, deletedTagSet, fab);
+            mergedFabricaTags[fab] = mergeTagMaps(cloudTags, localTags, deletedRouteSet, deletedTagSet, fab, true);
             mergedFabricaRotas[fab].forEach(r => {
               if (!mergedFabricaTags[fab][r]) mergedFabricaTags[fab][r] = [];
             });
           });
 
+          // v7.0: mesmo com aparelho antigo empurrando config contaminada,
+          // a gravação não cria duplicada nova (referência = nuvem atual).
+          const mergedFabricaTagsUnicas = aplicarRegraTagUnicaCBM(mergedFabricaTags, cloud.fabricaTagMap || {}, mergedAutorizadas);
+          Object.keys(mergedFabricaTagsUnicas).forEach(fab => { mergedFabricaTags[fab] = mergedFabricaTagsUnicas[fab]; });
           const merged = {
             rotas: mergedFabricaRotas[currentFabrica] || defaultRotas,
             tagMap: mergedFabricaTags[currentFabrica] || defaultTagMap,
@@ -2135,6 +2258,7 @@
             deletedRouteTags: mergedDeletedRouteTags,
             deletedFabricas: mergedDeletedFabricas,
             deletedInspetores: mergedDeletedInspetores,
+            duplicadasAutorizadas: mergedAutorizadas,
             updatedAt: new Date().toISOString()
           };
 
@@ -2165,11 +2289,13 @@
         });
         mergeAndPersistRotasAndTags();
         updateSupervisoryKPIs();
+        return true;
       } catch (err) {
         console.error("Erro ao salvar configuração na nuvem:", err);
         if (typeof showToast === 'function') {
-          showToast('Não foi possível salvar a configuração na nuvem. Seus dados locais foram mantidos.', 'error');
+          showToast('Não foi possível salvar a configuração na nuvem. Ficou só neste aparelho: não limpe os dados do navegador e tente de novo fora da rede da planta.', 'error');
         }
+        return false;
       }
     }
 
@@ -2180,20 +2306,45 @@
       reader.onload = async function(event) {
         const text = event.target.result;
         const lines = text.split(/\r\n|\n/);
-        let importedCount = 0;
         const firstLine = lines[0] || "";
         const delimiter = firstLine.includes(';') ? ';' : ',';
+        const rows = [];
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim();
           if(!line) continue;
           const cols = line.split(delimiter).map(c => c.replace(/^["']|["']$/g, '').trim());
-          if (cols.length >= 7) {
+          if (cols.length >= 7) rows.push(cols);
+        }
+        // v7.0: importar tag que já existe em outra rota/fábrica (ou em
+        // outra rota da própria planilha) nunca duplica em silêncio.
+        fabricaTagMap[currentFabrica] = defaultTagMap;
+        const planejadas = {}; // norm -> rota da planilha
+        const conflitos = [];
+        rows.forEach(cols => {
+          const [rota, tag] = cols;
+          const cleanTag = String(tag || '').trim().toUpperCase();
+          if (!cleanTag || !rota) return;
+          const lugares = lugaresDaTag(cleanTag, currentFabrica, rota);
+          const norm = normTagIdCBM(cleanTag);
+          if (planejadas[norm] && planejadas[norm] !== rota) lugares.push(`${currentFabrica} / ${planejadas[norm]} (na própria planilha)`);
+          if (lugares.length) conflitos.push({ tag: cleanTag, rota, lugares });
+          if (!planejadas[norm]) planejadas[norm] = rota;
+        });
+        let duplicarAutorizado = false;
+        if (conflitos.length) {
+          const lista = conflitos.slice(0, 20).map(c => `${c.tag} → já está em ${c.lugares.join('; ')}; planilha manda para ${currentFabrica} / ${c.rota}`).join('\n');
+          duplicarAutorizado = await customConfirm(`ATENÇÃO: ${conflitos.length} tag(s) da planilha já existem em outra rota/fábrica:\n\n${lista}${conflitos.length > 20 ? `\n... e mais ${conflitos.length - 20}` : ''}\n\nConfirmar DUPLICA essas tags também na rota da planilha. Cancelar importa o resto e pula só essas duplicadas, sem mexer na foto/informação da rota dona.`);
+        }
+        let importedCount = 0;
+        const puladas = [];
+        for (const cols of rows) {
             const [rota, tag, composicao, equipamento, sapNumber, setor, area] = cols;
+            const cleanTag = String(tag || '').trim().toUpperCase();
+            if (!rota || !cleanTag) continue;
+            const lugares = lugaresDaTag(cleanTag, currentFabrica, rota);
+            if (lugares.length && !duplicarAutorizado) { puladas.push(cleanTag); continue; }
             if (!defaultRotas.includes(rota)) defaultRotas.push(rota);
             deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(currentFabrica, rota));
-            // v6.3: importar equipamentos recria a rota explicitamente; limpa
-            // também tombstone legado sem fábrica, preservando exclusão em
-            // outra fábrica que já tenha rota homônima cadastrada.
             if (deletedRotas.includes(rota)) {
               deletedRotas = deletedRotas.filter(r => r !== rota);
               Object.keys(fabricaRotasMap || {}).forEach(fab => {
@@ -2203,28 +2354,40 @@
               });
             }
             if (!defaultTagMap[rota]) defaultTagMap[rota] = [];
-            const cleanTag = tag.toUpperCase();
-            if (!defaultTagMap[rota].includes(cleanTag)) defaultTagMap[rota].push(cleanTag);
-            const tData = {
-              composicao: composicao || 'motor_elemento',
-              equipamento_nome: equipamento || '',
-              sap_number: sapNumber || '',
-              setor: setor || '',
-              area: area || ''
-            };
+            if (!defaultTagMap[rota].some(t => normTagIdCBM(t) === normTagIdCBM(cleanTag))) defaultTagMap[rota].push(cleanTag);
+            fabricaTagMap[currentFabrica] = defaultTagMap;
+            if (lugares.length && duplicarAutorizado) {
+              const k = routeTagKey(currentFabrica, rota, normTagIdCBM(cleanTag));
+              if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
+            }
+            deletedTags = deletedTags.filter(t => normTagIdCBM(t) !== normTagIdCBM(cleanTag));
+            deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, normTagIdCBM(cleanTag)));
+            // Campo vazio da planilha nunca apaga informação já cadastrada.
+            const tData = {};
+            if (composicao) tData.composicao = composicao;
+            if (equipamento) tData.equipamento_nome = equipamento;
+            if (sapNumber) tData.sap_number = sapNumber;
+            if (setor) tData.setor = setor;
+            if (area) tData.area = area;
             try {
-              await db.collection("inspectcbm_tags").doc(String(cleanTag).replace(/\//g, "_")).set(tData, { merge: true });
-              cloudTagRegistry[cleanTag] = { ...cloudTagRegistry[cleanTag], ...tData };
+              if (Object.keys(tData).length) {
+                await db.collection("inspectcbm_tags").doc(String(cleanTag).replace(/\//g, "_")).set(tData, { merge: true });
+                cloudTagRegistry[cleanTag] = { ...cloudTagRegistry[cleanTag], ...tData };
+              }
               importedCount++;
             } catch (err) {
               console.error("Erro ao salvar item importado na nuvem:", err);
             }
-          }
         }
-        await saveConfigToCloud();
+        const configSalva = await saveConfigToCloud();
         loadSavedRotas();
         populateFilters();
-        alert(`Importação concluída! ${importedCount} registos por Tag salvos na nuvem.`);
+        const avisoPuladas = puladas.length ? ` ${puladas.length} duplicada(s) pulada(s) sem mexer na rota dona: ${puladas.slice(0, 20).join(', ')}.` : '';
+        if (configSalva) {
+          alert(`Importação concluída! ${importedCount} registos por Tag salvos na nuvem.${avisoPuladas}`);
+        } else {
+          alert(`Atenção: ${importedCount} registos por Tag foram salvos, mas a rota/configuração NÃO foi confirmada na nuvem. Ela ficou só neste aparelho. Não limpe os dados do navegador; tente de novo fora da rede da planta e confira no outro aparelho antes de importar de novo.${avisoPuladas}`);
+        }
         document.getElementById('excel_file_input').value = "";
         onRotaChange(document.getElementById('rota_select').value);
       };
@@ -2421,7 +2584,7 @@
       defaultRotas.forEach((rota, index) => {
         const div = document.createElement('div');
         div.className = "flex justify-between items-center bg-slate-900 p-2.5 rounded-xl border border-slate-800";
-        div.innerHTML = `<span class="font-medium">${rota}</span> <button onclick="removeRota(${index})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1"><i class="fa-solid fa-trash-can"></i></button>`;
+        div.innerHTML = `<span class="font-medium">${rota}</span> <span class="flex items-center gap-1"><button onclick="transferRota(${index})" title="Transferir para outra fábrica" class="text-sky-400 hover:text-sky-300 text-xs px-2 py-1"><i class="fa-solid fa-arrow-right-arrow-left"></i> Transferir</button><button onclick="removeRota(${index})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1"><i class="fa-solid fa-trash-can"></i></button></span>`;
         container.appendChild(div);
       });
     }
@@ -2443,14 +2606,47 @@
         if(!defaultTagMap[val]) defaultTagMap[val] = [];
         fabricaRotasMap[currentFabrica] = defaultRotas;
         fabricaTagMap[currentFabrica] = defaultTagMap;
-        await saveConfigToCloud();
+        const savedRota = await saveConfigToCloud();
         document.getElementById('nova_rota_input').value = '';
         renderRotasList();
         loadSavedRotas();
         populateFilters();
         updateSupervisoryKPIs();
-        showToast(`Rota "${val}" adicionada à fábrica ${currentFabrica}!`, "success");
+        if (savedRota) showToast(`Rota "${val}" adicionada à fábrica ${currentFabrica}!`, "success");
       } else { alert(" Esta rota já existe nesta fábrica."); }
+    }
+
+    async function transferRota(index) {
+      const rotaName = defaultRotas[index];
+      const destinos = availableFabricas.filter(f => f !== currentFabrica);
+      if (!destinos.length) { alert('Não há outra fábrica cadastrada para receber a rota.'); return; }
+      const lista = destinos.map((f,i) => `${i+1} - ${f}`).join('\n');
+      const escolha = prompt(`Transferir a rota "${rotaName}" de ${currentFabrica} para qual fábrica?\n\n${lista}\n\nDigite o número da fábrica de destino:`);
+      if (escolha === null) return;
+      const destino = destinos[parseInt(escolha,10)-1];
+      if (!destino) { alert('Número inválido. Transferência cancelada.'); return; }
+      const tags = [...(defaultTagMap[rotaName] || [])];
+      const destinoJaTem = (fabricaRotasMap[destino] || []).includes(rotaName);
+      const tagsDestino = ((fabricaTagMap[destino] || {})[rotaName] || []).length;
+      const avisoDestino = destinoJaTem ? `\n\nATENÇÃO: já existe uma rota "${rotaName}" em ${destino} com ${tagsDestino} tag(s). As tags das duas serão JUNTADAS numa rota só, sem duplicar tag igual.` : '';
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      const conflitosTransfer = tags.filter(t => lugaresDaTag(t, currentFabrica, rotaName).some(l => l !== `${destino} / ${rotaName}`));
+      const avisoConflitos = conflitosTransfer.length ? `\n\nATENÇÃO: ${conflitosTransfer.length} tag(s) já existem em outra rota/fábrica e NÃO serão duplicadas no destino (continuam só na rota dona): ${conflitosTransfer.slice(0, 20).join(', ')}.` : '';
+      const confirmed = await customConfirm(`Transferir a rota "${rotaName}" (${tags.length} tag(s)) de ${currentFabrica} para ${destino}?\n\nA rota sai da fábrica atual e entra na de destino com as tags. Registros e laudos históricos não são apagados nem alterados.${avisoDestino}${avisoConflitos}`);
+      if (!confirmed) return;
+      if (!fabricaRotasMap[destino]) fabricaRotasMap[destino] = [];
+      if (!fabricaTagMap[destino]) fabricaTagMap[destino] = {};
+      if (!fabricaRotasMap[destino].includes(rotaName)) fabricaRotasMap[destino].push(rotaName);
+      fabricaTagMap[destino][rotaName] = [...new Set([...(fabricaTagMap[destino][rotaName] || []), ...tags.filter(t => !conflitosTransfer.includes(t))])];
+      defaultRotas = defaultRotas.filter(r => r !== rotaName);
+      delete defaultTagMap[rotaName];
+      fabricaRotasMap[currentFabrica] = defaultRotas;
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      deletedRotas = deletedRotas.filter(r => r !== rotaTombKey(destino, rotaName) && r !== rotaName);
+      if (!deletedRotas.includes(rotaTombKey(currentFabrica, rotaName))) deletedRotas.push(rotaTombKey(currentFabrica, rotaName));
+      const savedTransfer = await saveConfigToCloud();
+      renderRotasList(); loadSavedRotas(); populateFilters(); updateSupervisoryKPIs(); renderActiveTab();
+      if (savedTransfer) showToast(`Rota "${rotaName}" transferida para ${destino}! Confira no outro aparelho.`, 'success');
     }
 
     async function removeRota(index) {
@@ -2477,13 +2673,13 @@
         localStorage.setItem('inspectcbm_fabrica_tag_map', JSON.stringify(fabricaTagMap));
       } catch(e) {}
 
-      await saveConfigToCloud();
+      const savedRemove = await saveConfigToCloud();
       renderRotasList();
       loadSavedRotas();
       populateFilters();
       updateSupervisoryKPIs();
       renderActiveTab();
-      showToast(`Rota "${rotaName}" excluída permanentemente!`, "success");
+      if (savedRemove) showToast(`Rota "${rotaName}" excluída desta fábrica!`, "success");
     }
 
     function manageTagsModal() {
@@ -2513,9 +2709,27 @@
       tags.forEach((tag, index) => {
         const div = document.createElement('div');
         div.className = "flex justify-between items-center bg-slate-900 p-2.5 rounded-xl border border-slate-800 font-mono";
-        div.innerHTML = `<span class="text-amber-400 font-bold">${tag}</span> <button onclick="removeTag('${rota}', ${index})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1"><i class="fa-solid fa-trash-can"></i></button>`;
+        div.innerHTML = `<span class="text-amber-400 font-bold">${index+1}. ${tag}</span> <span class="flex items-center gap-1"><button onclick="moveTag('${rota}', ${index}, -999)" title="Mover para o primeiro" class="text-sky-400 hover:text-sky-300 text-xs px-1.5 py-1"><i class="fa-solid fa-angles-up"></i></button><button onclick="moveTag('${rota}', ${index}, -1)" title="Subir" class="text-sky-400 hover:text-sky-300 text-xs px-1.5 py-1"><i class="fa-solid fa-arrow-up"></i></button><button onclick="moveTag('${rota}', ${index}, 1)" title="Descer" class="text-sky-400 hover:text-sky-300 text-xs px-1.5 py-1"><i class="fa-solid fa-arrow-down"></i></button><button onclick="moveTag('${rota}', ${index}, 999)" title="Mover para o último" class="text-sky-400 hover:text-sky-300 text-xs px-1.5 py-1"><i class="fa-solid fa-angles-down"></i></button><button onclick="removeTag('${rota}', ${index})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1"><i class="fa-solid fa-trash-can"></i></button></span>`;
         container.appendChild(div);
       });
+    }
+
+    async function moveTag(rota, index, delta) {
+      const tags = defaultTagMap[rota] || [];
+      if (index < 0 || index >= tags.length) return;
+      let destino = delta === -999 ? 0 : delta === 999 ? tags.length - 1 : index + delta;
+      destino = Math.max(0, Math.min(tags.length - 1, destino));
+      if (destino === index) return;
+      const [tag] = tags.splice(index, 1);
+      tags.splice(destino, 0, tag);
+      defaultTagMap[rota] = tags;
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      renderTagsList();
+      const savedMove = await saveConfigToCloud();
+      renderTagsList();
+      onRotaChange(document.getElementById('rota_select').value);
+      populateFilters();
+      if (savedMove) showToast(`Equipamento ${tag} movido para a posição ${destino+1} da rota ${rota}.`, 'success');
     }
 
     async function addNewTag() {
@@ -2523,72 +2737,214 @@
       const tagVal = document.getElementById('nova_tag_input').value.trim().toUpperCase();
       if(!tagVal) return;
       if(!defaultTagMap[rota]) defaultTagMap[rota] = [];
-      if(!defaultTagMap[rota].includes(tagVal)) {
-        deletedTags = deletedTags.filter(t => t !== tagVal);
-        deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, tagVal));
-        defaultTagMap[rota].push(tagVal);
-        await saveConfigToCloud();
-        document.getElementById('nova_tag_input').value = '';
-        renderTagsList();
-        onRotaChange(document.getElementById('rota_select').value);
-        populateFilters();
-      } else { alert("Esta tag já está cadastrada nesta rota."); }
+      if(defaultTagMap[rota].some(t => normTagIdCBM(t) === normTagIdCBM(tagVal))) { alert("Esta tag já está cadastrada nesta rota."); return; }
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      const lugares = lugaresDaTag(tagVal, currentFabrica, rota);
+      if (lugares.length) {
+        const confirmed = await customConfirm(`A tag ${tagVal} já está cadastrada em: ${lugares.join('; ')}.\n\nCadastrar também em ${currentFabrica} / ${rota} vai DUPLICAR essa tag. Só confirme se for isso mesmo que você quer.`);
+        if (!confirmed) return;
+        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal));
+        if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
+      } else if (deletedTags.some(t => normTagIdCBM(t) === normTagIdCBM(tagVal)) || deletedRouteTags.includes(routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal)))) {
+        // Recadastro explícito na rota de onde ela foi removida.
+        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal));
+        if (!duplicadasAutorizadas.includes(k)) duplicadasAutorizadas.push(k);
+      }
+      deletedTags = deletedTags.filter(t => normTagIdCBM(t) !== normTagIdCBM(tagVal));
+      deletedRouteTags = deletedRouteTags.filter(k => k !== routeTagKey(currentFabrica, rota, normTagIdCBM(tagVal)));
+      defaultTagMap[rota].push(tagVal);
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      const savedAdd = await saveConfigToCloud();
+      document.getElementById('nova_tag_input').value = '';
+      renderTagsList();
+      onRotaChange(document.getElementById('rota_select').value);
+      populateFilters();
+      if (savedAdd) showToast(`Tag ${tagVal} cadastrada em ${rota}.`, 'success');
     }
 
     async function removeTag(rota, index) {
-      const tagToRemove = defaultTagMap[rota][index];
-      const emOutrasRotas = Object.keys(defaultTagMap).some(r => r !== rota && (defaultTagMap[r] || []).includes(tagToRemove));
-      if (emOutrasRotas) {
-        const confirmed = await customConfirm(`Remover a Tag ${tagToRemove} somente da rota ${rota}? Ela continua existindo na rota dela, com todos os parâmetros.`);
+      const tagToRemove = (defaultTagMap[rota] || [])[index];
+      if (!tagToRemove) return;
+      // v6.8: a rota dona pode estar em OUTRA fábrica (ex.: tag da
+      // Bis 01/Chocolate Fabricação duplicada no Forno 6). Antes, a
+      // checagem só olhava a fábrica atual e caía na exclusão permanente,
+      // gravando deletedTags e apagando foto/parâmetros da rota dona.
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      const lugares = lugaresDaTag(tagToRemove, currentFabrica, rota);
+      const removerDaRotaAtual = () => {
+        const tags = defaultTagMap[rota] || [];
+        const idx = tags[index] === tagToRemove ? index : tags.indexOf(tagToRemove);
+        if (idx >= 0) tags.splice(idx, 1);
+        defaultTagMap[rota] = tags;
+        fabricaTagMap[currentFabrica] = defaultTagMap;
+      };
+      if (lugares.length) {
+        const confirmed = await customConfirm(`Remover a Tag ${tagToRemove} somente da rota ${rota} (${currentFabrica})?\n\nEla também existe em: ${lugares.join('; ')}.\n\nEla continua existindo lá, com foto e parâmetros. Nada será apagado do cadastro dela.`);
         if (!confirmed) return;
-        defaultTagMap[rota].splice(index, 1);
-        const k = routeTagKey(currentFabrica, rota, tagToRemove);
+        removerDaRotaAtual();
+        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => x !== routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove)));
+        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove));
         if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
-        await saveConfigToCloud();
+        const savedRemoveTag = await saveConfigToCloud();
         renderTagsList();
         onRotaChange(document.getElementById('rota_select').value);
         populateFilters();
-        showToast(`Tag ${tagToRemove} removida da rota ${rota}.`, "success");
+        if (savedRemoveTag) showToast(`Tag ${tagToRemove} removida somente da rota ${rota}. Ela continua em ${lugares.join('; ')}.`, "success");
         return;
       }
-      const confirmed = await customConfirm(`Deseja realmente EXCLUIR permanentemente a Tag ${tagToRemove} e todos os seus parâmetros salvos?`);
+      const confirmed = await customConfirm(`Deseja realmente EXCLUIR permanentemente a Tag ${tagToRemove} e todos os seus parâmetros salvos?\n\nEla não existe em nenhuma outra rota ou fábrica.`);
       if (confirmed) {
-        defaultTagMap[rota].splice(index, 1);
+        removerDaRotaAtual();
+        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => normTagIdCBM(x.split('|')[2]) !== normTagIdCBM(tagToRemove));
         if (!deletedTags.includes(tagToRemove)) deletedTags.push(tagToRemove);
-        const _k = routeTagKey(currentFabrica, rota, tagToRemove);
+        const _k = routeTagKey(currentFabrica, rota, normTagIdCBM(tagToRemove));
         if (!deletedRouteTags.includes(_k)) deletedRouteTags.push(_k);
-        await saveConfigToCloud();
-        try {
-          await db.collection("inspectcbm_tags").doc(String(tagToRemove).replace(/\//g, "_")).delete();
-          delete cloudTagRegistry[tagToRemove];
-        } catch(e) {
-          console.error("Erro ao remover tag da nuvem:", e);
+        const savedDeleteTag = await saveConfigToCloud();
+        // Só apaga o cadastro global depois que a configuração salvou na
+        // nuvem; se a gravação falhar, foto/parâmetros ficam intactos.
+        if (savedDeleteTag) {
+          try {
+            await db.collection("inspectcbm_tags").doc(String(tagToRemove).replace(/\//g, "_")).delete();
+            delete cloudTagRegistry[tagToRemove];
+          } catch(e) {
+            console.error("Erro ao remover tag da nuvem:", e);
+          }
         }
         renderTagsList();
         onRotaChange(document.getElementById('rota_select').value);
         populateFilters();
-        showToast(`Tag ${tagToRemove} excluída com sucesso!`, "success");
+        if (savedDeleteTag) showToast(`Tag ${tagToRemove} excluída com sucesso!`, "success");
       }
     }
 
     async function limparDuplicadasDaRota() {
       const rota = document.getElementById('modal_tag_rota_select').value;
       const tags = defaultTagMap[rota] || [];
-      const duplicadas = tags.filter(tag => Object.keys(defaultTagMap).some(r => r !== rota && (defaultTagMap[r] || []).includes(tag)));
-      if (!duplicadas.length) { alert('Nenhuma tag desta rota está duplicada em outra rota.'); return; }
-      const lista = duplicadas.slice(0, 30).join(', ') + (duplicadas.length > 30 ? ` e mais ${duplicadas.length - 30}` : '');
-      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) da rota ${rota} que também existem em outra rota?\n\n${lista}\n\nATENÇÃO: se alguma tag desta lista for DESTA rota e só estiver duplicada na outra, cancele e limpe primeiro a outra rota, senão ela sai daqui.`);
+      // v6.7: duplicada pode ter a rota dona em OUTRA fábrica (ex.: tag da
+      // Bis 01/Chocolate Fabricação dentro do Forno 6). A prévia mostra onde
+      // mais cada tag existe; a remoção é só desta rota, com tombstone, e a
+      // tag continua na rota dona.
+      const ondeMais = (tag) => lugaresDaTag(tag, currentFabrica, rota);
+      const duplicadas = tags.filter(tag => ondeMais(tag).length > 0);
+      if (!duplicadas.length) { alert('Nenhuma tag desta rota está duplicada em outra rota ou fábrica.'); return; }
+      const linhas = duplicadas.slice(0, 30).map(tag => `${tag} → também em ${ondeMais(tag).join('; ')}`);
+      const lista = linhas.join('\n') + (duplicadas.length > 30 ? `\n... e mais ${duplicadas.length - 30} tag(s)` : '');
+      const confirmed = await customConfirm(`Remover ${duplicadas.length} tag(s) SOMENTE da rota ${rota} (${currentFabrica})? Elas continuam existindo na rota dona indicada:\n\n${lista}\n\nATENÇÃO: se alguma tag desta lista for DESTA rota e só estiver duplicada na outra, cancele e limpe primeiro a outra rota, senão ela sai daqui.`);
       if (!confirmed) return;
       duplicadas.forEach(tag => {
-        const k = routeTagKey(currentFabrica, rota, tag);
+        duplicadasAutorizadas = duplicadasAutorizadas.filter(x => x !== routeTagKey(currentFabrica, rota, normTagIdCBM(tag)));
+        const k = routeTagKey(currentFabrica, rota, normTagIdCBM(tag));
         if (!deletedRouteTags.includes(k)) deletedRouteTags.push(k);
       });
       defaultTagMap[rota] = tags.filter(tag => !duplicadas.includes(tag));
-      await saveConfigToCloud();
+      fabricaTagMap[currentFabrica] = defaultTagMap;
+      const savedClean = await saveConfigToCloud();
       renderTagsList();
       onRotaChange(document.getElementById('rota_select').value);
       populateFilters();
-      showToast(`${duplicadas.length} tag(s) duplicada(s) removida(s) da rota ${rota}.`, "success");
+      if (savedClean) showToast(`${duplicadas.length} tag(s) duplicada(s) removida(s) da rota ${rota}. Confira no outro aparelho.`, "success");
+    }
+
+
+    // v6.9: recuperação segura de foto apagada do cadastro da tag.
+    // Só para tag já cadastrada na rota selecionada e SEM foto no cadastro.
+    // A cópia vem do histórico já salvo na nuvem (registro de coleta,
+    // pré-laudo ou snapshot de laudo). Nunca sobrescreve foto existente,
+    // nunca cria rota/tag nova e nunca altera registro/laudo histórico.
+    async function recuperarFotosDoHistorico() {
+      const rota = document.getElementById('modal_tag_rota_select').value;
+      const tagsRota = [...new Set((defaultTagMap[rota] || []).filter(Boolean))];
+      if (!rota || !tagsRota.length) { alert('Selecione uma rota com equipamentos cadastrados para recuperar fotos.'); return; }
+      const normTag = (t) => String(t || '').trim().toUpperCase().replace(/\//g, '_');
+      const fotoValida = (f) => typeof f === 'string' && f.trim().length > 20;
+      const fotoAtual = (tag) => {
+        const reg = (cloudTagRegistry || {})[tag] || (cloudTagRegistry || {})[normTag(tag)] || {};
+        return fotoValida(reg.photo) ? reg.photo : null;
+      };
+      const semFoto = tagsRota.filter(tag => !fotoAtual(tag));
+      if (!semFoto.length) { alert(`Todas as ${tagsRota.length} tag(s) da rota ${rota} já têm foto no cadastro. Nada para recuperar.`); return; }
+      const alvoPorNorm = {};
+      semFoto.forEach(tag => { alvoPorNorm[normTag(tag)] = tag; });
+      const candidatos = {}; // norm -> {tag, photo, fonte, data, equipamento, ts}
+      const considerar = (tagBruta, photo, fonte, data, equipamento) => {
+        if (!fotoValida(photo)) return;
+        const norm = normTag(tagBruta);
+        const tag = alvoPorNorm[norm];
+        if (!tag) return;
+        const ts = data ? (Date.parse(data) || 0) : 0;
+        if (!candidatos[norm] || ts >= candidatos[norm].ts) {
+          candidatos[norm] = { tag, photo, fonte, data: data || '', equipamento: equipamento || '', ts };
+        }
+      };
+      (cloudRecords || []).forEach(r => {
+        if (!r) return;
+        considerar(r.baseTag || r.tag, r.photo, 'registro de coleta', r.data_coleta || r.dataColeta || '', r.equipamento_nome || '');
+      });
+      (cloudPreLaudos || []).forEach(pl => {
+        ((pl && pl.registros) || []).forEach(r => {
+          if (!r) return;
+          considerar(r.baseTag || r.tag, r.photo, 'pré-laudo', r.data_coleta || r.dataColeta || (pl && pl.dataSalvar) || '', r.equipamento_nome || '');
+        });
+      });
+      (cloudLaudos || []).forEach(l => {
+        const equips = (l && l.snapshot && Array.isArray(l.snapshot.equipamentos)) ? l.snapshot.equipamentos : [];
+        equips.forEach(eq => {
+          if (!eq) return;
+          const data = (l && (l.dataColeta || l.dataAnalise)) || (l.snapshot && l.snapshot.salvoEm) || '';
+          const nome = eq.equipamento_nome || (eq.tagRegistry && eq.tagRegistry.equipamento_nome) || '';
+          considerar(eq.baseTag || eq.tag, eq.photo, 'laudo salvo (snapshot)', data, nome);
+          if (eq.tagRegistry) considerar(eq.baseTag || eq.tag, eq.tagRegistry.photo, 'laudo salvo (snapshot)', data, nome);
+        });
+      });
+      const recuperaveis = semFoto.filter(tag => candidatos[normTag(tag)]).map(tag => candidatos[normTag(tag)]);
+      const semCopia = semFoto.filter(tag => !candidatos[normTag(tag)]);
+      const fmtData = (d) => {
+        if (!d) return '';
+        const dt = new Date(d);
+        return isNaN(dt.getTime()) ? ` (${String(d).slice(0, 10)})` : ` (${dt.toLocaleDateString('pt-BR')})`;
+      };
+      const nomeEquip = (c) => {
+        const reg = (cloudTagRegistry || {})[c.tag] || (cloudTagRegistry || {})[normTag(c.tag)] || {};
+        const nome = reg.equipamento_nome || c.equipamento || '';
+        return nome && nome !== '-' ? ` - ${nome}` : '';
+      };
+      const linhas = recuperaveis.slice(0, 30).map(c => `${c.tag}${nomeEquip(c)} → foto de ${c.fonte}${fmtData(c.data)}`);
+      const listaRec = linhas.join('\n') + (recuperaveis.length > 30 ? `\n... e mais ${recuperaveis.length - 30} foto(s)` : '');
+      const listaSem = semCopia.length
+        ? `\n\nSem cópia encontrada no histórico (${semCopia.length}): ${semCopia.slice(0, 30).join(', ')}${semCopia.length > 30 ? ` e mais ${semCopia.length - 30}` : ''}. Essas só voltam tirando/anexando a foto de novo.`
+        : '';
+      if (!recuperaveis.length) {
+        alert(`Nenhuma foto recuperável na rota ${rota} (${currentFabrica}).\n\n${semFoto.length} tag(s) estão sem foto e nenhuma cópia foi encontrada em registro de coleta, pré-laudo ou laudo salvo.${listaSem}`);
+        return;
+      }
+      const confirmed = await customConfirm(`Recuperar ${recuperaveis.length} foto(s) da rota ${rota} (${currentFabrica}) a partir do histórico?\n\n${listaRec}${listaSem}\n\nSó tags sem foto serão preenchidas. Foto existente não é sobrescrita e nenhum registro/laudo histórico é alterado.`);
+      if (!confirmed) return;
+      let ok = 0;
+      const falhas = [];
+      for (const c of recuperaveis) {
+        // Confere de novo na hora de gravar: se a foto apareceu nesse meio
+        // tempo (outro aparelho), não sobrescreve.
+        if (fotoAtual(c.tag)) continue;
+        try {
+          await db.collection("inspectcbm_tags").doc(normTag(c.tag)).set({ photo: c.photo }, { merge: true });
+          if (!cloudTagRegistry[c.tag]) cloudTagRegistry[c.tag] = {};
+          cloudTagRegistry[c.tag].photo = c.photo;
+          ok++;
+        } catch (e) {
+          console.error('Erro ao recuperar foto da tag ' + c.tag + ':', e);
+          falhas.push(c.tag);
+        }
+      }
+      try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch (e) {}
+      renderTagsList();
+      if (falhas.length) {
+        showToast(`Recuperação parcial: ${ok} foto(s) voltaram, ${falhas.length} falharam (${falhas.join(', ')}). Nada foi apagado; tente de novo fora da rede da planta.`, 'error');
+      } else if (ok) {
+        showToast(`${ok} foto(s) recuperada(s) na rota ${rota}. Confira no outro aparelho.`, 'success');
+      } else {
+        showToast('Nenhuma foto foi gravada (as tags já tinham foto ao confirmar).', 'info');
+      }
+      return { ok, falhas, recuperaveis: recuperaveis.length, semCopia: semCopia.length };
     }
 
     function manageInspetoresModal() {
@@ -2845,14 +3201,17 @@
           mancal_rol1: document.getElementById('mancal_rol1').value,
           mancal_rol2: document.getElementById('mancal_rol2').value
         },
-        photo: currentPhotoBase64
       };
+      // v7.0: campo/foto vazios nunca apagam foto/informação já salvas.
+      Object.keys(tData).forEach(k => { if (tData[k] === '' || tData[k] == null) delete tData[k]; });
+      if (tData.comp2) Object.keys(tData.comp2).forEach(k => { if (tData.comp2[k] === '' || tData.comp2[k] == null) delete tData.comp2[k]; });
+      if (currentPhotoBase64) tData.photo = currentPhotoBase64;
       try {
         await db.collection("inspectcbm_tags").doc(String(tag).replace(/\//g, "_")).set(tData, { merge: true });
         cloudTagRegistry[tag] = { ...cloudTagRegistry[tag], ...tData };
         alert(`Dados individuais, parâmetros e foto da Tag "${tag}" salvos na nuvem com sucesso!`);
         document.getElementById('auto-fill-route-badge').classList.remove('hidden');
-      } catch (err) { alert("Erro ao salvar dados da tag na nuvem: " + err.message); }
+      } catch (err) { alert("Não foi possível salvar os dados da tag na nuvem. Confira a conexão e tente de novo; nada foi apagado."); }
     }
 
     async function saveOnlyTagPhoto() {
@@ -2864,7 +3223,7 @@
         if(!cloudTagRegistry[tag]) cloudTagRegistry[tag] = {};
         cloudTagRegistry[tag].photo = currentPhotoBase64;
         alert(`Foto do equipamento da Tag "${tag}" salva com sucesso na nuvem!`);
-      } catch (err) { alert("Erro ao salvar a foto na nuvem: " + err.message); }
+      } catch (err) { alert("Não foi possível salvar a foto na nuvem. Confira a conexão e tente de novo."); }
     }
 
     function getRadioValue(name) {
@@ -4051,64 +4410,201 @@
       const rotas = (!rotasSel || rotasSel.includes('TODAS_ROTAS') || rotasSel.length === 0) ? (defaultRotas || []) : rotasSel;
       const fabRecords = (cloudRecords || []).filter(r => (r.fabrica || 'Planta Curitiba') === currentFabrica);
       const out = [];
+      const vistas = new Set();
       rotas.forEach(rota => {
         ((defaultTagMap || {})[rota] || []).forEach(baseTag => {
+          if (vistas.has(normTagIdCBM(baseTag))) return; // v7.0: laudo não duplica equipamento
+          vistas.add(normTagIdCBM(baseTag));
           let lastRecord;
           if (dataColeta) lastRecord = fabRecords.find(r => (r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag)) && String(r.data_coleta || '').startsWith(dataColeta));
           else lastRecord = fabRecords.find(r => r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag));
           const st = (state && state[baseTag]) ? deepCloneCBM(state[baseTag]) : deepCloneCBM(initOrGetRelState(baseTag, lastRecord));
           const tagData = deepCloneCBM((cloudTagRegistry || {})[baseTag] || {});
+          // v7.0: a foto vai UMA vez só (campo photo). Antes ia também em
+          // tagRegistry.photo e o state ia repetido em 3 lugares; com 120
+          // equipamentos o documento passou de 1,9 MB e a nuvem recusou.
+          const fotoUnica = (lastRecord && lastRecord.photo) || tagData.photo || null;
+          delete tagData.photo;
           if (st.isMedido && lastRecord) {
-            const rec = deepCloneCBM(lastRecord);
+            const rec = stripFotosCBM(deepCloneCBM(lastRecord));
             rec.rota = rec.rota || rota;
-            rec.photo = rec.photo || tagData.photo || null;
+            rec.photo = fotoUnica;
             rec.equipamento_nome = rec.equipamento_nome || tagData.equipamento_nome || '-';
             rec.sap_number = rec.sap_number || tagData.sap_number || '-';
             rec.setor = rec.setor || tagData.setor || '-';
             rec.area = rec.area || tagData.area || '-';
-            rec.analysisState = st;
+            rec.tagRegistry = tagData;
             out.push(rec);
           } else {
             out.push({
               tag: baseTag, baseTag: baseTag, rota: rota, componente: 'Conjunto',
               equipamento_nome: tagData.equipamento_nome || '-', sap_number: tagData.sap_number || '-',
               setor: tagData.setor || '-', area: tagData.area || '-', inspetor: (lastRecord && lastRecord.inspetor) || 'PENDENTE',
-              photo: tagData.photo || (lastRecord && lastRecord.photo) || null,
-              tagRegistry: tagData, analysisState: st
+              photo: fotoUnica,
+              tagRegistry: tagData
             });
           }
         });
       });
       return out;
     }
+    function resumirStateHistoricoCBM(state) {
+      const out = {};
+      Object.keys(state || {}).forEach(tag => {
+        const st = state[tag] || {};
+        if (!st.isMedido) return;
+        const comps = {};
+        if (st.components) Object.keys(st.components).forEach(k => {
+          const c = st.components[k] || {};
+          if ((c.falhas || []).length) comps[k] = { falhas: c.falhas };
+        });
+        out[tag] = { isMedido: true, statusVal: st.statusVal || 'NORMAL', falhas: st.falhas || [], components: comps };
+      });
+      return out;
+    }
     function snapshotHistoricoCBM() {
       return (cloudLaudos || [])
-        .filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica)
+        .filter(l => (l.fabrica || 'Planta Curitiba') === currentFabrica && !l.pendenteNuvem)
+        .slice(0, 24)
         .map(l => ({
           fabrica: l.fabrica || currentFabrica, dataColeta: l.dataColeta || '', dataAnalise: l.dataAnalise || '',
           rotas: deepCloneCBM(l.rotas || []), rota: l.rota || '',
-          state: stripFotosCBM(deepCloneCBM((l.snapshot && l.snapshot.state) || l.state || {}))
+          state: resumirStateHistoricoCBM((l.snapshot && l.snapshot.state) || l.state || {})
         }));
     }
-    function buildLaudoSnapshotCBM(laudoObj) {
+    // v7.0: tamanho estimado do documento (bytes UTF-8 do JSON).
+    function tamanhoDocCBM(obj) {
+      const txt = JSON.stringify(obj);
+      return (typeof TextEncoder !== 'undefined') ? new TextEncoder().encode(txt).length : txt.length;
+    }
+    function comprimirFotoSnapshotCBM(photo, maxChars) {
+      return new Promise(resolve => {
+        if (!photo || typeof photo !== 'string') return resolve(null);
+        if (photo.length <= maxChars) return resolve(photo);
+        if (typeof Image === 'undefined' || typeof document === 'undefined') return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+          const tentativas = [[480,0.65],[360,0.55],[280,0.45],[200,0.4],[140,0.35],[96,0.3]];
+          for (const [maxDim, q] of tentativas) {
+            const escala = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || maxDim) * escala));
+            canvas.height = Math.max(1, Math.round((img.height || maxDim) * escala));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL('image/jpeg', q);
+            if (out.length <= maxChars) return resolve(out);
+          }
+          resolve(null);
+        };
+        img.onerror = () => resolve(null);
+        img.src = photo;
+      });
+    }
+    // Reduz o laudo até caber com folga no limite de 1 MiB da nuvem:
+    // 1) histórico resumido sai; 2) fotos do snapshot viram miniatura com
+    // orçamento por foto; 3) se ainda não couber, foto sai do snapshot
+    // (fica a referência da tag) e o chamador avisa. Nunca falha calado.
+    async function compactarLaudoParaNuvemCBM(laudoObj, limiteBytes) {
+      const limite = limiteBytes || 950000;
+      const doc = deepCloneCBM(laudoObj);
+      delete doc.docId;
+      let fotosOmitidas = 0;
+      if (tamanhoDocCBM(doc) <= limite) return { doc, fotosOmitidas, historicoOmitido: false };
+      let historicoOmitido = false;
+      if (doc.snapshot && (doc.snapshot.historico || []).length) {
+        doc.snapshot.historico = [];
+        doc.snapshot.historicoOmitidoPorTamanho = true;
+        historicoOmitido = true;
+      }
+      const equips = (doc.snapshot && doc.snapshot.equipamentos) || [];
+      // foto repetida em tagRegistry (formato antigo/pendente local) sai
+      equips.forEach(eq => { if (eq && eq.tagRegistry) delete eq.tagRegistry.photo; });
+      if (tamanhoDocCBM(doc) > limite && equips.length) {
+        const semFotos = deepCloneCBM(doc);
+        (semFotos.snapshot.equipamentos || []).forEach(eq => { eq.photo = null; });
+        const base = tamanhoDocCBM(semFotos);
+        const comFoto = equips.filter(eq => eq && eq.photo);
+        const orcamento = comFoto.length ? Math.max(3000, Math.floor((limite - base) / comFoto.length)) : 0;
+        for (const eq of comFoto) {
+          const mini = orcamento > 3000 ? await comprimirFotoSnapshotCBM(eq.photo, orcamento) : null;
+          if (mini) { eq.photo = mini; eq.fotoMiniaturaSnapshot = true; }
+          else { eq.photo = null; eq.fotoOmitidaPorTamanho = true; fotosOmitidas++; }
+        }
+      }
+      if (tamanhoDocCBM(doc) > limite) {
+        // Último recurso: sem foto no snapshot, mantendo tag/dados/laudo.
+        equips.forEach(eq => { if (eq && eq.photo) { eq.photo = null; eq.fotoOmitidaPorTamanho = true; fotosOmitidas++; } });
+      }
+      return { doc, fotosOmitidas, historicoOmitido };
+    }
+    async function buildLaudoSnapshotCBM(laudoObj) {
       const snap = {
-        versao: 1, salvoEm: new Date().toISOString(),
+        versao: 2, salvoEm: new Date().toISOString(),
         fabrica: laudoObj.fabrica, rotas: deepCloneCBM(laudoObj.rotas), rota: laudoObj.rota,
         dataColeta: laudoObj.dataColeta, dataAnalise: laudoObj.dataAnalise,
         responsavelTecnico: laudoObj.responsavelTecnico,
-        state: deepCloneCBM(laudoObj.state),
+        // state fica só no nível do laudo (não repetido dentro do snapshot);
+        // equipamentos não repetem analysisState (hidratado na leitura).
         equipamentos: snapshotEquipamentosCBM(laudoObj.rotas, laudoObj.dataColeta, laudoObj.state),
         historico: snapshotHistoricoCBM()
       };
-      // Limite de documento do Firestore (~1 MB): se estourar, o histórico
-      // resumido sai primeiro; fotos/equipamentos do laudo ficam.
-      if (JSON.stringify(snap).length > 880000) { snap.historico = []; snap.historicoOmitidoPorTamanho = true; }
       return snap;
     }
     function laudoSnapshotViewCBM(laudo) {
       if (!laudo) return null;
-      if (laudo.snapshot && Array.isArray(laudo.snapshot.equipamentos)) return laudo.snapshot;
+      if (laudo.snapshot && Array.isArray(laudo.snapshot.equipamentos)) {
+        const snap = deepCloneCBM(laudo.snapshot);
+        if (!snap.state) snap.state = deepCloneCBM(laudo.state || {});
+        snap.equipamentos.forEach(eq => {
+          if (eq && !eq.analysisState) eq.analysisState = deepCloneCBM((snap.state || {})[eq.baseTag || eq.tag] || {});
+          if (eq && !eq.photo && eq.tagRegistry && eq.tagRegistry.photo) eq.photo = eq.tagRegistry.photo;
+        });
+        return snap;
+      }
       return null; // laudo antigo sem snapshot: fallback mínimo nos chamadores
+    }
+    function erroNuvemAmigavelCBM(err) {
+      const msg = String((err && err.message) || err || '');
+      if (/exceeds the allowed size|too large|1048576/i.test(msg)) return 'o laudo ficou grande demais para a nuvem mesmo compactado';
+      if (/offline|network|unavailable|failed to fetch/i.test(msg)) return 'sem conexão com a nuvem no momento';
+      if (/permission|denied/i.test(msg)) return 'a nuvem recusou a gravação (permissão)';
+      return 'a nuvem não confirmou a gravação';
+    }
+    let reenviandoLaudosPendentes = false;
+    async function reenviarLaudosPendentesCBM(manual) {
+      if (reenviandoLaudosPendentes) return { enviados: 0, pendentes: 0 };
+      const pendentes = (cloudLaudos || []).filter(l => l && l.pendenteNuvem && !l.docId);
+      if (!pendentes.length) { if (manual) showToast('Nenhum laudo pendente neste aparelho.', 'info'); return { enviados: 0, pendentes: 0 }; }
+      reenviandoLaudosPendentes = true;
+      let enviados = 0;
+      try {
+        for (const laudo of pendentes) {
+          try {
+            // Não duplica: se já existe na nuvem com o mesmo id, só vincula.
+            const existente = (cloudLaudos || []).find(l => l !== laudo && l.docId && String(l.id) === String(laudo.id));
+            if (existente) { cloudLaudos = cloudLaudos.filter(l => l !== laudo); enviados++; continue; }
+            const { doc, fotosOmitidas } = await compactarLaudoParaNuvemCBM(laudo);
+            delete doc.pendenteNuvem;
+            const ref = await db.collection("inspectcbm_laudos").add(doc);
+            laudo.docId = ref.id;
+            laudo.snapshot = doc.snapshot;
+            delete laudo.pendenteNuvem;
+            enviados++;
+            if (fotosOmitidas) showToast(`Laudo reenviado à nuvem. ${fotosOmitidas} foto(s) ficaram fora do snapshot por tamanho; o cadastro das tags não foi alterado.`, 'info');
+          } catch (e) {
+            console.error('Reenvio de laudo pendente falhou:', e);
+            if (manual) showToast(`Laudo ainda não foi à nuvem: ${erroNuvemAmigavelCBM(e)}. Ele continua salvo só neste aparelho; não limpe os dados do navegador.`, 'error');
+          }
+        }
+      } finally { reenviandoLaudosPendentes = false; }
+      // Remove duplicado local já vinculado e persiste cache.
+      const idsNuvem = new Set((cloudLaudos || []).filter(l => l.docId).map(l => String(l.id)));
+      cloudLaudos = (cloudLaudos || []).filter(l => l.docId || !idsNuvem.has(String(l.id)));
+      try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+      populateSupLaudosFilter(); fetchSavedLaudosHistory(); renderSupervisorioTab();
+      const restantes = (cloudLaudos || []).filter(l => l.pendenteNuvem && !l.docId).length;
+      if (enviados && !restantes) showToast('Laudo que estava só neste aparelho foi enviado à nuvem.', 'success');
+      return { enviados, pendentes: restantes };
     }
 
     function clearTechnicalAnalysisState() {
@@ -4123,6 +4619,19 @@
       const dataAnalise = document.getElementById('rel_data_analise').value;
       const respTecnicoInput = (document.getElementById('rel_responsavel_tecnico')?.value || document.getElementById('rel_responsavel_tecnico_bar')?.value || '').trim() || localStorage.getItem('inspectcbm_last_resp_tecnico') || 'CARLOS SILVA';
       localStorage.setItem('inspectcbm_last_resp_tecnico', respTecnicoInput);
+      // v6.7: o state gravado leva SÓ as tags das rotas selecionadas deste
+      // laudo. relatorioAnalysisState acumula tags de todas as rotas já
+      // renderizadas na sessão; salvar ele inteiro fazia um laudo de rota
+      // única carregar tags de outras rotas/fábricas, e a recuperação pelo
+      // histórico depois copiava essas tags para dentro da rota do laudo.
+      const rotasDoLaudo = (selectedRotas.includes('TODAS_ROTAS') || selectedRotas.length === 0)
+        ? (defaultRotas || []) : selectedRotas;
+      const tagsDoLaudo = new Set();
+      rotasDoLaudo.forEach(r => ((defaultTagMap || {})[r] || []).forEach(t => tagsDoLaudo.add(t)));
+      const stateFiltrado = {};
+      Object.keys(relatorioAnalysisState || {}).forEach(tag => {
+        if (tagsDoLaudo.has(tag)) stateFiltrado[tag] = relatorioAnalysisState[tag];
+      });
       const laudoObj = {
         id: Date.now(),
         fabrica: currentFabrica,
@@ -4131,13 +4640,20 @@
         dataColeta: dataColeta,
         dataAnalise: dataAnalise,
         responsavelTecnico: respTecnicoInput,
-        state: JSON.parse(JSON.stringify(relatorioAnalysisState))
+        state: stripFotosCBM(JSON.parse(JSON.stringify(stateFiltrado))),
+        pendenteNuvem: true
       };
-      // v6.0: snapshot imutável do laudo neste momento (fotos, nomes, OS, prazos).
-      try { laudoObj.snapshot = buildLaudoSnapshotCBM(laudoObj); } catch (e) { console.warn('Snapshot do laudo falhou:', e); }
+      // v7.0: snapshot compacto (foto uma vez só, sem state repetido) e
+      // redução progressiva até caber no limite da nuvem.
+      let fotosOmitidas = 0;
+      try {
+        laudoObj.snapshot = await buildLaudoSnapshotCBM(laudoObj);
+        const compactado = await compactarLaudoParaNuvemCBM(laudoObj);
+        laudoObj.snapshot = compactado.doc.snapshot;
+        fotosOmitidas = compactado.fotosOmitidas;
+      } catch (e) { console.warn('Snapshot do laudo falhou:', e); }
       const eraEdicaoDeSalvo = !!relCarregadoDeLaudoId;
 
-      // Adiciona imediatamente ao array local e cache para exibição instantânea
       if (!cloudLaudos.some(l => l.id === laudoObj.id)) {
         cloudLaudos.unshift(laudoObj);
         try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
@@ -4147,16 +4663,22 @@
       // v6.0: salvar laudo NÃO cria ordem. Ordens SAP: só manual ou Excel.
 
       try {
-        const docRef = await db.collection("inspectcbm_laudos").add(laudoObj);
+        const docGravar = deepCloneCBM(laudoObj);
+        delete docGravar.pendenteNuvem;
+        const docRef = await db.collection("inspectcbm_laudos").add(docGravar);
         laudoObj.docId = docRef.id;
+        delete laudoObj.pendenteNuvem;
         try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
-        showToast(eraEdicaoDeSalvo ? "Salvo como NOVO laudo (snapshot). O laudo original foi preservado intacto." : "Laudo salvo com snapshot imutável! O Supervisório foi atualizado.", "success");
+        showToast((eraEdicaoDeSalvo ? "Salvo como NOVO laudo (snapshot). O laudo original foi preservado intacto." : "Laudo salvo com snapshot imutável! O Supervisório foi atualizado.") + (fotosOmitidas ? ` ${fotosOmitidas} foto(s) ficaram fora do snapshot por tamanho.` : ''), "success");
         relCarregadoDeLaudoId = null;
         populateSupLaudosFilter();
         fetchSavedLaudosHistory();
         renderSupervisorioTab();
       } catch (err) {
-        showToast("Análise técnica salva no histórico local! (Aviso na nuvem: " + err.message + ")", "info");
+        console.error('Erro ao salvar laudo na nuvem:', err);
+        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        fetchSavedLaudosHistory();
+        showToast(`Laudo salvo SÓ neste aparelho (${erroNuvemAmigavelCBM(err)}). Não limpe os dados do navegador: ao reabrir com conexão ele tenta reenviar, ou use o botão Reenviar à nuvem em Laudos Salvos.`, "error");
       }
     }
 
@@ -4192,7 +4714,8 @@
             <button onclick="viewLaudoInSupervisorio('${laudo.docId || laudo.id}')" class="bg-emerald-600/30 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center shadow" title="Alimentar e Visualizar no Supervisório"><i class="fa-solid fa-gauge mr-1"></i> Supervisório</button>
             <button onclick="loadSavedLaudo('${laudo.docId || laudo.id}')" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center"><i class="fa-solid fa-arrow-rotate-left mr-1"></i> Carregar</button>
             <button onclick="generatePDFFromSavedLaudo('${laudo.docId || laudo.id}')" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center shadow"><i class="fa-solid fa-file-pdf mr-1"></i> PDF</button>
-            <button onclick="deleteSavedLaudo('${laudo.docId}')" class="text-rose-400 hover:text-rose-300 px-2 py-1.5 transition" title="Excluir"><i class="fa-solid fa-trash-can"></i></button>
+            ${laudo.pendenteNuvem && !laudo.docId ? `<span class="text-rose-300 font-semibold">só neste aparelho</span><button onclick="reenviarLaudosPendentesCBM(true)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 py-1.5 rounded-lg transition">Reenviar à nuvem</button>` : ''}
+            <button onclick="deleteSavedLaudo('${laudo.docId || ''}', '${laudo.id}')" class="text-rose-400 hover:text-rose-300 px-2 py-1.5 transition" title="Excluir"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         `;
         container.appendChild(div);
@@ -4261,14 +4784,17 @@
       renderRelatorioTab();
     }
 
-    async function deleteSavedLaudo(docId) {
-      const confirmed = await customConfirm("Deseja excluir este laudo da nuvem?");
+    async function deleteSavedLaudo(docId, localId) {
+      const confirmed = await customConfirm(docId ? "Deseja excluir este laudo da nuvem?" : "Este laudo está só neste aparelho. Excluir ele daqui?");
       if(!confirmed) return;
       try {
-        await db.collection("inspectcbm_laudos").doc(docId).delete();
+        if (docId) await db.collection("inspectcbm_laudos").doc(docId).delete();
+        cloudLaudos = (cloudLaudos || []).filter(l => String(l.docId || '') !== String(docId || '__') && String(l.id) !== String(localId));
+        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        fetchSavedLaudosHistory();
         showToast("Laudo excluído com sucesso!", "success");
       } catch (err) {
-        showToast("Erro ao excluir: " + err.message, "error");
+        showToast("Não foi possível excluir o laudo: " + erroNuvemAmigavelCBM(err) + ".", "error");
       }
     }
 
