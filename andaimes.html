@@ -190,6 +190,19 @@
   .filebtn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
   .photo-actions{display:flex;flex-direction:column;gap:10px;justify-content:center}
   .photo-actions .btn{width:100%;min-height:54px;font-size:14px}
+  /* Editor de foto (v2.9): marcar o vazamento com seta/círculo/quadrado */
+  .photoedit{position:fixed;inset:0;z-index:90;background:rgba(2,6,23,.96);display:none;
+             flex-direction:column;padding:14px;gap:12px;overflow:auto}
+  .photoedit.on{display:flex}
+  .photoedit h3{margin:0;font-size:16px;color:#fff}
+  .photoedit .hint2{font-size:12.5px;color:var(--mut);line-height:1.5}
+  .photoedit canvas{width:100%;height:auto;max-height:62vh;object-fit:contain;background:#000;
+                    border:1px solid var(--line2);border-radius:12px;touch-action:none}
+  .photoedit .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .photoedit .tools .btn{flex:1 1 auto;min-height:50px}
+  .photoedit .tools .btn.on{background:var(--amber);color:#020617;border-color:transparent}
+  .photoedit .sw{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.65);display:inline-block}
+  .photoedit .tools .btn.on .sw{border-color:#020617}
 
   /* ---------- Segmentado / severidade ---------- */
   .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
@@ -417,7 +430,7 @@
         <div>
           <h1>Mondelez <span class="amb">AIRScan</span>
             <span class="live"><span class="dot"></span>Caça-Vazamentos</span>
-            <span class="ver">v2.8 HTML</span>
+            <span class="ver">v2.9 HTML</span>
             <span class="cloud" id="cloudStatus" data-state="conectando" role="status" aria-live="polite" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span>
           </h1>
         </div>
@@ -452,6 +465,7 @@
     <nav class="tabs" aria-label="Navegação principal">
       <button type="button" id="tab-coleta" class="on" onclick="switchTab('coleta')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Coleta</button>
       <button type="button" id="tab-coletas" onclick="switchTab('coletas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Coletas <span class="cnt" id="tab-coletas-count">0</span></button>
+      <button type="button" id="tab-salvas" onclick="switchTab('salvas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="m9 11 3 3L22 4"/></svg>Coletas Salvas <span class="cnt" id="tab-salvas-count">0</span></button>
       <button type="button" id="tab-pontos" onclick="switchTab('pontos')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Pontos <span class="cnt" id="tab-count">0</span></button>
       <button type="button" id="tab-estrutura" onclick="switchTab('estrutura')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 21V8l6 4V8l6 4V4h4v17M2 21h20"/></svg>Estrutura</button>
       <button type="button" id="tab-calculo" onclick="switchTab('calculo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5Z"/></svg>Cálculo</button>
@@ -523,6 +537,7 @@
           Da galeria
           <input type="file" id="photoGal" accept="image/*" aria-label="Escolher foto da galeria">
         </label>
+        <button type="button" class="btn amber" id="btnEditPhoto" onclick="openPhotoEditor()" style="display:none">Marcar na foto (seta / círculo)</button>
         <button type="button" class="btn" id="btnRotatePhoto" onclick="rotatePhoto()" style="display:none">Girar foto 90°</button>
         <button type="button" class="btn danger" id="btnRemovePhoto" onclick="removePhoto()" style="display:none">Remover foto</button>
       </div>
@@ -585,12 +600,12 @@
 </div>
 </section>
 
-<!-- ================= COLETAS SALVAS ================= -->
+<!-- ================= COLETAS EM ABERTO ================= -->
 <section id="pane-coletas" class="tabpane">
 <div class="stack">
   <div class="card">
-    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Coletas salvas</h2>
-    <p class="hint">Cada coleta é uma sessão de rota, com Rota, OS e os pontos coletados. Começou hoje e não deu tempo de terminar? Toque em <b>Salvar e pausar</b> e amanhã em <b>Continuar coleta</b>: volta com tudo que já foi coletado e a etiqueta segue de onde parou. Coleta <b>concluída</b> fica guardada como relatório, para gerar, enviar ou baixar o PDF quando quiser — e dá para reabrir se precisar corrigir. Começou uma coleta de teste? <b>Excluir coleta</b> apaga ela e os pontos dela, sem mexer nas outras.</p>
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Coletas em aberto</h2>
+    <p class="hint">Aqui ficam só as coletas <b>em aberto</b> (ativas ou pausadas). Começou hoje e não deu tempo de terminar? Toque em <b>Salvar e pausar</b> e amanhã em <b>Continuar coleta</b>: volta com tudo que já foi coletado e a etiqueta segue de onde parou. Ao <b>concluir</b>, a coleta sai daqui e vai para a aba <b>Coletas Salvas</b>, e os pontos dela saem da aba Pontos — sem apagar nada.</p>
     <div class="btnrow">
       <button type="button" class="btn amber" onclick="novaColeta()">+ Nova coleta</button>
     </div>
@@ -599,15 +614,27 @@
 </div>
 </section>
 
+<!-- ================= COLETAS SALVAS (CONCLUÍDAS) ================= -->
+<section id="pane-salvas" class="tabpane">
+<div class="stack">
+  <div class="card">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="m9 11 3 3L22 4"/></svg>Coletas Salvas</h2>
+    <p class="hint">Coletas <b>concluídas</b>, guardadas como relatório: gere, envie ou baixe o PDF quando quiser. Para conferir os pontos, toque em <b>Carregar / ver pontos</b>: eles aparecem na aba Pontos sem mudar a coleta salva. Se precisar corrigir, <b>Reabrir coleta</b> devolve ela para a aba Coletas e os pontos para a aba Pontos enquanto estiver em aberto, sem apagar informação nenhuma. <b>Excluir coleta</b> apaga ela e os pontos dela, sem mexer nas outras.</p>
+  </div>
+  <div id="salvasList" class="stack" style="gap:12px"></div>
+</div>
+</section>
+
 <!-- ================= PONTOS ================= -->
 <section id="pane-pontos" class="tabpane">
 <div class="stack">
+  <div class="savedbanner" id="viewingBanner" role="status"></div>
   <div class="statgrid" id="pointsStats"></div>
   <div class="card">
     <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Pontos</h2>
     <div class="btnrow" style="margin-bottom:16px;align-items:center">
       <button type="button" class="btn danger" onclick="resetHistory(this)">Zerar histórico</button>
-      <span style="font-size:12.5px;color:var(--mut);line-height:1.5;flex:1 1 220px">Apaga coletas, pontos e fotos <b style="color:#e2e8f0">na nuvem, para todos os aparelhos</b>; etiqueta volta ao <b style="color:#e2e8f0">01</b>. Estrutura fica. Para guardar uma rota e continuar depois, use a aba <b style="color:#e2e8f0">Coletas</b>, não o zerar.</span>
+      <span style="font-size:12.5px;color:var(--mut);line-height:1.5;flex:1 1 220px">Apaga coletas, pontos e fotos <b style="color:#e2e8f0">na nuvem, para todos os aparelhos</b>; etiqueta volta ao <b style="color:#e2e8f0">01</b>. Estrutura fica. Aqui aparecem só pontos de coletas <b style="color:#e2e8f0">em aberto</b>; ponto de coleta concluída fica em <b style="color:#e2e8f0">Coletas Salvas</b>. Para guardar uma rota e continuar depois, use a aba <b style="color:#e2e8f0">Coletas</b>, não o zerar.</span>
     </div>
     <div class="grid g4" style="margin-bottom:16px">
       <div><label class="fl" for="flt-busca">Buscar</label>
@@ -764,7 +791,28 @@
 </section>
 </main>
 
-<footer>Mondelez AIRScan v2.8 · cálculo de energia em aba própria · relatório em fundo branco, 1 ponto por folha com foto bem grande · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
+<div class="photoedit" id="photoEditor" role="dialog" aria-label="Marcar na foto">
+  <h3>Marcar onde está o vazamento</h3>
+  <div class="hint2">Arraste o dedo sobre a foto para desenhar. A marca fica gravada na foto do ponto e sai no relatório/PDF. Cancelar não altera a foto.</div>
+  <canvas id="photoEditCanvas"></canvas>
+  <div class="tools" role="group" aria-label="Ferramenta">
+    <button type="button" class="btn" id="pe-tool-seta" onclick="setPhotoTool('seta')">➔ Seta</button>
+    <button type="button" class="btn" id="pe-tool-circulo" onclick="setPhotoTool('circulo')">◯ Círculo</button>
+    <button type="button" class="btn" id="pe-tool-quadrado" onclick="setPhotoTool('quadrado')">▭ Quadrado</button>
+  </div>
+  <div class="tools" role="group" aria-label="Cor">
+    <button type="button" class="btn" id="pe-cor-vermelho" onclick="setPhotoColor('#ff2d2d')"><span class="sw" style="background:#ff2d2d"></span>Vermelho</button>
+    <button type="button" class="btn" id="pe-cor-amarelo" onclick="setPhotoColor('#ffd60a')"><span class="sw" style="background:#ffd60a"></span>Amarelo</button>
+    <button type="button" class="btn" onclick="undoPhotoMark()">Desfazer</button>
+    <button type="button" class="btn danger" onclick="clearPhotoMarks()">Limpar marcas</button>
+  </div>
+  <div class="tools">
+    <button type="button" class="btn" onclick="closePhotoEditor(false)">Cancelar</button>
+    <button type="button" class="btn amber" onclick="closePhotoEditor(true)">Usar foto marcada</button>
+  </div>
+</div>
+
+<footer>Mondelez AIRScan v2.9 · cálculo de energia em aba própria · relatório em fundo branco, 1 ponto por folha com foto bem grande · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -800,6 +848,16 @@
    único), sem distorcer, com letras dos 4 dados menores, para o mecânico enxergar o
    ponto de vazamento; antes eram 2 por folha e foto em retrato
    ficava pequena no meio da caixa larga.
+   v2.9: editor de foto tipo WhatsApp (seta, círculo e quadrado
+   desenhados com o dedo sobre a foto, gravados na foto do ponto);
+   aba Coletas só com coletas em aberto/pausadas e nova aba Coletas
+   Salvas com as concluídas; aba Pontos só com pontos de coletas em
+   aberto — concluir tira coleta e pontos das abas de trabalho, sem
+   apagar nada; reabrir devolve os dois enquanto estiver em aberto.
+   Em Coletas Salvas, "Carregar / ver pontos" mostra os pontos da
+   coleta concluída na aba Pontos só para verificação, sem mudar o
+   status dela; editar um ponto reabre a coleta e concluir de novo
+   devolve para Coletas Salvas, sem duplicar.
    Cópia local (localStorage) para coletar offline; sincroniza ao
    voltar a internet. */
 var LS_KEY = 'airscan_html_v1';
@@ -1023,7 +1081,7 @@ function configPayload(){
     energy:normalizeEnergy(state.energy), nextSeq:state.nextSeq||1,
     deletedNodes:(state.deletedNodes||[]).slice()
       .sort(function(a,b){return String(a.id)<String(b.id)?-1:1;}),
-    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.8'
+    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.9'
   };
 }
 function configHashOf(payload){
@@ -1246,7 +1304,7 @@ function rerenderAllFromCloud(){
   refreshTopFieldsFromState();
   selectedPath=selectedPath.filter(function(id){return !!nodeById(id);});
   renderPath(); renderKpis();
-  if($('pane-coletas').classList.contains('on')) renderColetas();
+  if($('pane-coletas').classList.contains('on')||$('pane-salvas').classList.contains('on')) renderColetas();
   if($('pane-pontos').classList.contains('on')) renderPoints();
   if($('pane-estrutura').classList.contains('on')) renderTree();
   renderReport();
@@ -1689,11 +1747,11 @@ function renderEnergyLive(list){
 
 /* ---------- Abas ---------- */
 function switchTab(tab){
-  ['coleta','coletas','pontos','estrutura','calculo','relatorio'].forEach(function(t){
+  ['coleta','coletas','salvas','pontos','estrutura','calculo','relatorio'].forEach(function(t){
     $('pane-'+t).classList.toggle('on', t===tab);
     $('tab-'+t).classList.toggle('on', t===tab);
   });
-  if(tab==='coletas') renderColetas();
+  if(tab==='coletas' || tab==='salvas') renderColetas();
   if(tab==='pontos') renderPoints();
   if(tab==='estrutura') renderTree();
   if(tab==='calculo' || tab==='relatorio') renderReport();
@@ -1784,6 +1842,7 @@ function handlePhoto(file){
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       photoData=c.toDataURL('image/jpeg',0.82);
       showPhoto();
+      openPhotoEditor();   /* v2.9: já abre para marcar o vazamento, tipo WhatsApp */
     };
     img.onerror=function(){ toast('Não consegui ler essa foto. Tente outra.'); };
     img.src=reader.result;
@@ -1793,9 +1852,11 @@ function handlePhoto(file){
 function showPhoto(){
   var img=$('photoImg');
   if(photoData){ img.src=photoData; img.style.display='block'; $('photoPh').style.display='none';
-    $('btnRemovePhoto').style.display=''; $('btnRotatePhoto').style.display=''; }
+    $('btnRemovePhoto').style.display=''; $('btnRotatePhoto').style.display='';
+    $('btnEditPhoto').style.display=''; }
   else{ img.removeAttribute('src'); img.style.display='none'; $('photoPh').style.display='';
-    $('btnRemovePhoto').style.display='none'; $('btnRotatePhoto').style.display='none'; }
+    $('btnRemovePhoto').style.display='none'; $('btnRotatePhoto').style.display='none';
+    $('btnEditPhoto').style.display='none'; }
 }
 function removePhoto(){ photoData=''; showPhoto(); }
 function rotatePhoto(){
@@ -1816,6 +1877,124 @@ function rotatePhoto(){
   };
   img.onerror=function(){ toast('Não consegui girar essa foto.'); };
   img.src=photoData;
+}
+
+/* ---------- Editor de foto (v2.9) ----------
+   Marcar o vazamento na foto, tipo WhatsApp: seta, círculo e
+   quadrado arrastando o dedo. As marcas são desenhadas sobre a foto
+   atual (já comprimida/na orientação certa) e, ao confirmar, ficam
+   gravadas na própria foto do ponto — relatório, PDF e nuvem usam a
+   foto marcada. Cancelar não altera nada; confirmar sem marca
+   também mantém a foto original, sem recomprimir. */
+// [v29-editor-puro-inicio]
+function drawPhotoShape(ctx,sh,w,h){
+  var x1=sh.x1*w, y1=sh.y1*h, x2=sh.x2*w, y2=sh.y2*h;
+  var lw=Math.max(4,Math.max(w,h)*0.009);
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  [ ['rgba(0,0,0,.55)',lw*1.9], [sh.color||'#ff2d2d',lw] ].forEach(function(pass){
+    ctx.strokeStyle=pass[0]; ctx.fillStyle=pass[0]; ctx.lineWidth=pass[1];
+    if(sh.type==='circulo'){
+      ctx.beginPath();
+      ctx.ellipse((x1+x2)/2,(y1+y2)/2,Math.abs(x2-x1)/2,Math.abs(y2-y1)/2,0,0,Math.PI*2);
+      ctx.stroke();
+    }else if(sh.type==='quadrado'){
+      ctx.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+    }else{ /* seta: linha + ponta em x2,y2 */
+      var ang=Math.atan2(y2-y1,x2-x1), head=Math.max(16,Math.max(w,h)*0.045);
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-head*Math.cos(ang-0.45),y2-head*Math.sin(ang-0.45));
+      ctx.lineTo(x2-head*Math.cos(ang+0.45),y2-head*Math.sin(ang+0.45));
+      ctx.closePath(); ctx.fill();
+    }
+  });
+}
+// [v29-editor-puro-fim]
+var peTool='seta', peColor='#ff2d2d', peShapes=[], peDraft=null, peImg=null;
+function setPhotoTool(t){
+  peTool=t;
+  ['seta','circulo','quadrado'].forEach(function(x){
+    $('pe-tool-'+x).classList.toggle('on',x===t); });
+}
+function setPhotoColor(c){
+  peColor=c;
+  $('pe-cor-vermelho').classList.toggle('on',c==='#ff2d2d');
+  $('pe-cor-amarelo').classList.toggle('on',c==='#ffd60a');
+}
+function peRender(){
+  var cv=$('photoEditCanvas'); if(!cv||!peImg) return;
+  var ctx=cv.getContext('2d');
+  ctx.drawImage(peImg,0,0,cv.width,cv.height);
+  peShapes.forEach(function(sh){ drawPhotoShape(ctx,sh,cv.width,cv.height); });
+  if(peDraft) drawPhotoShape(ctx,peDraft,cv.width,cv.height);
+}
+function pePos(ev){
+  var cv=$('photoEditCanvas'), r=cv.getBoundingClientRect();
+  /* canvas pode estar com letterbox (object-fit): mapeia pelo retângulo
+     real da imagem desenhada, sem distorcer a marca */
+  var scale=Math.min(r.width/cv.width,r.height/cv.height);
+  var dw=cv.width*scale, dh=cv.height*scale;
+  var ox=r.left+(r.width-dw)/2, oy=r.top+(r.height-dh)/2;
+  return { x:Math.min(1,Math.max(0,(ev.clientX-ox)/dw)),
+           y:Math.min(1,Math.max(0,(ev.clientY-oy)/dh)) };
+}
+function openPhotoEditor(){
+  if(!photoData) return;
+  var img=new Image();
+  img.onload=function(){
+    peImg=img; peShapes=[]; peDraft=null;
+    var cv=$('photoEditCanvas');
+    cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+    setPhotoTool(peTool); setPhotoColor(peColor);
+    $('photoEditor').classList.add('on');
+    peRender();
+  };
+  img.onerror=function(){ toast('Não consegui abrir essa foto para marcar.'); };
+  img.src=photoData;
+}
+function closePhotoEditor(confirmar){
+  var box=$('photoEditor');
+  if(confirmar && peShapes.length && peImg){
+    var cv=document.createElement('canvas');
+    cv.width=peImg.naturalWidth; cv.height=peImg.naturalHeight;
+    var ctx=cv.getContext('2d');
+    ctx.drawImage(peImg,0,0,cv.width,cv.height);
+    peShapes.forEach(function(sh){ drawPhotoShape(ctx,sh,cv.width,cv.height); });
+    var marcada=cv.toDataURL('image/jpeg',0.87);
+    if(marcada && marcada.length>100){ photoData=marcada; showPhoto();
+      toast('Foto marcada. A marca sai no relatório e no PDF.'); }
+  }
+  peShapes=[]; peDraft=null; peImg=null;
+  box.classList.remove('on');
+}
+function undoPhotoMark(){ peShapes.pop(); peRender(); }
+function clearPhotoMarks(){ peShapes=[]; peDraft=null; peRender(); }
+function initPhotoEditor(){
+  var cv=$('photoEditCanvas'); if(!cv) return;
+  cv.addEventListener('pointerdown',function(ev){
+    if(!peImg) return;
+    ev.preventDefault();
+    try{ cv.setPointerCapture(ev.pointerId); }catch(e){}
+    var pos=pePos(ev);
+    peDraft={type:peTool,color:peColor,x1:pos.x,y1:pos.y,x2:pos.x,y2:pos.y};
+    peRender();
+  });
+  cv.addEventListener('pointermove',function(ev){
+    if(!peDraft) return;
+    ev.preventDefault();
+    var pos=pePos(ev); peDraft.x2=pos.x; peDraft.y2=pos.y;
+    peRender();
+  });
+  function fim(ev){
+    if(!peDraft) return;
+    var pos=pePos(ev); peDraft.x2=pos.x; peDraft.y2=pos.y;
+    var dx=Math.abs(peDraft.x2-peDraft.x1), dy=Math.abs(peDraft.y2-peDraft.y1);
+    if(dx>0.008||dy>0.008) peShapes.push(peDraft);  /* toque sem arrastar não marca */
+    peDraft=null; peRender();
+  }
+  cv.addEventListener('pointerup',fim);
+  cv.addEventListener('pointercancel',function(){ peDraft=null; peRender(); });
 }
 
 /* ---------- Coleta ---------- */
@@ -1945,6 +2124,7 @@ function savePoint(){
 }
 function editPoint(id){
   var p=state.points.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  viewingColetaId=null;   /* editar reabre a coleta (abaixo) */
   editingId=id;
   /* corrigir um ponto reabre a coleta dele e a deixa ativa */
   if(!p.coletaId) ensureLegacyColeta(true);
@@ -1995,7 +2175,30 @@ function cancelEdit(){
    etiqueta seguindo de onde parou; concluir guarda como relatório, com
    PDF a qualquer momento e opção de reabrir. Sincroniza na coleção
    airscan_coletas, com a mesma regra de merge dos pontos. */
+
+/* v2.9: aba Coletas = só em aberto (ativa/pausada); Coletas Salvas =
+   concluídas; aba Pontos = só pontos de coleta em aberto. Ponto cuja
+   coleta não existe mais na lista continua visível (nada some). */
+// [v29-filtros-puro-inicio]
+function coletaAberta(c){ return !!c && c.status!=='concluida'; }
+function coletasAbertas(list){ return (list||[]).filter(coletaAberta); }
+function coletasSalvas(list){ return (list||[]).filter(function(c){return c&&c.status==='concluida';}); }
+function pontosAbaPontos(points,coletas,viewingId){
+  /* carregando uma coleta salva p/ verificação: Pontos mostra só os
+     pontos dela; sem carregamento, só pontos de coletas em aberto */
+  if(viewingId) return (points||[]).filter(function(pt){return pt.coletaId===viewingId;});
+  return pontosDeColetasAbertas(points,coletas);
+}
+function pontosDeColetasAbertas(points,coletas){
+  var status={};
+  (coletas||[]).forEach(function(c){ if(c) status[c.id]=c.status; });
+  return (points||[]).filter(function(pt){
+    return !pt.coletaId || !(pt.coletaId in status) || status[pt.coletaId]!=='concluida';
+  });
+}
+// [v29-filtros-puro-fim]
 var reportColetaId=null;   /* coleta escolhida no relatório (null = todas) */
+var viewingColetaId=null;  /* v2.9: coleta salva carregada só p/ ver os pontos */
 function coletaById(id){
   if(!id) return null;
   return (state.coletas||[]).filter(function(c){return c.id===id;})[0]||null;
@@ -2092,7 +2295,7 @@ function syncActiveColetaMeta(){
   if(state.inspetor) c.inspetor=state.inspetor;
   c.updatedAt=Date.now();
   renderActiveColeta();
-  if($('pane-coletas') && $('pane-coletas').classList.contains('on')) renderColetas();
+  if($('pane-coletas') && ($('pane-coletas').classList.contains('on')||$('pane-salvas').classList.contains('on'))) renderColetas();
 }
 function ensureActiveColeta(){
   /* Coleta que recebe o próximo ponto: a ativa; se não há, retoma uma
@@ -2185,7 +2388,7 @@ function novaColeta(){
   $('f-etiqueta').value='01'; syncTag(); renderPath(); renderKpis();
   persist(); switchTab('coleta');
   toast(tinhaAnterior
-    ? 'Nova coleta começada, etiqueta 01. A anterior continua salva na aba Coletas para continuar depois.'
+    ? 'Nova coleta começada, etiqueta 01. A anterior continua em aberto na aba Coletas para continuar depois.'
     : 'Nova coleta: preencha a Rota e a OS no topo e colete o ponto 01.',5200);
   var rotaEl=$('f-rota'); if(rotaEl) rotaEl.focus();
 }
@@ -2207,13 +2410,14 @@ function concluirColeta(id,irParaLista){
     c.inspetor=state.inspetor||c.inspetor||'';
     state.activeColetaId=null;
   }
+  if(viewingColetaId===id) viewingColetaId=null;
   c.status='concluida'; c.concludedAt=Date.now(); c.updatedAt=Date.now();
   c.nextSeq=coletaNextSeq(c);
   reportColetaId=c.id;
-  persist(); renderKpis(); renderColetas();
-  if(irParaLista) switchTab('coletas');
-  toast('Coleta concluída e guardada como relatório: '+pointsOfColeta(c.id).length+
-        ' ponto(s). Gere o PDF quando quiser; se precisar corrigir, reabra a coleta.',6000);
+  persist(); renderKpis(); renderColetas(); renderPoints();
+  if(irParaLista) switchTab('salvas');
+  toast('Coleta concluída: foi para a aba Coletas Salvas com '+pointsOfColeta(c.id).length+
+        ' ponto(s), e os pontos saíram da aba Pontos. Gere o PDF quando quiser; se precisar corrigir, reabra a coleta.',6000);
 }
 function continuarColeta(id){
   var c=coletaById(id); if(!c) return;
@@ -2222,6 +2426,7 @@ function continuarColeta(id){
      dos pontos se algum campo estiver vazio). Nada é limpo aqui —
      clearDraftForm abaixo limpa só o formulário do próximo ponto. */
   backfillColetaMeta(c);
+  if(viewingColetaId===id) viewingColetaId=null;
   var reabriu=c.status==='concluida';
   c.status='andamento'; c.concludedAt=null; c.updatedAt=Date.now();
   delete c.placeholder;
@@ -2233,9 +2438,25 @@ function continuarColeta(id){
   $('f-etiqueta').value=pad2(state.nextSeq); syncTag(); renderPath(); renderKpis();
   renderColetas(); renderPoints(); renderReport();
   persist(); switchTab('coleta');
-  toast((reabriu?'Coleta reaberta, com tudo que já estava salvo. ':'Continuando a coleta. ')+
+  toast((reabriu?'Coleta reaberta, com tudo que já estava salvo — ela e os pontos voltaram para as abas Coletas e Pontos enquanto estiver em aberto. ':'Continuando a coleta. ')+
         pointsOfColeta(c.id).length+' ponto(s) já coletados; próxima etiqueta: '+
         pad2(state.nextSeq)+'.',5200);
+}
+function carregarColetaSalva(id){
+  /* Carregar coleta concluída só para verificar os pontos na aba
+     Pontos, igual carregar laudo salvo: não muda status, não apaga
+     nem duplica nada — a coleta continua em Coletas Salvas. Editar
+     um ponto reabre a coleta; concluir de novo devolve para Salvas. */
+  var c=coletaById(id); if(!c) return;
+  viewingColetaId=id;
+  renderPoints(); switchTab('pontos');
+  toast('Coleta "'+coletaTitle(c)+'" carregada: '+pointsOfColeta(id).length+
+        ' ponto(s) na aba Pontos para verificação. Ela continua salva em Coletas Salvas.',5600);
+}
+function fecharVisualizacaoColeta(){
+  viewingColetaId=null;
+  renderPoints();
+  toast('Visualização fechada. A aba Pontos voltou a mostrar só coletas em aberto.');
 }
 function gerarPdfColeta(id){
   var c=coletaById(id); if(!c) return;
@@ -2280,6 +2501,7 @@ function deleteColeta(id,btn){
   state.deletedColetas.push({id:id,at:now});
   if(state.activeColetaId===id) state.activeColetaId=null;
   if(reportColetaId===id) reportColetaId=null;
+  if(viewingColetaId===id) viewingColetaId=null;
   if(editingId && !state.points.some(function(p){return p.id===editingId;})) clearDraftForm();
   persist(); renderKpis(); renderColetas(); renderPoints(); renderReport();
   toast('Coleta "'+coletaTitle(c)+'" excluída, com '+n+' ponto(s). As outras coletas não foram mexidas.',5200);
@@ -2304,60 +2526,63 @@ function renderActiveColeta(){
       '<button type="button" class="btn small" onclick="novaColeta()">Nova coleta</button></span>';
   }else{
     bar.innerHTML='<span><b>Nenhuma coleta ativa.</b> Preencha a Rota e a OS no topo e salve o primeiro ponto para começar uma coleta, ou continue uma coleta salva.'+
-      '<small>Coletas pausadas e relatórios concluídos ficam na aba Coletas.</small></span>'+
+      '<small>Coletas pausadas ficam na aba Coletas; concluídas, em Coletas Salvas.</small></span>'+
       '<span class="btnrow">'+
-      '<button type="button" class="btn small amber" onclick="switchTab(\'coletas\')">Ver coletas salvas</button>'+
+      '<button type="button" class="btn small amber" onclick="switchTab(\'coletas\')">Ver coletas em aberto</button>'+
       '<button type="button" class="btn small" onclick="novaColeta()">Nova coleta</button></span>';
   }
 }
+function coletaCard(c){
+  var pts=pointsOfColeta(c.id);
+  var abertos=pts.filter(function(p){return p.status!=='reparado';}).length;
+  var ativa=state.activeColetaId===c.id && c.status!=='concluida';
+  var meta=[];
+  if(c.os) meta.push('OS <b>'+esc(c.os)+'</b>');
+  if(c.inspetor) meta.push('Inspetor <b>'+esc(c.inspetor)+'</b>');
+  if(c.legada) meta.push('Pontos de antes da aba Coletas');
+  var acts='';
+  if(c.status==='concluida'){
+    acts='<button type="button" class="btn amber" onclick="carregarColetaSalva(\''+c.id+'\')">Carregar / ver pontos</button>'+
+         '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF do relatório</button>'+
+         '<button type="button" class="btn" onclick="continuarColeta(\''+c.id+'\')">Reabrir coleta</button>';
+  }else if(ativa){
+    acts='<button type="button" class="btn amber" onclick="switchTab(\'coleta\')">Continuar coletando</button>'+
+         '<button type="button" class="btn" onclick="pausarColeta()">Salvar e pausar</button>'+
+         '<button type="button" class="btn emerald" onclick="concluirColeta(\''+c.id+'\',false)">Concluir</button>'+
+         '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF</button>';
+  }else{
+    acts='<button type="button" class="btn amber" onclick="continuarColeta(\''+c.id+'\')">Continuar coleta</button>'+
+         '<button type="button" class="btn emerald" onclick="concluirColeta(\''+c.id+'\',false)">Concluir</button>'+
+         '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF</button>';
+  }
+  acts+='<button type="button" class="btn danger" onclick="deleteColeta(\''+c.id+'\',this)">Excluir coleta</button>';
+  return '<article class="coleta'+(ativa?' active':'')+'">'+
+    '<h3>'+esc(coletaTitle(c))+coletaStatusBadge(c)+
+    (ativa?'<span class="badge b-ativa">Ativa agora</span>':'')+'</h3>'+
+    (meta.length?'<div class="meta">'+meta.join(' · ')+'</div>':'')+
+    '<div class="meta">Início <b>'+esc(fmtDateTime(c.createdAt))+'</b> · '+
+    'Última atualização <b>'+esc(fmtDateTime(c.updatedAt))+'</b>'+
+    (c.status==='concluida'&&c.concludedAt?' · Concluída em <b>'+esc(fmtDateTime(c.concludedAt))+'</b>':'')+'</div>'+
+    '<div class="meta"><b>'+pts.length+'</b> ponto(s) · '+abertos+' aberto(s) · '+
+    (pts.length-abertos)+' reparado(s) · próxima etiqueta <b>'+pad2(coletaNextSeq(c))+'</b></div>'+
+    '<div class="acts">'+acts+'</div></article>';
+}
 function renderColetas(){
   ensureLegacyColeta(true);
-  var list=(state.coletas||[]).slice().sort(function(a,b){
-    var ca=a.status==='concluida'?1:0, cb=b.status==='concluida'?1:0;
-    if(ca!==cb) return ca-cb;
-    return (b.updatedAt||0)-(a.updatedAt||0);
-  });
-  var cnt=$('tab-coletas-count'); if(cnt) cnt.textContent=list.length;
-  if(!list.length){
-    $('coletasList').innerHTML='<div class="card"><div class="emptybox">'+
-      '<div class="big">Nenhuma coleta salva ainda</div>'+
-      'Comece na aba Coleta: preencha a Rota e a OS, colete os pontos e, se não der tempo de terminar, toque em <b>Salvar e pausar</b>. A coleta fica aqui para continuar no dia seguinte.</div></div>';
-    return;
-  }
-  $('coletasList').innerHTML=list.map(function(c){
-    var pts=pointsOfColeta(c.id);
-    var abertos=pts.filter(function(p){return p.status!=='reparado';}).length;
-    var ativa=state.activeColetaId===c.id && c.status!=='concluida';
-    var meta=[];
-    if(c.os) meta.push('OS <b>'+esc(c.os)+'</b>');
-    if(c.inspetor) meta.push('Inspetor <b>'+esc(c.inspetor)+'</b>');
-    if(c.legada) meta.push('Pontos de antes da aba Coletas');
-    var acts='';
-    if(c.status==='concluida'){
-      acts='<button type="button" class="btn amber" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF do relatório</button>'+
-           '<button type="button" class="btn" onclick="continuarColeta(\''+c.id+'\')">Reabrir coleta</button>';
-    }else if(ativa){
-      acts='<button type="button" class="btn amber" onclick="switchTab(\'coleta\')">Continuar coletando</button>'+
-           '<button type="button" class="btn" onclick="pausarColeta()">Salvar e pausar</button>'+
-           '<button type="button" class="btn emerald" onclick="concluirColeta(\''+c.id+'\',false)">Concluir</button>'+
-           '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF</button>';
-    }else{
-      acts='<button type="button" class="btn amber" onclick="continuarColeta(\''+c.id+'\')">Continuar coleta</button>'+
-           '<button type="button" class="btn emerald" onclick="concluirColeta(\''+c.id+'\',false)">Concluir</button>'+
-           '<button type="button" class="btn" onclick="gerarPdfColeta(\''+c.id+'\')">Gerar PDF</button>';
-    }
-    acts+='<button type="button" class="btn danger" onclick="deleteColeta(\''+c.id+'\',this)">Excluir coleta</button>';
-    return '<article class="coleta'+(ativa?' active':'')+'">'+
-      '<h3>'+esc(coletaTitle(c))+coletaStatusBadge(c)+
-      (ativa?'<span class="badge b-ativa">Ativa agora</span>':'')+'</h3>'+
-      (meta.length?'<div class="meta">'+meta.join(' · ')+'</div>':'')+
-      '<div class="meta">Início <b>'+esc(fmtDateTime(c.createdAt))+'</b> · '+
-      'Última atualização <b>'+esc(fmtDateTime(c.updatedAt))+'</b>'+
-      (c.status==='concluida'&&c.concludedAt?' · Concluída em <b>'+esc(fmtDateTime(c.concludedAt))+'</b>':'')+'</div>'+
-      '<div class="meta"><b>'+pts.length+'</b> ponto(s) · '+abertos+' aberto(s) · '+
-      (pts.length-abertos)+' reparado(s) · próxima etiqueta <b>'+pad2(coletaNextSeq(c))+'</b></div>'+
-      '<div class="acts">'+acts+'</div></article>';
-  }).join('');
+  var todas=(state.coletas||[]).slice().sort(function(a,b){
+    return (b.updatedAt||0)-(a.updatedAt||0); });
+  var abertas=coletasAbertas(todas), salvas=coletasSalvas(todas);
+  var cnt=$('tab-coletas-count'); if(cnt) cnt.textContent=abertas.length;
+  var cntS=$('tab-salvas-count'); if(cntS) cntS.textContent=salvas.length;
+  $('coletasList').innerHTML = abertas.length ? abertas.map(coletaCard).join('')
+    : '<div class="card"><div class="emptybox">'+
+      '<div class="big">Nenhuma coleta em aberto</div>'+
+      'Comece na aba Coleta: preencha a Rota e a OS, colete os pontos e, se não der tempo de terminar, toque em <b>Salvar e pausar</b>. Coleta concluída fica na aba <b>Coletas Salvas</b>.</div></div>';
+  var sl=$('salvasList');
+  if(sl) sl.innerHTML = salvas.length ? salvas.map(coletaCard).join('')
+    : '<div class="card"><div class="emptybox">'+
+      '<div class="big">Nenhuma coleta concluída ainda</div>'+
+      'Quando você concluir uma coleta, ela vem para cá como relatório guardado, com PDF a qualquer momento.</div></div>';
 }
 
 /* ---------- KPIs / Pontos ---------- */
@@ -2365,8 +2590,10 @@ function renderKpis(){
   var total=state.points.length,
       done=state.points.filter(function(p){return p.status==='reparado';}).length;
   $('kpi-total').textContent=total; $('kpi-open').textContent=total-done; $('kpi-done').textContent=done;
-  $('tab-count').textContent=total;
-  var cc=$('tab-coletas-count'); if(cc) cc.textContent=(state.coletas||[]).length;
+  /* v2.9: selo da aba Pontos conta só pontos de coletas em aberto */
+  $('tab-count').textContent=pontosDeColetasAbertas(state.points,state.coletas).length;
+  var cc=$('tab-coletas-count'); if(cc) cc.textContent=coletasAbertas(state.coletas).length;
+  var cs=$('tab-salvas-count'); if(cs) cs.textContent=coletasSalvas(state.coletas).length;
   renderActiveColeta();
 }
 function sevBadge(s){ return '<span class="badge b-'+(s==='Pequeno'?'p':s==='Grande'?'g':'m')+'">'+esc(s)+'</span>'; }
@@ -2395,12 +2622,13 @@ function pointCard(p,actions){
     ' <span style="color:var(--mut);font-weight:600">(estimativa)</span></div>';
   if(p.obs) html+='<div class="meta">'+esc(p.obs)+'</div>';
   if(actions){
+    var salva=pc&&pc.status==='concluida';
     html+='<div class="acts">'+
-      '<button type="button" class="btn small" onclick="editPoint(\''+p.id+'\')">Editar</button>'+
-      '<button type="button" class="btn small" onclick="toggleStatus(\''+p.id+'\')">'+
-        (p.status==='reparado'?'Reabrir':'Marcar reparado')+'</button>'+
+      '<button type="button" class="btn small" onclick="editPoint(\''+p.id+'\')">'+(salva?'Editar (reabre a coleta)':'Editar')+'</button>'+
+      (salva?'':'<button type="button" class="btn small" onclick="toggleStatus(\''+p.id+'\')">'+
+        (p.status==='reparado'?'Reabrir':'Marcar reparado')+'</button>')+
       '<button type="button" class="btn small amber" onclick="gerarPdfPonto(\''+p.id+'\')">PDF deste ponto</button>'+
-      '<button type="button" class="btn small danger" onclick="deletePoint(\''+p.id+'\',this)">Excluir</button></div>';
+      (salva?'':'<button type="button" class="btn small danger" onclick="deletePoint(\''+p.id+'\',this)">Excluir</button>')+'</div>';
   }
   return html+'</div></article>';
 }
@@ -2413,10 +2641,25 @@ function sortedPoints(list){
 }
 function renderPoints(){
   renderKpis();
-  var total=state.points.length,
-      done=state.points.filter(function(p){return p.status==='reparado';}).length,
-      big=state.points.filter(function(p){return p.severity==='Grande'&&p.status!=='reparado';}).length,
-      withPhoto=state.points.filter(function(p){return p.photo;}).length;
+  /* v2.9: aba Pontos mostra só pontos de coletas em aberto/ativa;
+     ponto de coleta concluída fica em Coletas Salvas (nada apagado) */
+  var vc=viewingColetaId?coletaById(viewingColetaId):null;
+  if(viewingColetaId && (!vc || vc.status!=='concluida')){ viewingColetaId=null; vc=null; }
+  var banner=$('viewingBanner');
+  if(banner){
+    if(vc){ banner.className='savedbanner on';
+      banner.innerHTML='<span><b>Vendo os pontos da coleta salva:</b> '+esc(coletaTitle(vc))+
+        (vc.os?' · OS '+esc(vc.os):'')+' — ela continua em Coletas Salvas, sem alteração. '+
+        'Editar um ponto reabre a coleta; concluir de novo devolve para Coletas Salvas.</span>'+
+        '<span class="btnrow"><button type="button" class="btn small" onclick="fecharVisualizacaoColeta()">Fechar visualização</button>'+
+        '<button type="button" class="btn small amber" onclick="continuarColeta(\''+vc.id+'\')">Reabrir para editar</button></span>';
+    }else{ banner.className='savedbanner'; banner.innerHTML=''; }
+  }
+  var visiveis=pontosAbaPontos(state.points,state.coletas,viewingColetaId);
+  var total=visiveis.length,
+      done=visiveis.filter(function(p){return p.status==='reparado';}).length,
+      big=visiveis.filter(function(p){return p.severity==='Grande'&&p.status!=='reparado';}).length,
+      withPhoto=visiveis.filter(function(p){return p.photo;}).length;
   $('pointsStats').innerHTML=
     '<div class="stat"><div class="n" style="color:var(--amber2)">'+total+'</div><div class="l">Pontos coletados</div></div>'+
     '<div class="stat"><div class="n" style="color:var(--cyan2)">'+(total-done)+'</div><div class="l">Abertos</div></div>'+
@@ -2424,19 +2667,19 @@ function renderPoints(){
     '<div class="stat"><div class="n" style="color:var(--emerald2)">'+withPhoto+'</div><div class="l">Com foto</div></div>';
   /* filtro de fábrica a partir dos pontos */
   var sel=$('flt-fabrica'), cur=sel.value, roots={};
-  state.points.forEach(function(p){ if(p.path&&p.path[0]) roots[p.path[0]]=1; });
+  visiveis.forEach(function(p){ if(p.path&&p.path[0]) roots[p.path[0]]=1; });
   sel.innerHTML='<option value="">Todas</option>'+Object.keys(roots).sort().map(function(r){
     return '<option'+(r===cur?' selected':'')+'>'+esc(r)+'</option>'; }).join('');
   var selC=$('flt-coleta'), curC=selC.value;
   selC.innerHTML='<option value="">Todas as coletas</option>'+
-    (state.coletas||[]).slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);})
+    coletasAbertas(state.coletas).concat(vc?[vc]:[]).slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);})
     .map(function(c){
       return '<option value="'+c.id+'"'+(c.id===curC?' selected':'')+'>'+
         esc(coletaTitle(c))+(c.os?' · OS '+esc(c.os):'')+
         (c.status==='concluida'?' (concluída)':'')+'</option>'; }).join('');
   var q=($('flt-busca').value||'').toLowerCase(), fab=sel.value,
       sev=$('flt-sev').value, st=$('flt-status').value, col=selC.value;
-  var list=sortedPoints(state.points).filter(function(p){
+  var list=sortedPoints(visiveis).filter(function(p){
     if(col && p.coletaId!==col) return false;
     if(fab && (!p.path||p.path[0]!==fab)) return false;
     if(sev && p.severity!==sev) return false;
@@ -2446,7 +2689,7 @@ function renderPoints(){
   });
   $('pointsList').innerHTML = list.length ? list.map(function(p){return pointCard(p,true);}).join('')
     : '<div class="emptybox"><div class="big">'+(total?'Nenhum ponto com esse filtro':'Nenhum ponto coletado ainda')+'</div>'+
-      (total?'Limpe a busca ou troque o filtro.':'Comece na aba Coleta, ponto 01.')+'</div>';
+      (total?'Limpe a busca ou troque o filtro.':'Comece na aba Coleta, ponto 01. Ponto de coleta concluída fica em Coletas Salvas.')+'</div>';
 }
 function toggleStatus(id){
   var p=state.points.filter(function(x){return x.id===id;})[0]; if(!p) return;
@@ -3548,6 +3791,7 @@ document.addEventListener('DOMContentLoaded',function(){
   ['f-etiqueta','f-os','f-rota'].forEach(function(id){
     $(id).addEventListener('input',function(){ this.classList.remove('field-err'); });
   });
+  initPhotoEditor();
   $('photoCam').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('photoGal').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('importFile').addEventListener('change',function(){ importBackup(this.files[0]); this.value=''; });
