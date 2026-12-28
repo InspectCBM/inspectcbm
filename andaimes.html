@@ -430,7 +430,7 @@
         <div>
           <h1>Mondelez <span class="amb">AIRScan</span>
             <span class="live"><span class="dot"></span>Caça-Vazamentos</span>
-            <span class="ver">v2.9 HTML</span>
+            <span class="ver">v2.9.1 HTML</span>
             <span class="cloud" id="cloudStatus" data-state="conectando" role="status" aria-live="polite" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span>
           </h1>
         </div>
@@ -812,7 +812,7 @@
   </div>
 </div>
 
-<footer>Mondelez AIRScan v2.9 · cálculo de energia em aba própria · relatório em fundo branco, 1 ponto por folha com foto bem grande · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
+<footer>Mondelez AIRScan v2.9.1 · cálculo de energia em aba própria · relatório em fundo branco, 1 ponto por folha com foto bem grande · nuvem Firebase + cópia neste aparelho · backup em Estrutura</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -858,9 +858,16 @@
    coleta concluída na aba Pontos só para verificação, sem mudar o
    status dela; editar um ponto reabre a coleta e concluir de novo
    devolve para Coletas Salvas, sem duplicar.
-   Cópia local (localStorage) para coletar offline; sincroniza ao
-   voltar a internet. */
-var LS_KEY = 'airscan_html_v1';
+   v2.9.1: cópia local principal no IndexedDB (localStorage estourava
+   com as fotos em base64 e bloqueava salvar o ponto); localStorage
+   guarda só metadados leves, sem foto. Estado antigo do localStorage
+   migra para o IndexedDB sem apagar coleta, ponto ou foto, e a chave
+   pesada antiga só sai depois da gravação confirmada no IndexedDB.
+   Sincroniza com a nuvem ao voltar a internet. */
+var LS_KEY = 'airscan_html_v1';            /* chave pesada antiga (até v2.9) */
+var LS_META_KEY = 'airscan_html_v291_meta'; /* só metadados leves, sem foto */
+var idbState={db:null,abertura:null,fila:Promise.resolve(),ok:false,hidratado:false,
+  sujoAntesDeHidratar:false,avisoFalhaMostrado:false};
 var uid = function(){ return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); };
 var $ = function(id){ return document.getElementById(id); };
 var esc = function(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
@@ -908,7 +915,7 @@ if(!state.fabricasV16){
     if(_bg && !_find(a,_bg.id)) state.tree.push({id:uid(),name:a,parent:_bg.id});
   });
   state.fabricasV16=true;
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+  persistLocalAsync();
 }
 function syncRota(sourceId){
   var v=$(sourceId).value;
@@ -994,11 +1001,202 @@ function load(){
     return sanitizePhotos(s);
   }catch(e){ return null; }
 }
+/* ---------- Persistência local v2.9.1 (IndexedDB) ----------
+   Antes o state inteiro, com fotos em base64, ia para o localStorage
+   (limite ~5 MB): com 3 coletas salvas a cota estourava e salvar o
+   ponto era bloqueado. Agora a cópia local principal fica no
+   IndexedDB, sem esse limite prático; o localStorage guarda só
+   metadados leves. Nada é apagado: a chave pesada antiga só é
+   removida depois que a gravação no IndexedDB é confirmada. */
+// [v291-puro-inicio]
+function fotoDimensoes(w,h,max){
+  max=max||1600;
+  var scale=Math.min(1,max/Math.max(w||1,h||1));
+  return {w:Math.max(1,Math.round((w||1)*scale)),h:Math.max(1,Math.round((h||1)*scale))};
+}
+function metaLeveDe(st){
+  return {v:'2.9.1',savedAt:Date.now(),os:st.os||'',rota:st.rota||'',
+    inspetor:st.inspetor||'',activeColetaId:st.activeColetaId||null,
+    nextSeq:st.nextSeq||1,points:(st.points||[]).length,
+    coletas:(st.coletas||[]).length};
+}
+function mesclarEstadosLocais(a,b){
+  /* União sem perda entre cópia do localStorage antigo e do IndexedDB:
+     ponto/coleta/nó por id, vence o mais novo; meta vazia não apaga
+     meta preenchida; lápide explícita continua valendo. */
+  if(!a) return b; if(!b) return a;
+  var out=JSON.parse(JSON.stringify(a));
+  var tempoP=function(p){ return Number(p&&p.updatedAt)||Date.parse((p&&p.createdAt)||'')||0; };
+  var unir=function(listaA,listaB,tempo,preenche){
+    var mapa={},ordem=[];
+    (listaA||[]).concat(listaB||[]).forEach(function(item){
+      if(!item||!item.id) return;
+      if(!(item.id in mapa)){ mapa[item.id]=JSON.parse(JSON.stringify(item)); ordem.push(item.id); return; }
+      var atual=mapa[item.id];
+      var vencedor=(tempo(item)>tempo(atual))?item:atual;
+      var perdedor=(vencedor===item)?atual:item;
+      var junto=JSON.parse(JSON.stringify(vencedor));
+      if(preenche) preenche(junto,perdedor);
+      mapa[item.id]=junto;
+    });
+    return ordem.map(function(id){ return mapa[id]; });
+  };
+  out.tree=unir(a.tree,b.tree,function(n){return Number(n.updatedAt)||0;},
+    function(j,p){ if(!j.name&&p.name)j.name=p.name; if(j.parent==null&&p.parent!=null)j.parent=p.parent; });
+  out.points=unir(a.points,b.points,tempoP,function(j,p){
+    if(!j.photo&&p.photo)j.photo=p.photo;
+    ['os','rota','inspetor','ref','obs'].forEach(function(k){ if(!j[k]&&p[k])j[k]=p[k]; });
+  });
+  out.coletas=unir(a.coletas,b.coletas,function(c){return Number(c.updatedAt)||0;},
+    function(j,p){ ['os','rota','inspetor'].forEach(function(k){ if(!j[k]&&p[k])j[k]=p[k]; });
+      j.nextSeq=Math.max(j.nextSeq||1,p.nextSeq||1); });
+  var lapides=function(x,y){
+    var m={}; (x||[]).concat(y||[]).forEach(function(d){
+      if(d&&d.id) m[d.id]=Math.max(m[d.id]||0,Number(d.at)||0); });
+    return Object.keys(m).map(function(id){ return {id:id,at:m[id]}; });
+  };
+  out.deletedPoints=lapides(a.deletedPoints,b.deletedPoints);
+  out.deletedNodes=lapides(a.deletedNodes,b.deletedNodes);
+  out.deletedColetas=lapides(a.deletedColetas,b.deletedColetas);
+  var tombP={},tombC={};
+  out.deletedPoints.forEach(function(d){ tombP[d.id]=d.at; });
+  out.deletedColetas.forEach(function(d){ tombC[d.id]=d.at; });
+  out.points=out.points.filter(function(p){
+    return !(tombP[p.id]&&tombP[p.id]>=tempoP(p)) && !(p.coletaId&&tombC[p.coletaId]);
+  });
+  out.coletas=out.coletas.filter(function(c){ return !tombC[c.id]; });
+  var novo=((b.configUpdatedAt||0)>(a.configUpdatedAt||0))?b:a;
+  var velho=(novo===b)?a:b;
+  ['os','rota','inspetor'].forEach(function(k){ out[k]=novo[k]||velho[k]||''; });
+  out.activeColetaId=novo.activeColetaId||velho.activeColetaId||null;
+  if(out.activeColetaId && !out.coletas.some(function(c){return c.id===out.activeColetaId;}))
+    out.activeColetaId=velho.activeColetaId||null;
+  out.energy=novo.energy||velho.energy;
+  out.nextSeq=Math.max(a.nextSeq||1,b.nextSeq||1);
+  out.configUpdatedAt=Math.max(a.configUpdatedAt||0,b.configUpdatedAt||0);
+  out.fabricasV16=!!(a.fabricasV16||b.fabricasV16);
+  return out;
+}
+// [v291-puro-fim]
+function idbAbrir(){
+  if(idbState.abertura) return idbState.abertura;
+  idbState.abertura=new Promise(function(resolve,reject){
+    if(typeof indexedDB==='undefined'||!indexedDB){ reject(new Error('sem IndexedDB')); return; }
+    var req;
+    try{ req=indexedDB.open('airscan_local_v291',1); }
+    catch(e){ reject(e); return; }
+    req.onupgradeneeded=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    req.onsuccess=function(){ idbState.db=req.result; resolve(req.result); };
+    req.onerror=function(){ reject(req.error||new Error('IndexedDB')); };
+    req.onblocked=function(){ reject(new Error('IndexedDB bloqueado')); };
+  });
+  return idbState.abertura;
+}
+function idbGetEstado(){
+  return idbAbrir().then(function(db){
+    return new Promise(function(resolve,reject){
+      var req=db.transaction('kv','readonly').objectStore('kv').get('state');
+      req.onsuccess=function(){ resolve(req.result||null); };
+      req.onerror=function(){ reject(req.error); };
+    });
+  });
+}
+function idbPutEstado(snapshot){
+  return idbAbrir().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction('kv','readwrite');
+      tx.objectStore('kv').put(snapshot,'state');
+      tx.oncomplete=function(){ resolve(true); };
+      tx.onerror=function(){ reject(tx.error); };
+      tx.onabort=function(){ reject(tx.error||new Error('IndexedDB abortado')); };
+    });
+  });
+}
+function gravarMetaLeve(){
+  try{ localStorage.setItem(LS_META_KEY,JSON.stringify(metaLeveDe(state))); }catch(e){}
+}
+function persistLocalAsync(){
+  if(!idbState.hidratado) idbState.sujoAntesDeHidratar=true;
+  var snapshot;
+  try{ snapshot=JSON.parse(JSON.stringify(state)); }catch(e){ snapshot=state; }
+  idbState.fila=idbState.fila.then(function(){ return idbPutEstado(snapshot); })
+    .then(function(){
+      idbState.ok=true;
+      gravarMetaLeve();
+      /* só agora, com o IndexedDB confirmado, sai a chave pesada antiga;
+         os dados continuam no IndexedDB e na nuvem, nada se perde */
+      try{ localStorage.removeItem(LS_KEY); }catch(e){}
+      return true;
+    })
+    .catch(function(err){
+      idbState.ok=false;
+      console.warn('AIRScan IndexedDB:',err);
+      /* fallback: tenta a cópia antiga; se a cota estourar, a nuvem
+         continua recebendo (persist agenda o sync) e avisamos com
+         honestidade, sem mandar apagar ponto antigo */
+      var localOk=false;
+      try{ localStorage.setItem(LS_KEY,JSON.stringify(snapshot)); localOk=true; }catch(e){}
+      gravarMetaLeve();
+      if(!localOk && !idbState.avisoFalhaMostrado){
+        idbState.avisoFalhaMostrado=true;
+        toast('Cópia local deste aparelho cheia, mas nada foi apagado: o ponto segue para a nuvem. Não limpe os dados do navegador.',6500);
+      }
+      return localOk;
+    });
+  return idbState.fila;
+}
 function persist(){
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
-  catch(e){ toast('Memória do aparelho cheia: exporte o backup e apague pontos antigos.'); return false; }
+  /* Não bloqueia mais por localStorage cheio: grava no IndexedDB
+     (assíncrono, em fila) e agenda a nuvem. Só retorna false se não
+     houver IndexedDB, nem nuvem, nem espaço no localStorage. */
+  var fila=persistLocalAsync();
   scheduleCloudSync();   /* sobe para a nuvem (com merge) em seguida */
-  return true;
+  var temIdb=(typeof indexedDB!=='undefined'&&!!indexedDB);
+  var temNuvem=(typeof cloud!=='undefined'&&!!cloud.db);
+  if(temIdb||temNuvem) return true;
+  var localOk=false;
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); localOk=true; }catch(e){}
+  if(!localOk) toast('Não consegui salvar neste aparelho nem falar com a nuvem. Não feche o app e tente de novo com internet.',6500);
+  return localOk;
+}
+function garantirFormaEstado(st){
+  if(!st||!Array.isArray(st.tree)||!Array.isArray(st.points)) return null;
+  st=sanitizePhotos(st);
+  if(st.rota==null) st.rota=st.campanha||'';
+  delete st.campanha;
+  if(st.os==null) st.os='';
+  if(!Array.isArray(st.deletedPoints)) st.deletedPoints=[];
+  if(!Array.isArray(st.deletedNodes)) st.deletedNodes=[];
+  if(!Array.isArray(st.coletas)) st.coletas=[];
+  if(!Array.isArray(st.deletedColetas)) st.deletedColetas=[];
+  if(st.activeColetaId===undefined) st.activeColetaId=null;
+  if(st.configUpdatedAt==null) st.configUpdatedAt=0;
+  st.energy=normalizeEnergy(st.energy);
+  return st;
+}
+function hidratarEstadoLocal(){
+  /* Abre com o que já está em memória (localStorage antigo ou semente)
+     e mescla com o IndexedDB quando ele responder — tela vazia nunca
+     sobrescreve dado preenchido, nem local nem na nuvem (a nuvem só
+     conecta depois desta hidratação, com teto de espera no init). */
+  return idbGetEstado().then(function(salvo){
+    var doIdb=garantirFormaEstado(salvo);
+    if(doIdb){
+      var mesclado=garantirFormaEstado(mesclarEstadosLocais(state,doIdb));
+      if(mesclado) state=mesclado;
+    }
+    idbState.hidratado=true;
+    persistLocalAsync();   /* grava o mesclado e aposenta a chave pesada */
+    return true;
+  }).catch(function(err){
+    console.warn('AIRScan IndexedDB (leitura):',err);
+    idbState.hidratado=true;
+    persistLocalAsync();   /* tenta migrar o localStorage mesmo assim */
+    return false;
+  });
 }
 
 /* ================= Nuvem Firebase (v2.0) =================
@@ -1081,7 +1279,7 @@ function configPayload(){
     energy:normalizeEnergy(state.energy), nextSeq:state.nextSeq||1,
     deletedNodes:(state.deletedNodes||[]).slice()
       .sort(function(a,b){return String(a.id)<String(b.id)?-1:1;}),
-    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.9'
+    configUpdatedAt:state.configUpdatedAt||0, app:'airscan', version:'2.9.1'
   };
 }
 function configHashOf(payload){
@@ -1089,9 +1287,7 @@ function configHashOf(payload){
   delete copy.app; delete copy.version;
   return stableStringify(copy);
 }
-function saveLocalQuiet(){
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
-}
+function saveLocalQuiet(){ persistLocalAsync(); }
 function scheduleCloudSync(){
   if(!cloud.db) return;
   clearTimeout(cloud.timer);
@@ -1836,9 +2032,9 @@ function handlePhoto(file){
   reader.onload=function(){
     var img=new Image();
     img.onload=function(){
-      var max=1280, w=img.width, h=img.height, scale=Math.min(1,max/Math.max(w,h));
+      var dim=fotoDimensoes(img.naturalWidth||img.width,img.naturalHeight||img.height,1600);
       var c=document.createElement('canvas');
-      c.width=Math.round(w*scale); c.height=Math.round(h*scale);
+      c.width=dim.w; c.height=dim.h;
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       photoData=c.toDataURL('image/jpeg',0.82);
       showPhoto();
@@ -1871,7 +2067,7 @@ function rotatePhoto(){
     var ctx=c.getContext('2d');
     ctx.translate(c.width/2,c.height/2); ctx.rotate(Math.PI/2);
     ctx.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2);
-    photoData=c.toDataURL('image/jpeg',0.85);
+    photoData=c.toDataURL('image/jpeg',0.82);
     showPhoto();
     toast('Foto girada 90°. Toque de novo para girar mais.');
   };
@@ -1945,7 +2141,8 @@ function openPhotoEditor(){
   img.onload=function(){
     peImg=img; peShapes=[]; peDraft=null;
     var cv=$('photoEditCanvas');
-    cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+    var dim=fotoDimensoes(img.naturalWidth,img.naturalHeight,1600);
+    cv.width=dim.w; cv.height=dim.h;
     setPhotoTool(peTool); setPhotoColor(peColor);
     $('photoEditor').classList.add('on');
     peRender();
@@ -1957,11 +2154,12 @@ function closePhotoEditor(confirmar){
   var box=$('photoEditor');
   if(confirmar && peShapes.length && peImg){
     var cv=document.createElement('canvas');
-    cv.width=peImg.naturalWidth; cv.height=peImg.naturalHeight;
+    var dim=fotoDimensoes(peImg.naturalWidth,peImg.naturalHeight,1600);
+    cv.width=dim.w; cv.height=dim.h;
     var ctx=cv.getContext('2d');
     ctx.drawImage(peImg,0,0,cv.width,cv.height);
     peShapes.forEach(function(sh){ drawPhotoShape(ctx,sh,cv.width,cv.height); });
-    var marcada=cv.toDataURL('image/jpeg',0.87);
+    var marcada=cv.toDataURL('image/jpeg',0.82);
     if(marcada && marcada.length>100){ photoData=marcada; showPhoto();
       toast('Foto marcada. A marca sai no relatório e no PDF.'); }
   }
@@ -3795,7 +3993,19 @@ document.addEventListener('DOMContentLoaded',function(){
   $('photoCam').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('photoGal').addEventListener('change',function(){ handlePhoto(this.files[0]); this.value=''; });
   $('importFile').addEventListener('change',function(){ importBackup(this.files[0]); this.value=''; });
-  initCloud();   /* nuvem Firebase: sincroniza coletas, pontos, estrutura, OS e rota */
+  /* v2.9.1: hidrata do IndexedDB antes de conectar a nuvem, para a
+     tela inicial nunca subir vazia por cima do que já existe; se o
+     IndexedDB demorar, conecta mesmo assim depois de 3 s */
+  var nuvemIniciada=false;
+  var iniciarNuvem=function(){
+    if(nuvemIniciada) return; nuvemIniciada=true;
+    refreshTopFieldsFromState(); fillEnergyInputs();
+    $('f-etiqueta').value=pad2(state.nextSeq||1);
+    renderPath(); renderKpis(); renderColetas(); renderPoints(); syncTag();
+    initCloud();
+  };
+  hidratarEstadoLocal().then(iniciarNuvem).catch(iniciarNuvem);
+  setTimeout(iniciarNuvem,3000);
 });
 </script>
 </body>
