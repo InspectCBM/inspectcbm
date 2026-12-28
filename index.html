@@ -35,6 +35,12 @@
       firebase.initializeApp(firebaseConfig);
     }
     const db = firebase.firestore();
+    // v8.3: cache offline do Firestore (IndexedDB). Falha (aba duplicada,
+    // navegador sem suporte) nunca trava a abertura: segue sem cache.
+    window.__persistenciaV83 = (async () => {
+      try { await db.enablePersistence({ synchronizeTabs: true }); }
+      catch (e) { console.warn('Persistência offline indisponível, seguindo sem cache:', e && e.code); }
+    })();
     
     document.addEventListener("DOMContentLoaded", () => {
       const now = new Date();
@@ -50,8 +56,12 @@
       if(document.getElementById("sup_data_coleta")) document.getElementById("sup_data_coleta").value = isoNow.slice(0,10);
       if(document.getElementById("sup_mes_filtro")) document.getElementById("sup_mes_filtro").value = isoNow.slice(0,7);
       
-      initCloudListeners();
-      switchTab('form');
+      // Espera a persistência ligar (máx. 3s) p/ não falhar por já haver
+      // operação em andamento; depois abre normalmente.
+      Promise.race([window.__persistenciaV83, new Promise(r => setTimeout(r, 3000))]).then(() => {
+        initCloudListeners();
+        switchTab('form');
+      });
     });
   </script>
   <style>
@@ -89,7 +99,7 @@
               <span class="ml-1.5 sm:ml-2.5 text-[10px] sm:text-xs text-emerald-400 font-bold tracking-normal whitespace-nowrap flex items-center select-none">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1 sm:mr-1.5 inline-block"></span>SCADA Cloud Live
               </span>
-              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v8.2: histórico mensal lê laudo antigo sem snapshot e PDF de laudo salvo deriva histórico da nuvem carregada sem reescrever o laudo. v8.1: importação de proposta CSV na migração (só preenche seletores, não grava). v8.0: cadastro único por tag com fábrica/rota dona e ordem; lista da rota é derivada do cadastro, config não cria/move/apaga tag, sem recuperação automática nem limpar duplicadas; migração guiada com backup e escolha da rota dona. Mantém laudo compacto/reenvio da v7.0 e recuperação de fotos da v6.9">v8.2</span>
+              <span class="ml-1.5 text-[9px] sm:text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap" title="v8.3: desempenho — índice leve de tags sem foto, foto só da tag selecionada, laudos/registros só nas abas que precisam. v8.2: histórico mensal lê laudo antigo sem snapshot e PDF de laudo salvo deriva histórico da nuvem carregada sem reescrever o laudo. v8.1: importação de proposta CSV na migração (só preenche seletores, não grava). v8.0: cadastro único por tag com fábrica/rota dona e ordem; lista da rota é derivada do cadastro, config não cria/move/apaga tag, sem recuperação automática nem limpar duplicadas; migração guiada com backup e escolha da rota dona. Mantém laudo compacto/reenvio da v7.0 e recuperação de fotos da v6.9">v8.3</span>
             </h1>
             <p class="text-[9px] text-slate-400 font-medium hidden 2xl:block mt-0.5">Supervisory & Condition Monitoring System</p>
           </div>
@@ -1135,8 +1145,8 @@
 
   <div id="modal-migracao-v8" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 max-w-3xl w-full space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
-      <h3 class="text-sm font-bold text-amber-400 uppercase tracking-widest font-mono">Migração v8.2 — rota dona de cada tag</h3>
-      <p class="text-xs text-slate-300">Na v8.2 cada tag existe <b>uma vez</b>, num cadastro único com fábrica e rota dona. A lista de equipamentos da rota passa a ser derivada desse cadastro. Nada é migrado sozinho: exporte o backup, confira o inventário, escolha a rota dona das duplicadas (ou deixe sem rota) e só então confirme. Foto e informação não são apagadas.</p>
+      <h3 class="text-sm font-bold text-amber-400 uppercase tracking-widest font-mono">Migração v8.3 — rota dona de cada tag</h3>
+      <p class="text-xs text-slate-300">Na v8.3 cada tag existe <b>uma vez</b>, num cadastro único com fábrica e rota dona. A lista de equipamentos da rota passa a ser derivada desse cadastro. Nada é migrado sozinho: exporte o backup, confira o inventário, escolha a rota dona das duplicadas (ou deixe sem rota) e só então confirme. Foto e informação não são apagadas.</p>
       <div id="migracao-v8-resumo" class="text-xs text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-3 whitespace-pre-wrap"></div>
       <div class="flex flex-wrap gap-2">
         <button onclick="exportarBackupMigracaoV8()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-3 py-2 rounded-xl text-xs">1. Exportar backup JSON</button>
@@ -1344,6 +1354,161 @@
       if (!r || !r.fabrica || !r.rota) return null;
       return { fabrica: r.fabrica, rota: r.rota };
     }
+
+    // ===== v8.3 DESEMPENHO: índice leve de tags + foto sob demanda =====
+    // inspectcbm_tags continua sendo a fonte da verdade (com foto).
+    // inspectcbm_tags_index guarda o MESMO cadastro SEM o campo photo
+    // (só temFoto: true/false), gravado junto em toda escrita de tag.
+    // A abertura escuta só o índice leve; a foto baixa só da tag clicada.
+    // Registry parcial (índice ainda não confirmado completo) NUNCA pode
+    // importar, mover, excluir ou vincular: garantirIndiceCompletoV83().
+    let indiceTagsCompletoV83 = false;
+    let indiceTagsSnapshotV83 = false;
+    let indiceBackfillV83 = null;
+    let fotoCacheV83 = {};        // regKey -> photo (só memória)
+    let fotoConferidaV83 = {};    // regKey -> true (doc já buscado)
+    let fotoBuscandoV83 = {};     // regKey -> Promise
+    let listenersV83 = { registros: false, laudos: false, prelaudos: false };
+    let listenersProntosV83 = {}; // nome -> Promise do 1º snapshot
+    let listenersResolverV83 = {};
+    ['registros','laudos','prelaudos'].forEach(n => {
+      listenersProntosV83[n] = new Promise(r => { listenersResolverV83[n] = r; });
+    });
+    function dadosLevesTagV83(dados) {
+      const out = { ...(dados || {}) };
+      if (out.photo) out.temFoto = true;
+      delete out.photo;
+      return out;
+    }
+    function persistirCacheIndiceV83() {
+      try {
+        const leve = {};
+        Object.keys(cloudTagRegistry || {}).forEach(k => { leve[k] = dadosLevesTagV83(cloudTagRegistry[k]); });
+        localStorage.setItem('inspectcbm_cached_tags_index_v83', JSON.stringify(leve));
+      } catch(e) {}
+    }
+    function persistirCacheLaudosV83() {
+      // Só o laudo PENDENTE local fica no localStorage (nunca apagar).
+      // Laudo já na nuvem volta pelo Firestore/cache offline, sem gravar
+      // snapshot/foto gigante a cada snapshot.
+      try {
+        const pendentes = (cloudLaudos || []).filter(l => l && l.pendenteNuvem && !l.docId);
+        localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(pendentes));
+      } catch(e) {}
+    }
+    function aplicarIndiceTagsV83(docsIndice) {
+      const anterior = cloudTagRegistry || {};
+      const novo = indiceTagsCompletoV83 ? {} : { ...anterior };
+      Object.keys(docsIndice || {}).forEach(id => {
+        const leve = docsIndice[id] || {};
+        const foto = fotoCacheV83[id] || (anterior[id] && anterior[id].photo) || null;
+        novo[id] = { ...leve };
+        if (foto) { novo[id].photo = foto; novo[id].temFoto = true; }
+      });
+      cloudTagRegistry = novo;
+      persistirCacheIndiceV83();
+    }
+    async function construirIndiceTagsV83() {
+      // Backfill ÚNICO (primeira abertura v8.3 sem índice completo):
+      // baixa inspectcbm_tags uma vez em segundo plano, grava o índice
+      // leve e marca completo. Não apaga nem altera cadastro/foto.
+      if (indiceBackfillV83) return indiceBackfillV83;
+      indiceBackfillV83 = (async () => {
+        try {
+          const snap = await db.collection('inspectcbm_tags').get();
+          const completos = {};
+          snap.forEach(doc => { completos[doc.id] = doc.data() || {}; });
+          const ids = Object.keys(completos);
+          for (let i = 0; i < ids.length; i += 400) {
+            const batch = db.batch();
+            ids.slice(i, i + 400).forEach(id => {
+              const leve = dadosLevesTagV83(completos[id]);
+              leve.temFoto = !!completos[id].photo;
+              batch.set(db.collection('inspectcbm_tags_index').doc(id), leve, { merge: true });
+            });
+            await batch.commit();
+          }
+          // Índice velho de tag que não existe mais no cadastro sai do
+          // índice (só do índice; cadastro/foto não são tocados).
+          const sobras = Object.keys(cloudTagRegistry || {}).filter(id => indiceTagsSnapshotV83 && !completos[id] && fotoConferidaV83[id] !== 'cache');
+          // (sobras só são removidas se vieram do índice da nuvem, nunca
+          // do cache local de abertura)
+          const sobrasIndice = sobras.filter(id => (cloudTagRegistry[id] || {}).__doIndiceV83);
+          for (let i = 0; i < sobrasIndice.length; i += 400) {
+            const batch = db.batch();
+            sobrasIndice.slice(i, i + 400).forEach(id => batch.delete(db.collection('inspectcbm_tags_index').doc(id)));
+            await batch.commit();
+          }
+          await db.collection('inspectcbm_config').doc('tags_index_v83').set({
+            complete: true, count: ids.length, updatedAt: new Date().toISOString(), versao: '8.3'
+          }, { merge: true });
+          ids.forEach(id => { if (completos[id].photo) fotoCacheV83[id] = completos[id].photo; });
+          indiceTagsCompletoV83 = true;
+          tagsCloudLoadedV8 = true;
+          const leveMap = {};
+          ids.forEach(id => { leveMap[id] = { ...dadosLevesTagV83(completos[id]), temFoto: !!completos[id].photo, __doIndiceV83: true }; });
+          aplicarIndiceTagsV83(leveMap);
+          try { localStorage.removeItem('inspectcbm_cached_tags'); } catch(e) {}
+          reconstruirMapasDerivadosV8(); loadSavedRotas(); populateFilters(); renderTagsListSafeV8();
+          const rotaAtual = document.getElementById('rota_select')?.value;
+          if (rotaAtual) onRotaChange(rotaAtual);
+          verificarMigracaoV8(); updateSupervisoryKPIs(); renderActiveTab();
+          return true;
+        } catch (e) {
+          console.warn('v8.3: não consegui construir o índice leve agora (segue com cache local):', e);
+          indiceBackfillV83 = null;
+          return false;
+        }
+      })();
+      return indiceBackfillV83;
+    }
+    function garantirIndiceCompletoV83(acao) {
+      if (indiceTagsCompletoV83 && indiceTagsSnapshotV83) return true;
+      alert('Aguarde o cadastro de tags terminar de carregar antes de ' + (acao || 'fazer esta alteração') + '.\n\nNa primeira abertura da v8.3 o índice leve de tags é preparado uma única vez em segundo plano; importar/mover/excluir com cadastro parcial poderia duplicar tag. Tente de novo em instantes, com internet.');
+      if (!indiceTagsCompletoV83) construirIndiceTagsV83();
+      return false;
+    }
+    window.garantirIndiceCompletoV83 = garantirIndiceCompletoV83;
+    async function buscarFotoTagV83(tag) {
+      const k = regKeyV8(tag);
+      if (!k) return null;
+      if (fotoCacheV83[k]) return fotoCacheV83[k];
+      const reg = (cloudTagRegistry || {})[k];
+      if (reg && reg.photo) { fotoCacheV83[k] = reg.photo; return reg.photo; }
+      if (fotoConferidaV83[k]) return null;
+      if (fotoBuscandoV83[k]) return fotoBuscandoV83[k];
+      fotoBuscandoV83[k] = (async () => {
+        try {
+          const doc = await db.collection('inspectcbm_tags').doc(k).get();
+          fotoConferidaV83[k] = true;
+          if (!doc.exists) return null;
+          const dados = doc.data() || {};
+          // Atualiza o cadastro em memória com a verdade do documento e
+          // autorrepara o índice leve desta tag (sem apagar nada).
+          cloudTagRegistry[k] = { ...(cloudTagRegistry[k] || {}), ...dadosLevesTagV83(dados), temFoto: !!dados.photo };
+          if (dados.photo) { fotoCacheV83[k] = dados.photo; cloudTagRegistry[k].photo = dados.photo; }
+          db.collection('inspectcbm_tags_index').doc(k)
+            .set({ ...dadosLevesTagV83(dados), temFoto: !!dados.photo }, { merge: true })
+            .catch(e => console.warn('v8.3: índice da tag não atualizado:', e));
+          persistirCacheIndiceV83();
+          return dados.photo || null;
+        } catch (e) {
+          console.warn('v8.3: foto da tag não baixou agora:', e);
+          return null;
+        } finally { delete fotoBuscandoV83[k]; }
+      })();
+      return fotoBuscandoV83[k];
+    }
+    window.buscarFotoTagV83 = buscarFotoTagV83;
+    function buscarFotosTagsV83(tags, aoTerminar) {
+      const faltam = [...new Set((tags || []).filter(Boolean))].filter(t => {
+        const reg = regGetV8(t);
+        return reg && reg.temFoto && !reg.photo && !fotoCacheV83[regKeyV8(t)] && !fotoConferidaV83[regKeyV8(t)];
+      });
+      if (!faltam.length) return;
+      Promise.all(faltam.map(t => buscarFotoTagV83(t))).then(() => { if (aoTerminar) aoTerminar(); });
+    }
+    window.buscarFotosTagsV83 = buscarFotosTagsV83;
     // [v8-puro-inicio]
     function derivarMapasV8(registry, rotasPorFabrica) {
       const out = {};
@@ -1491,11 +1656,15 @@
     async function gravarTagsEmLoteV8(escritas) {
       // escritas: [{tag, dados}] merge no cadastro único; relatório parcial honesto.
       let ok = 0; const falhas = [];
-      for (let i = 0; i < escritas.length; i += 400) {
-        const lote = escritas.slice(i, i + 400);
+      for (let i = 0; i < escritas.length; i += 200) {
+        const lote = escritas.slice(i, i + 200);
         try {
           const batch = db.batch();
-          lote.forEach(e => batch.set(db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)), e.dados, { merge: true }));
+          lote.forEach(e => {
+            batch.set(db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)), e.dados, { merge: true });
+            // v8.3: índice leve junto (sem foto), mesma gravação
+            batch.set(db.collection('inspectcbm_tags_index').doc(regKeyV8(e.tag)), dadosLevesTagV83(e.dados), { merge: true });
+          });
           await batch.commit();
           lote.forEach(e => {
             const k = regKeyV8(e.tag);
@@ -1507,7 +1676,10 @@
           // tenta um a um p/ salvar o máximo e nomear quem falhou
           for (const e of lote) {
             try {
-              await db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)).set(e.dados, { merge: true });
+              const b1 = db.batch();
+              b1.set(db.collection('inspectcbm_tags').doc(regKeyV8(e.tag)), e.dados, { merge: true });
+              b1.set(db.collection('inspectcbm_tags_index').doc(regKeyV8(e.tag)), dadosLevesTagV83(e.dados), { merge: true });
+              await b1.commit();
               const k = regKeyV8(e.tag);
               cloudTagRegistry[k] = { ...(cloudTagRegistry[k] || {}), ...e.dados };
               ok++;
@@ -1515,7 +1687,7 @@
           }
         }
       }
-      try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch(e) {}
+      persistirCacheIndiceV83();
       reconstruirMapasDerivadosV8();
       return { ok, falhas };
     }
@@ -1550,6 +1722,7 @@
       return out;
     }
     function abrirMigracaoV8(manual) {
+      if (manual && !garantirIndiceCompletoV83('abrir a migração')) return;
       migracaoV8Inventario = inventarioMigracaoV8(legacyTagMapV8(), cloudTagRegistry);
       const inv = migracaoV8Inventario;
       const contAntes = {};
@@ -1582,7 +1755,7 @@
         } catch(e) {}
         if (!selecionado && item.donoAtual) selecionado = item.donoAtual.fabrica + '|' + item.donoAtual.rota;
         div.innerHTML = `<div class="font-mono text-amber-300 font-bold">${item.tag}${reg.equipamento_nome ? ' - ' + reg.equipamento_nome : ''}</div>` +
-          `<div class="text-slate-400">${item.lugares.length ? 'Aparece em: ' + item.lugares.map(l => l.fabrica + ' / ' + l.rota).join('; ') : 'Não aparece em nenhuma lista antiga.'}${item.temCadastro ? '' : ' Sem cadastro (será criado só com a dona escolhida).'}${reg.photo ? ' Tem foto salva.' : ''}</div>` +
+          `<div class="text-slate-400">${item.lugares.length ? 'Aparece em: ' + item.lugares.map(l => l.fabrica + ' / ' + l.rota).join('; ') : 'Não aparece em nenhuma lista antiga.'}${item.temCadastro ? '' : ' Sem cadastro (será criado só com a dona escolhida).'}${(reg.photo || reg.temFoto) ? ' Tem foto salva.' : ''}</div>` +
           (sug ? `<div class="text-sky-300">Sugestão (não é decisão): ${sug.fabrica} / ${sug.rota}, pelo histórico de registros/laudos.</div>` : '') +
           `<label class="block text-slate-300">Rota dona: <select data-migracao-tag="${item.norm}" class="ml-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white">` +
           `<option value="">(sem rota definida — não apaga foto/informação)</option>` +
@@ -1625,13 +1798,24 @@
         `\nTotal: ${escolhas.length} tag(s) únicas.` +
         (migracaoV8BackupExportado ? '\nBackup exportado neste aparelho: sim.' : '\nBackup exportado neste aparelho: NÃO — exporte antes de gravar.');
     }
-    function exportarBackupMigracaoV8() {
+    async function exportarBackupMigracaoV8() {
+      // v8.3: backup é ação explícita e leva o cadastro COMPLETO com
+      // foto (busca inspectcbm_tags na hora; o índice leve não basta).
+      let cadastroCompleto = cloudTagRegistry;
+      try {
+        const snap = await db.collection('inspectcbm_tags').get();
+        cadastroCompleto = {};
+        snap.forEach(doc => { cadastroCompleto[doc.id] = doc.data() || {}; });
+      } catch (e) {
+        alert('Não consegui baixar o cadastro completo para o backup. Nada foi exportado; tente com internet.');
+        return;
+      }
       const backup = {
-        exportadoEm: new Date().toISOString(), versaoApp: '8.1',
+        exportadoEm: new Date().toISOString(), versaoApp: '8.3',
         configAntiga: legacyConfigV8, fabricas: availableFabricas,
         fabricaRotasMap, listaAntigaDeTags: legacyTagMapV8(),
-        cadastroUnicoTags: cloudTagRegistry,
-        contagens: { tagsUnicas: Object.keys(cloudTagRegistry || {}).length }
+        cadastroUnicoTags: cadastroCompleto,
+        contagens: { tagsUnicas: Object.keys(cadastroCompleto || {}).length }
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -1643,6 +1827,7 @@
       atualizarPreviaMigracaoV8();
     }
     async function aplicarMigracaoV8() {
+      if (!garantirIndiceCompletoV83('gravar a migração')) return;
       const resultado = document.getElementById('migracao-v8-resultado');
       if (!migracaoV8BackupExportado) { resultado.textContent = 'Exporte o backup JSON antes de gravar. Nada foi gravado.'; return; }
       if (!document.getElementById('migracao-v8-confirmo').checked) { resultado.textContent = 'Marque a confirmação de que conferiu inventário e prévia. Nada foi gravado.'; return; }
@@ -1791,6 +1976,7 @@
           btnSup.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-emerald-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
           activeBtn = btnSup;
         }
+        iniciarListenerLaudosV83(); iniciarListenerRegistrosV83();
         renderSupervisorioTab();
       } else if(tab === 'form') {
         if (formTab) formTab.classList.remove('hidden');
@@ -1804,6 +1990,7 @@
           btnDash.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-cyan-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
           activeBtn = btnDash;
         }
+        iniciarListenerRegistrosV83(); iniciarListenerPreLaudosV83();
         renderDashboard();
         fetchSavedPreLaudosHistory();
       } else if(tab === 'relatorio') {
@@ -1812,6 +1999,7 @@
           btnRel.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-amber-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
           activeBtn = btnRel;
         }
+        iniciarListenerRegistrosV83(); iniciarListenerLaudosV83();
         renderRelatorioTab();
       } else if(tab === 'laudos') {
         if (laudosTab) laudosTab.classList.remove('hidden');
@@ -1819,6 +2007,7 @@
           btnLaudos.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-amber-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
           activeBtn = btnLaudos;
         }
+        iniciarListenerLaudosV83();
         fetchSavedLaudosHistory();
       } else if(tab === 'individual') {
         if (indTab) indTab.classList.remove('hidden');
@@ -1840,6 +2029,7 @@
           btnFab.className = "px-2.5 py-1.5 lg:px-2 lg:py-1 rounded-lg text-xs lg:text-[10.5px] font-bold bg-purple-500 text-slate-950 transition flex items-center shadow-sm whitespace-nowrap shrink-0";
           activeBtn = btnFab;
         }
+        iniciarListenerRegistrosV83(); iniciarListenerLaudosV83();
         renderFabricasTab();
       }
 
@@ -2018,6 +2208,7 @@
     }
 
     async function removeFabrica(fabName) {
+      if (!garantirIndiceCompletoV83('excluir fábrica')) return;
       if (availableFabricas.length <= 1) {
         alert("Deve manter pelo menos uma fábrica cadastrada no sistema.");
         return;
@@ -2053,6 +2244,7 @@
     }
 
     async function renameFabrica(fabName) {
+      if (!garantirIndiceCompletoV83('renomear fábrica')) return;
       const novoNome = await customPrompt("Digite o novo nome para a fábrica:", fabName);
       if (!novoNome || !novoNome.trim() || novoNome.trim() === fabName) return;
       const cleanNome = novoNome.trim();
@@ -2174,14 +2366,28 @@
         if (!fabricaRotasMap["Planta Curitiba"]) fabricaRotasMap["Planta Curitiba"] = defaultRotas;
         if (!fabricaTagMap["Planta Curitiba"]) fabricaTagMap["Planta Curitiba"] = defaultTagMap;
 
-        const cachedTags = localStorage.getItem('inspectcbm_cached_tags');
-        if (cachedTags) cloudTagRegistry = JSON.parse(cachedTags);
-        const cachedRecords = localStorage.getItem('inspectcbm_cached_records');
-        if (cachedRecords) cloudRecords = JSON.parse(cachedRecords);
+        // v8.3: abertura lê só cache LEVE. O cache antigo de tags (com
+        // foto) é lido uma vez, sem foto, p/ as tags aparecerem já; o
+        // de laudos só p/ preservar laudo pendente local. Registros e
+        // pré-laudos pesados não são mais lidos/gravados no localStorage.
+        const cachedIndice = localStorage.getItem('inspectcbm_cached_tags_index_v83');
+        if (cachedIndice) {
+          const pIdx = JSON.parse(cachedIndice);
+          if (pIdx && typeof pIdx === 'object') cloudTagRegistry = pIdx;
+        } else {
+          const cachedTags = localStorage.getItem('inspectcbm_cached_tags');
+          if (cachedTags) {
+            const pOld = JSON.parse(cachedTags);
+            if (pOld && typeof pOld === 'object') {
+              Object.keys(pOld).forEach(k => { cloudTagRegistry[k] = { ...dadosLevesTagV83(pOld[k]), temFoto: !!(pOld[k] && pOld[k].photo) }; });
+            }
+          }
+        }
         const cachedLaudos = localStorage.getItem('inspectcbm_cached_laudos');
-        if (cachedLaudos) cloudLaudos = JSON.parse(cachedLaudos);
-        const cachedPre = localStorage.getItem('inspectcbm_cached_prelaudos');
-        if (cachedPre) cloudPreLaudos = JSON.parse(cachedPre);
+        if (cachedLaudos) {
+          const pL = JSON.parse(cachedLaudos);
+          if (Array.isArray(pL)) cloudLaudos = pL.filter(l => l && l.pendenteNuvem && !l.docId);
+        }
       } catch (e) {
         console.warn("Aviso ao carregar cache local:", e);
       }
@@ -2192,8 +2398,8 @@
       loadSavedInspetores();
       populateFilters();
       updateSupervisoryKPIs();
-      fetchSavedLaudosHistory();
-      fetchSavedPreLaudosHistory();
+      // v8.3: laudos/pré-laudos/registros NÃO baixam na abertura; só
+      // quando a aba que precisa deles é aberta (ver switchTab).
 
       // Sincronização em tempo real com o Firestore Cloud (sem resetar formulário ou inputs ativos)
       db.collection("inspectcbm_config").doc("rotas_tags").onSnapshot((doc) => {
@@ -2226,105 +2432,148 @@
         verificarMigracaoV8();
       }, (err) => { console.warn("Firestore config listener offline:", err); });
 
-      db.collection("inspectcbm_records").onSnapshot((snapshot) => {
-        cloudRecords = [];
-        snapshot.forEach((doc) => {
-          cloudRecords.push({ docId: doc.id, ...doc.data() });
-        });
-        cloudRecords.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-        try { localStorage.setItem('inspectcbm_cached_records', JSON.stringify(cloudRecords)); } catch(e) {}
-        mergeAndPersistRotasAndTags();
-        loadSavedRotas();
-        populateFilters();
-        updateSupervisoryKPIs();
-        renderActiveTab();
-        recoverConfigFromHistory();
-      }, (err) => {
-        console.warn("Firestore records listener offline:", err);
-      });
-      
-      db.collection("inspectcbm_tags").onSnapshot((snapshot) => {
-        cloudTagRegistry = {};
-        snapshot.forEach((doc) => {
-          cloudTagRegistry[doc.id] = doc.data();
-        });
-        try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch(e) {}
-        tagsCloudLoadedV8 = true;
+      // v8.3: abertura escuta SÓ o índice leve de tags (sem foto).
+      db.collection("inspectcbm_config").doc("tags_index_v83").onSnapshot((doc) => {
+        const meta = doc.exists ? (doc.data() || {}) : {};
+        if (meta.complete && !indiceTagsCompletoV83) {
+          indiceTagsCompletoV83 = true;
+          tagsCloudLoadedV8 = true;
+          try { localStorage.removeItem('inspectcbm_cached_tags'); } catch(e) {}
+          verificarMigracaoV8();
+        } else if (!meta.complete) {
+          // Primeira abertura v8.3: prepara o índice uma vez, em
+          // segundo plano, sem bloquear rotas/tags do cache leve.
+          construirIndiceTagsV83();
+        }
+      }, (err) => { console.warn("Firestore índice de tags offline:", err); });
+
+      db.collection("inspectcbm_tags_index").onSnapshot((snapshot) => {
+        const docsIndice = {};
+        snapshot.forEach((doc) => { docsIndice[doc.id] = { ...(doc.data() || {}), __doIndiceV83: true }; });
+        indiceTagsSnapshotV83 = true;
+        if (indiceTagsCompletoV83) tagsCloudLoadedV8 = true;
+        aplicarIndiceTagsV83(docsIndice);
         reconstruirMapasDerivadosV8();
         loadSavedRotas(); populateFilters(); renderTagsListSafeV8();
+        // v8.3: atualiza a lista de tags da rota atual mesmo se a rota
+        // não mudou (antes o seletor ficava vazio até trocar de rota).
+        const rotaAtual = document.getElementById('rota_select')?.value;
+        const tagSel = document.getElementById('tag_select');
+        const tagsRotaAtual = rotaAtual ? (defaultTagMap[rotaAtual] || []) : [];
+        // Só mexe no seletor se ele está vazio/desatualizado: snapshot de
+        // outro usuário não pode limpar uma coleta em andamento.
+        if (rotaAtual && tagSel && (tagSel.options.length <= 1 || (tagSel.value && !tagsRotaAtual.includes(tagSel.value)) ||
+            Array.from(tagSel.options).map(o => o.value).filter(Boolean).join('|') !== tagsRotaAtual.join('|'))) {
+          onRotaChange(rotaAtual);
+        }
         verificarMigracaoV8();
-        const currentTag = getBaseTag();
-        if(currentTag) loadTagData(currentTag);
         updateSupervisoryKPIs();
         renderActiveTab();
       }, (err) => {
-        console.warn("Firestore tags listener offline:", err);
+        console.warn("Firestore índice de tags offline, usando cache leve:", err);
       });
+    }
 
-      db.collection("inspectcbm_laudos").onSnapshot((snapshot) => {
-        const fetched = [];
-        snapshot.forEach((doc) => {
-          fetched.push({ docId: doc.id, ...doc.data() });
+    // v8.3: listeners pesados só sob demanda, uma vez, na aba que usa.
+    function iniciarListenerRegistrosV83() {
+      if (listenersV83.registros) return listenersProntosV83.registros;
+      listenersV83.registros = true;
+        db.collection("inspectcbm_records").onSnapshot((snapshot) => {
+          cloudRecords = [];
+          snapshot.forEach((doc) => {
+            cloudRecords.push({ docId: doc.id, ...doc.data() });
+          });
+          cloudRecords.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+          try { localStorage.removeItem('inspectcbm_cached_records'); } catch(e) {} // v8.3: sem cache pesado
+          mergeAndPersistRotasAndTags();
+          loadSavedRotas();
+          populateFilters();
+          updateSupervisoryKPIs();
+          renderActiveTab();
+          recoverConfigFromHistory();
+          listenersResolverV83.registros(true);
+        }, (err) => {
+          console.warn("Firestore records listener offline:", err);
+          listenersResolverV83.registros(false);
         });
-        fetched.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-        // v7.0: laudo que ficou só local (pendente) nunca é apagado pelo
-        // listener; ele é mantido e reenviado sem duplicar o da nuvem.
-        let pendentesLocais = (cloudLaudos || []).filter(l => l && l.pendenteNuvem && !l.docId);
-        if (!pendentesLocais.length) {
-          try {
-            const cachedP = JSON.parse(localStorage.getItem('inspectcbm_cached_laudos') || '[]');
-            if (Array.isArray(cachedP)) pendentesLocais = cachedP.filter(l => l && l.pendenteNuvem && !l.docId);
-          } catch(e) {}
-        }
-        const idsFetched = new Set(fetched.map(l => String(l.id)));
-        pendentesLocais = pendentesLocais.filter(l => !idsFetched.has(String(l.id)));
-        if (fetched.length > 0 || pendentesLocais.length) {
-          cloudLaudos = [...pendentesLocais, ...fetched].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-          try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
-          if (pendentesLocais.length) setTimeout(() => reenviarLaudosPendentesCBM(false), 600);
-        } else if (cloudLaudos.length === 0) {
+      
+      return listenersProntosV83.registros;
+    }
+    function iniciarListenerLaudosV83() {
+      if (listenersV83.laudos) return listenersProntosV83.laudos;
+      listenersV83.laudos = true;
+        db.collection("inspectcbm_laudos").onSnapshot((snapshot) => {
+          const fetched = [];
+          snapshot.forEach((doc) => {
+            fetched.push({ docId: doc.id, ...doc.data() });
+          });
+          fetched.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+          // v7.0: laudo que ficou só local (pendente) nunca é apagado pelo
+          // listener; ele é mantido e reenviado sem duplicar o da nuvem.
+          let pendentesLocais = (cloudLaudos || []).filter(l => l && l.pendenteNuvem && !l.docId);
+          if (!pendentesLocais.length) {
+            try {
+              const cachedP = JSON.parse(localStorage.getItem('inspectcbm_cached_laudos') || '[]');
+              if (Array.isArray(cachedP)) pendentesLocais = cachedP.filter(l => l && l.pendenteNuvem && !l.docId);
+            } catch(e) {}
+          }
+          const idsFetched = new Set(fetched.map(l => String(l.id)));
+          pendentesLocais = pendentesLocais.filter(l => !idsFetched.has(String(l.id)));
+          if (fetched.length > 0 || pendentesLocais.length) {
+            cloudLaudos = [...pendentesLocais, ...fetched].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+            try { persistirCacheLaudosV83(); } catch(e) {}
+            if (pendentesLocais.length) setTimeout(() => reenviarLaudosPendentesCBM(false), 600);
+          } else if (cloudLaudos.length === 0) {
+            try {
+              const cached = localStorage.getItem('inspectcbm_cached_laudos');
+              if (cached) {
+                const parsed = JSON.parse(cached);
+                if (Array.isArray(parsed) && parsed.length > 0) cloudLaudos = parsed;
+              }
+            } catch(e) {}
+          }
+          mergeAndPersistRotasAndTags();
+          populateSupLaudosFilter();
+          listenersResolverV83.laudos(true);
+          fetchSavedLaudosHistory();
+          renderActiveTab();
+          recoverConfigFromHistory();
+        }, (err) => {
+          console.warn("Firestore laudos listener offline:", err);
           try {
             const cached = localStorage.getItem('inspectcbm_cached_laudos');
             if (cached) {
               const parsed = JSON.parse(cached);
-              if (Array.isArray(parsed) && parsed.length > 0) cloudLaudos = parsed;
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                cloudLaudos = parsed;
+                populateSupLaudosFilter();
+                fetchSavedLaudosHistory();
+              }
             }
           } catch(e) {}
-        }
-        mergeAndPersistRotasAndTags();
-        populateSupLaudosFilter();
-        fetchSavedLaudosHistory();
-        renderActiveTab();
-        recoverConfigFromHistory();
-      }, (err) => {
-        console.warn("Firestore laudos listener offline:", err);
-        try {
-          const cached = localStorage.getItem('inspectcbm_cached_laudos');
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              cloudLaudos = parsed;
-              populateSupLaudosFilter();
-              fetchSavedLaudosHistory();
-            }
-          }
-        } catch(e) {}
-      });
-
-      db.collection("inspectcbm_prelaudos").onSnapshot((snapshot) => {
-        cloudPreLaudos = [];
-        snapshot.forEach((doc) => {
-          cloudPreLaudos.push({ docId: doc.id, ...doc.data() });
         });
-        cloudPreLaudos.sort((a, b) => b.id - a.id);
-        try { localStorage.setItem('inspectcbm_cached_prelaudos', JSON.stringify(cloudPreLaudos)); } catch(e) {}
-        mergeAndPersistRotasAndTags();
-        fetchSavedPreLaudosHistory();
-        renderActiveTab();
-        recoverConfigFromHistory();
-      }, (err) => {
-        console.warn("Firestore prelaudos listener offline:", err);
-      });
+      return listenersProntosV83.laudos;
+    }
+    function iniciarListenerPreLaudosV83() {
+      if (listenersV83.prelaudos) return listenersProntosV83.prelaudos;
+      listenersV83.prelaudos = true;
+        db.collection("inspectcbm_prelaudos").onSnapshot((snapshot) => {
+          cloudPreLaudos = [];
+          snapshot.forEach((doc) => {
+            cloudPreLaudos.push({ docId: doc.id, ...doc.data() });
+          });
+          cloudPreLaudos.sort((a, b) => b.id - a.id);
+          try { localStorage.removeItem('inspectcbm_cached_prelaudos'); } catch(e) {} // v8.3: sem cache pesado
+          mergeAndPersistRotasAndTags();
+          fetchSavedPreLaudosHistory();
+          renderActiveTab();
+          recoverConfigFromHistory();
+          listenersResolverV83.prelaudos(true);
+        }, (err) => {
+          console.warn("Firestore prelaudos listener offline:", err);
+          listenersResolverV83.prelaudos(false);
+        });
+      return listenersProntosV83.prelaudos;
     }
 
     function updateSupervisoryKPIs() {
@@ -2419,6 +2668,7 @@
     async function importExcelData(e) {
       const file = e.target.files[0];
       if (!file) return;
+      if (!garantirIndiceCompletoV83('importar a planilha')) { e.target.value = ''; return; }
       const reader = new FileReader();
       reader.onload = async function(event) {
         const lines = String(event.target.result || '').split(/\r\n|\n/);
@@ -2717,6 +2967,7 @@
     }
 
     async function transferRota(index) {
+      if (!garantirIndiceCompletoV83('transferir rota')) return;
       const rotaName = defaultRotas[index];
       const destinos = availableFabricas.filter(f => f !== currentFabrica);
       if (!destinos.length) { alert('Não há outra fábrica cadastrada para receber a rota.'); return; }
@@ -2747,6 +2998,7 @@
     }
 
     async function removeRota(index) {
+      if (!garantirIndiceCompletoV83('excluir rota')) return;
       if (defaultRotas.length <= 1) { alert("Deve manter pelo menos uma rota cadastrada nesta fábrica."); return; }
       const rotaName = defaultRotas[index];
       reconstruirMapasDerivadosV8();
@@ -2796,6 +3048,7 @@
     }
 
     async function moveTag(rota, index, delta) {
+      if (!garantirIndiceCompletoV83('reordenar tags')) return;
       reconstruirMapasDerivadosV8();
       const tags = [...(defaultTagMap[rota] || [])];
       if (index < 0 || index >= tags.length) return;
@@ -2811,6 +3064,7 @@
     }
 
     async function addNewTag() {
+      if (!garantirIndiceCompletoV83('cadastrar ou mover tag')) return;
       const rota = document.getElementById('modal_tag_rota_select').value;
       const tagVal = document.getElementById('nova_tag_input').value.trim().toUpperCase();
       if (!tagVal || !rota) return;
@@ -2837,6 +3091,7 @@
     }
 
     async function removeTag(rota, index) {
+      if (!garantirIndiceCompletoV83('excluir tag')) return;
       reconstruirMapasDerivadosV8();
       const tagToRemove = (defaultTagMap[rota] || [])[index];
       if (!tagToRemove) return;
@@ -2847,7 +3102,11 @@
       const confirmed = await customConfirm(`EXCLUIR a tag inteira ${tagToRemove}?\n\nRota dona: ${dono.fabrica} / ${dono.rota}${reg.equipamento_nome ? '\nEquipamento: ' + reg.equipamento_nome : ''}\n\nIsso apaga o cadastro único dela, incluindo foto e informação salvas. Registros e laudos históricos não são apagados.\n\nSe a ideia é só tirar desta rota, cancele e mova a tag cadastrando ela na rota certa (confirmar move), ou exclua a rota para ela ficar sem rota definida.`);
       if (!confirmed) return;
       try {
-        await db.collection("inspectcbm_tags").doc(regKeyV8(tagToRemove)).delete();
+        const bDel = db.batch();
+        bDel.delete(db.collection("inspectcbm_tags").doc(regKeyV8(tagToRemove)));
+        bDel.delete(db.collection("inspectcbm_tags_index").doc(regKeyV8(tagToRemove)));
+        await bDel.commit();
+        delete fotoCacheV83[regKeyV8(tagToRemove)];
       } catch (e) {
         console.error("Erro ao excluir tag:", e);
         alert(`Não foi possível excluir a tag ${tagToRemove} na nuvem. Nada foi apagado; tente de novo fora da rede da planta.`);
@@ -2867,6 +3126,8 @@
     // pré-laudo ou snapshot de laudo). Nunca sobrescreve foto existente,
     // nunca cria rota/tag nova e nunca altera registro/laudo histórico.
     async function recuperarFotosDoHistorico() {
+      if (!garantirIndiceCompletoV83('recuperar fotos')) return;
+      await Promise.all([iniciarListenerRegistrosV83(), iniciarListenerPreLaudosV83(), iniciarListenerLaudosV83()]);
       const rota = document.getElementById('modal_tag_rota_select').value;
       const tagsRota = [...new Set((defaultTagMap[rota] || []).filter(Boolean))];
       if (!rota || !tagsRota.length) { alert('Selecione uma rota com equipamentos cadastrados para recuperar fotos.'); return; }
@@ -2874,7 +3135,9 @@
       const fotoValida = (f) => typeof f === 'string' && f.trim().length > 20;
       const fotoAtual = (tag) => {
         const reg = (cloudTagRegistry || {})[tag] || (cloudTagRegistry || {})[normTag(tag)] || {};
-        return fotoValida(reg.photo) ? reg.photo : null;
+        if (fotoValida(reg.photo)) return reg.photo;
+        if (reg.temFoto) return '(foto salva na nuvem)'; // v8.3: tem foto, só não baixou ainda
+        return null;
       };
       const semFoto = tagsRota.filter(tag => !fotoAtual(tag));
       if (!semFoto.length) { alert(`Todas as ${tagsRota.length} tag(s) da rota ${rota} já têm foto no cadastro. Nada para recuperar.`); return; }
@@ -2941,16 +3204,25 @@
         // tempo (outro aparelho), não sobrescreve.
         if (fotoAtual(c.tag)) continue;
         try {
-          await db.collection("inspectcbm_tags").doc(normTag(c.tag)).set({ photo: c.photo }, { merge: true });
-          if (!cloudTagRegistry[c.tag]) cloudTagRegistry[c.tag] = {};
-          cloudTagRegistry[c.tag].photo = c.photo;
+          // v8.3: confere o documento real antes de gravar (índice leve
+          // não prova ausência de foto)
+          const docAtual = await db.collection("inspectcbm_tags").doc(normTag(c.tag)).get();
+          if (docAtual.exists && fotoValida((docAtual.data() || {}).photo)) continue;
+          const bRec = db.batch();
+          bRec.set(db.collection("inspectcbm_tags").doc(normTag(c.tag)), { photo: c.photo }, { merge: true });
+          bRec.set(db.collection("inspectcbm_tags_index").doc(normTag(c.tag)), { temFoto: true }, { merge: true });
+          await bRec.commit();
+          if (!cloudTagRegistry[normTag(c.tag)]) cloudTagRegistry[normTag(c.tag)] = {};
+          cloudTagRegistry[normTag(c.tag)].photo = c.photo;
+          cloudTagRegistry[normTag(c.tag)].temFoto = true;
+          fotoCacheV83[normTag(c.tag)] = c.photo;
           ok++;
         } catch (e) {
           console.error('Erro ao recuperar foto da tag ' + c.tag + ':', e);
           falhas.push(c.tag);
         }
       }
-      try { localStorage.setItem('inspectcbm_cached_tags', JSON.stringify(cloudTagRegistry)); } catch (e) {}
+      persistirCacheIndiceV83();
       renderTagsList();
       if (falhas.length) {
         showToast(`Recuperação parcial: ${ok} foto(s) voltaram, ${falhas.length} falharam (${falhas.join(', ')}). Nada foi apagado; tente de novo fora da rede da planta.`, 'error');
@@ -3070,7 +3342,7 @@
       if(!tag) return;
       document.getElementById('tag-mechanic-badge-label').textContent = `(Tag: ${tag})`;
       const badge = document.getElementById('auto-fill-route-badge');
-      const tData = cloudTagRegistry[tag];
+      const tData = cloudTagRegistry[tag] || cloudTagRegistry[regKeyV8(tag)];
       
       if(tData) {
         document.getElementById('equipamento_nome').value = tData.equipamento_nome || '';
@@ -3124,12 +3396,21 @@
           document.getElementById('mancal_rol2').value = c.mancal_rol2 || '';
         }
         badge.classList.remove('hidden');
-        if(tData.photo) {
-          currentPhotoBase64 = tData.photo;
+        const mostrarFoto = (foto) => {
+          currentPhotoBase64 = foto;
           document.getElementById('eq_photo_preview').src = currentPhotoBase64;
           document.getElementById('eq_photo_preview').classList.remove('hidden');
           document.getElementById('photo-placeholder-icon').classList.add('hidden');
           document.getElementById('btn-remove-photo').classList.remove('hidden');
+        };
+        if(tData.photo) {
+          mostrarFoto(tData.photo);
+        } else if (tData.temFoto || !fotoConferidaV83[regKeyV8(tag)]) {
+          // v8.3: baixa SÓ a foto desta tag, ao clicar nela
+          removePhoto();
+          buscarFotoTagV83(tag).then(foto => {
+            if (foto && getBaseTag() === tag) mostrarFoto(foto);
+          });
         } else { removePhoto(); }
       } else {
         clearTagFields();
@@ -3224,14 +3505,19 @@
       // v8.0: salvar cadastro/foto nunca move tag de rota. Dona só é
       // preenchida se a tag ainda não tem rota definida.
       tData.tag = tag; tData.modeloV8 = true;
-      if (!donoDaTagV8(tag)) {
+      if (!donoDaTagV8(tag) && indiceTagsCompletoV83) {
         tData.fabrica = currentFabrica;
         tData.rota = document.getElementById('rota_select').value || '';
         tData.ordem = (defaultTagMap[tData.rota] || []).length;
       }
       try {
-        await db.collection("inspectcbm_tags").doc(regKeyV8(tag)).set(tData, { merge: true });
+        const bReg = db.batch();
+        bReg.set(db.collection("inspectcbm_tags").doc(regKeyV8(tag)), tData, { merge: true });
+        bReg.set(db.collection("inspectcbm_tags_index").doc(regKeyV8(tag)), dadosLevesTagV83(tData), { merge: true });
+        await bReg.commit();
         cloudTagRegistry[regKeyV8(tag)] = { ...(cloudTagRegistry[regKeyV8(tag)] || {}), ...tData };
+        if (tData.photo) { fotoCacheV83[regKeyV8(tag)] = tData.photo; cloudTagRegistry[regKeyV8(tag)].temFoto = true; }
+        persistirCacheIndiceV83();
         reconstruirMapasDerivadosV8();
         alert(`Dados individuais, parâmetros e foto da Tag "${tag}" salvos na nuvem com sucesso!`);
         document.getElementById('auto-fill-route-badge').classList.remove('hidden');
@@ -3243,9 +3529,15 @@
       if(!tag) { alert("Selecione uma Tag primeiro para salvar a foto."); return; }
       if(!currentPhotoBase64) { alert("Por favor, tire ou selecione uma foto antes de salvar."); return; }
       try {
-        await db.collection("inspectcbm_tags").doc(regKeyV8(tag)).set({ tag, photo: currentPhotoBase64, modeloV8: true }, { merge: true });
+        const bFoto = db.batch();
+        bFoto.set(db.collection("inspectcbm_tags").doc(regKeyV8(tag)), { tag, photo: currentPhotoBase64, modeloV8: true }, { merge: true });
+        bFoto.set(db.collection("inspectcbm_tags_index").doc(regKeyV8(tag)), { tag, temFoto: true, modeloV8: true }, { merge: true });
+        await bFoto.commit();
         if(!cloudTagRegistry[regKeyV8(tag)]) cloudTagRegistry[regKeyV8(tag)] = {};
         cloudTagRegistry[regKeyV8(tag)].photo = currentPhotoBase64;
+        cloudTagRegistry[regKeyV8(tag)].temFoto = true;
+        fotoCacheV83[regKeyV8(tag)] = currentPhotoBase64;
+        persistirCacheIndiceV83();
         alert(`Foto do equipamento da Tag "${tag}" salva com sucesso na nuvem!`);
       } catch (err) { alert("Não foi possível salvar a foto na nuvem. Confira a conexão e tente de novo."); }
     }
@@ -4430,6 +4722,60 @@
       }
       return v;
     }
+
+    // ===== v8.3 (mesma versão, pedido 28/12): informações completas do
+    // equipamento no laudo. Fonte: snapshot do laudo salvo; no laudo novo,
+    // registro/cadastro leve atual. Campo vazio vira "—" (não inventa).
+    // Inspetor NÃO entra neste bloco.
+    // [info-equip-laudo-inicio]
+    function valorInfoLaudoCBM(v) {
+      const t = String(v == null ? '' : v).trim();
+      return (!t || t === '-' || t === '—') ? '—' : t;
+    }
+    function rotuloComposicaoLaudoCBM(composicao, componente) {
+      const comp = String(composicao || '').trim();
+      const conjunto = String(componente || '').trim();
+      if (comp) {
+        const mapa = {
+          motor_redutor: 'Motor + Redutor', motor_bomba: 'Motor + Bomba',
+          motor_elemento: 'Motor + Elemento', motor_mancal: 'Motor + Mancal',
+          somente_motor: 'Somente Motor'
+        };
+        return mapa[comp] || comp.replace(/^motor_/, 'Motor + ').replace(/_/g, ' ');
+      }
+      return (conjunto && conjunto !== 'Conjunto') ? conjunto : '—';
+    }
+    function infoEquipamentoLaudoCBM(eq) {
+      const e = eq || {};
+      const reg = e.tagRegistry || {};
+      const primeiro = (...vals) => {
+        for (const v of vals) { const t = String(v == null ? '' : v).trim(); if (t && t !== '-' && t !== '—') return t; }
+        return '—';
+      };
+      return {
+        equipamento: primeiro(e.equipamento_nome, e.equipamento, reg.equipamento_nome, reg.equipamento),
+        tag: primeiro(e.baseTag, e.tag, reg.tag),
+        rota: primeiro(e.rota, reg.rota),
+        sapNumber: primeiro(e.sap_number, e.sapNumber, reg.sap_number, reg.sapNumber),
+        setor: primeiro(e.setor, reg.setor),
+        area: primeiro(e.area, reg.area),
+        composicao: rotuloComposicaoLaudoCBM(e.composicao || reg.composicao, e.componente || e.conjunto || reg.componente)
+      };
+    }
+    function blocoInfoEquipamentoLaudoCBM(eq) {
+      const i = infoEquipamentoLaudoCBM(eq);
+      return [
+        'EQUIPAMENTO: ' + i.equipamento,
+        'TAG: ' + i.tag,
+        'ROTA DE INSPEÇÃO: ' + i.rota,
+        'SAP NUMBER: ' + i.sapNumber,
+        'SETOR: ' + i.setor,
+        'ÁREA: ' + i.area,
+        'COMPOSIÇÃO: ' + i.composicao
+      ].join('\n');
+    }
+    // [info-equip-laudo-fim]
+
     function snapshotEquipamentosCBM(rotasSel, dataColeta, state) {
       const rotas = (!rotasSel || rotasSel.includes('TODAS_ROTAS') || rotasSel.length === 0) ? (defaultRotas || []) : rotasSel;
       const fabRecords = (cloudRecords || []).filter(r => (r.fabrica || 'Planta Curitiba') === currentFabrica);
@@ -4443,7 +4789,7 @@
           if (dataColeta) lastRecord = fabRecords.find(r => (r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag)) && String(r.data_coleta || '').startsWith(dataColeta));
           else lastRecord = fabRecords.find(r => r.baseTag === baseTag || String(r.tag || '').startsWith(baseTag));
           const st = (state && state[baseTag]) ? deepCloneCBM(state[baseTag]) : deepCloneCBM(initOrGetRelState(baseTag, lastRecord));
-          const tagData = deepCloneCBM((cloudTagRegistry || {})[baseTag] || {});
+          const tagData = deepCloneCBM(regGetV8(baseTag) || (cloudTagRegistry || {})[baseTag] || {});
           // v7.0: a foto vai UMA vez só (campo photo). Antes ia também em
           // tagRegistry.photo e o state ia repetido em 3 lugares; com 120
           // equipamentos o documento passou de 1,9 MB e a nuvem recusou.
@@ -4451,19 +4797,28 @@
           delete tagData.photo;
           if (st.isMedido && lastRecord) {
             const rec = stripFotosCBM(deepCloneCBM(lastRecord));
+            rec.baseTag = rec.baseTag || baseTag;
             rec.rota = rec.rota || rota;
             rec.photo = fotoUnica;
-            rec.equipamento_nome = rec.equipamento_nome || tagData.equipamento_nome || '-';
-            rec.sap_number = rec.sap_number || tagData.sap_number || '-';
-            rec.setor = rec.setor || tagData.setor || '-';
-            rec.area = rec.area || tagData.area || '-';
+            // v8.3: snapshot grava identificação completa do equipamento
+            // (PDF salvo não depende do cadastro atual). Vazio fica '—'
+            // na exibição, sem inventar valor.
+            const preencherInfo = (campo, valor) => { if (!String(rec[campo] || '').trim() || rec[campo] === '-') rec[campo] = valor || ''; };
+            preencherInfo('equipamento_nome', tagData.equipamento_nome);
+            preencherInfo('sap_number', tagData.sap_number);
+            preencherInfo('setor', tagData.setor);
+            preencherInfo('area', tagData.area);
+            preencherInfo('composicao', tagData.composicao);
+            if (!rec.componente || rec.componente === 'Conjunto') rec.componente = rotuloComposicaoLaudoCBM(rec.composicao, rec.componente);
             rec.tagRegistry = tagData;
             out.push(rec);
           } else {
             out.push({
-              tag: baseTag, baseTag: baseTag, rota: rota, componente: 'Conjunto',
-              equipamento_nome: tagData.equipamento_nome || '-', sap_number: tagData.sap_number || '-',
-              setor: tagData.setor || '-', area: tagData.area || '-', inspetor: (lastRecord && lastRecord.inspetor) || 'PENDENTE',
+              tag: baseTag, baseTag: baseTag, rota: rota,
+              composicao: tagData.composicao || '',
+              componente: rotuloComposicaoLaudoCBM(tagData.composicao, ''),
+              equipamento_nome: tagData.equipamento_nome || '', sap_number: tagData.sap_number || '',
+              setor: tagData.setor || '', area: tagData.area || '', inspetor: (lastRecord && lastRecord.inspetor) || 'PENDENTE',
               photo: fotoUnica,
               tagRegistry: tagData
             });
@@ -4752,7 +5107,7 @@
       // Remove duplicado local já vinculado e persiste cache.
       const idsNuvem = new Set((cloudLaudos || []).filter(l => l.docId).map(l => String(l.id)));
       cloudLaudos = (cloudLaudos || []).filter(l => l.docId || !idsNuvem.has(String(l.id)));
-      try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+      try { persistirCacheLaudosV83(); } catch(e) {}
       populateSupLaudosFilter(); fetchSavedLaudosHistory(); renderSupervisorioTab();
       const restantes = (cloudLaudos || []).filter(l => l.pendenteNuvem && !l.docId).length;
       if (enviados && !restantes) showToast('Laudo que estava só neste aparelho foi enviado à nuvem.', 'success');
@@ -4778,8 +5133,13 @@
       // histórico depois copiava essas tags para dentro da rota do laudo.
       const rotasDoLaudo = (selectedRotas.includes('TODAS_ROTAS') || selectedRotas.length === 0)
         ? (defaultRotas || []) : selectedRotas;
+      if (!garantirIndiceCompletoV83('salvar o laudo')) return;
+      await Promise.all([iniciarListenerRegistrosV83(), iniciarListenerLaudosV83()]);
       const tagsDoLaudo = new Set();
       rotasDoLaudo.forEach(r => ((defaultTagMap || {})[r] || []).forEach(t => tagsDoLaudo.add(t)));
+      // v8.3: foto do snapshot baixa sob demanda, só das tags do laudo
+      await Promise.all([...tagsDoLaudo].filter(t => { const r = regGetV8(t); return r && r.temFoto && !r.photo; })
+        .map(t => buscarFotoTagV83(t)));
       const stateFiltrado = {};
       Object.keys(relatorioAnalysisState || {}).forEach(tag => {
         if (tagsDoLaudo.has(tag)) stateFiltrado[tag] = relatorioAnalysisState[tag];
@@ -4809,7 +5169,7 @@
 
       if (!cloudLaudos.some(l => l.id === laudoObj.id)) {
         cloudLaudos.unshift(laudoObj);
-        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        try { persistirCacheLaudosV83(); } catch(e) {}
       }
       populateSupLaudosFilter();
       fetchSavedLaudosHistory();
@@ -4821,7 +5181,7 @@
         const docRef = await db.collection("inspectcbm_laudos").add(docGravar);
         laudoObj.docId = docRef.id;
         delete laudoObj.pendenteNuvem;
-        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        try { persistirCacheLaudosV83(); } catch(e) {}
         showToast((eraEdicaoDeSalvo ? "Salvo como NOVO laudo (snapshot). O laudo original foi preservado intacto." : "Laudo salvo com snapshot imutável! O Supervisório foi atualizado.") + (fotosOmitidas ? ` ${fotosOmitidas} foto(s) ficaram fora do snapshot por tamanho.` : ''), "success");
         relCarregadoDeLaudoId = null;
         populateSupLaudosFilter();
@@ -4829,7 +5189,7 @@
         renderSupervisorioTab();
       } catch (err) {
         console.error('Erro ao salvar laudo na nuvem:', err);
-        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        try { persistirCacheLaudosV83(); } catch(e) {}
         fetchSavedLaudosHistory();
         showToast(`Laudo salvo SÓ neste aparelho (${erroNuvemAmigavelCBM(err)}). Não limpe os dados do navegador: ao reabrir com conexão ele tenta reenviar, ou use o botão Reenviar à nuvem em Laudos Salvos.`, "error");
       }
@@ -4943,7 +5303,7 @@
       try {
         if (docId) await db.collection("inspectcbm_laudos").doc(docId).delete();
         cloudLaudos = (cloudLaudos || []).filter(l => String(l.docId || '') !== String(docId || '__') && String(l.id) !== String(localId));
-        try { localStorage.setItem('inspectcbm_cached_laudos', JSON.stringify(cloudLaudos)); } catch(e) {}
+        try { persistirCacheLaudosV83(); } catch(e) {}
         fetchSavedLaudosHistory();
         showToast("Laudo excluído com sucesso!", "success");
       } catch (err) {
@@ -4998,6 +5358,9 @@
             record: lastRecord
           });
         });
+      });
+      buscarFotosTagsV83(itemsToRender.map(i => i.baseTag), () => {
+        if (getActiveTabId() === 'relatorio') renderRelatorioTab();
       });
       const countEl = document.getElementById('rel-record-count');
       if(countEl) countEl.textContent = `${itemsToRender.length} equipamentos`;
@@ -5606,12 +5969,10 @@
 
       const tagCurta = r.baseTag || (r.tag ? r.tag.split('(')[0].trim() : '-');
 
-      let blocoDadosTecnicos = 
-        `ROTA: ${r.rota || '-'}\n` +
-        `TAG: ${r.tag || r.baseTag}\n` +
-        `SAP: ${r.sap_number || '-'}\n` +
-        `LOCALIZAÇÃO: ${r.setor || '-'} (${r.area || '-'})\n` +
-        `INSPETOR DE CAMPO: ${r.inspetor || '-'}`;
+      // v8.3: identificação completa do equipamento, sem inspetor.
+      // Laudo salvo lê só o snapshot (r); laudo novo já vem enriquecido
+      // do cadastro leve em exportTechnicalPDF.
+      let blocoDadosTecnicos = blocoInfoEquipamentoLaudoCBM(r);
 
       let blocoParecer = '';
       if (!state.isMedido) {
@@ -5683,7 +6044,7 @@
         body: [
           [
             { content: '', styles: { minCellHeight: 40, cellWidth: 52, halign: 'center' } },
-            { content: blocoDadosTecnicos, styles: { cellWidth: 134, fontSize: 7.2, cellPadding: 2.2, lineHeight: 1.25, fillColor: [248, 250, 252] } }
+            { content: blocoDadosTecnicos, styles: { cellWidth: 134, fontSize: 7, cellPadding: 2, lineHeight: 1.2, fillColor: [248, 250, 252] } }
           ],
           [
             { 
@@ -5870,19 +6231,27 @@
             let state = relatorioAnalysisState[baseTag] || initOrGetRelState(baseTag, lastRecord);
             if (filterStatus === 'MEDIDOS' && !state.isMedido) return;
             if (filterStatus === 'NAO_MEDIDOS' && state.isMedido) return;
-            let tagData = cloudTagRegistry[baseTag] || {};
+            let tagData = regGetV8(baseTag) || cloudTagRegistry[baseTag] || {};
             if (state.isMedido && lastRecord) {
-              filtered.push({ ...lastRecord, analysisState: state });
+              const item = { ...lastRecord, analysisState: state };
+              item.baseTag = item.baseTag || baseTag;
+              item.rota = item.rota || rota;
+              ['equipamento_nome','sap_number','setor','area','composicao'].forEach(campo => {
+                if (!String(item[campo] || '').trim() || item[campo] === '-') item[campo] = tagData[campo] || '';
+              });
+              if (!item.componente || item.componente === 'Conjunto') item.componente = rotuloComposicaoLaudoCBM(item.composicao, item.componente);
+              filtered.push(item);
             } else {
               filtered.push({
                 tag: `${baseTag}`,
                 baseTag: baseTag,
                 rota: rota,
-                componente: 'Conjunto',
-                equipamento_nome: tagData.equipamento_nome || '-',
-                sap_number: tagData.sap_number || '-',
-                setor: tagData.setor || '-',
-                area: tagData.area || '-',
+                composicao: tagData.composicao || '',
+                componente: rotuloComposicaoLaudoCBM(tagData.composicao, ''),
+                equipamento_nome: tagData.equipamento_nome || '',
+                sap_number: tagData.sap_number || '',
+                setor: tagData.setor || '',
+                area: tagData.area || '',
                 inspetor: 'PENDENTE',
                 photo: tagData.photo || null,
                 analysisState: state
@@ -6606,6 +6975,7 @@
     let indHistoricoCache = [];
     let indEditandoId = null;
     let indFotoSnapshot = ''; // foto congelada do laudo carregado (v6.0)
+    let indInfoSnapshot = null; // identificação congelada do laudo carregado (v8.3)
 
     function indVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
     function indSet(id, v) { const el = document.getElementById(id); if (el) el.value = (v === null || v === undefined) ? '' : v; }
@@ -6660,19 +7030,24 @@
       // Troca manual de TAG fora do laudo carregado: foto volta a ser a do cadastro.
       if (indEditandoId && tag && indHistoricoCache.length) {
         const orig = indHistoricoCache.find(x => x.id === indEditandoId);
-        if (orig && orig.tag !== tag) { indEditandoId = null; indFotoSnapshot = ''; }
+        if (orig && orig.tag !== tag) { indEditandoId = null; indFotoSnapshot = ''; indInfoSnapshot = null; }
       }
       const box = document.getElementById('ind_equip_resumo');
       if (!box) return;
       if (!tag) { box.innerHTML = 'Selecione a rota e a TAG. Só a foto cadastrada do equipamento é carregada automaticamente.'; return; }
-      const td = cloudTagRegistry[tag] || {};
-      const foto = td.photo || '';
+      const td = regGetV8(tag) || cloudTagRegistry[tag] || {};
+      const foto = td.photo || fotoCacheV83[regKeyV8(tag)] || '';
+      const infoInd = infoEquipamentoLaudoCBM({ ...td, tag, baseTag: tag, rota: indVal('ind_rota') || td.rota });
       box.innerHTML = `<div class="flex gap-4 items-center">
         ${foto ? `<img src="${foto}" class="w-24 h-24 object-cover rounded-xl border border-slate-700 shrink-0">` : '<div class="w-24 h-24 rounded-xl border border-slate-800 bg-slate-900 flex items-center justify-center text-slate-600 shrink-0"><i class="fa-solid fa-camera text-xl"></i></div>'}
         <div>
           <div class="text-sm font-bold text-amber-400 font-mono">${indEsc(tag)}</div>
-          <div class="text-slate-400 mt-1">${foto ? 'Foto cadastrada do equipamento carregada.' : 'Esta TAG ainda não tem foto cadastrada.'} Os demais campos você preenche manualmente neste laudo.</div>
+          <div class="text-slate-300 mt-1 leading-relaxed">Equipamento: <b>${indEsc(infoInd.equipamento)}</b><br>Rota de inspeção: ${indEsc(infoInd.rota)} · SAP Number: ${indEsc(infoInd.sapNumber)}<br>Setor: ${indEsc(infoInd.setor)} · Área: ${indEsc(infoInd.area)} · Composição: ${indEsc(infoInd.composicao)}</div>
+          <div class="text-slate-500 mt-1">${foto ? 'Foto cadastrada do equipamento carregada.' : (td.temFoto ? 'Buscando a foto cadastrada desta TAG…' : 'Esta TAG ainda não tem foto cadastrada.')}</div>
         </div></div>`;
+      if (!foto && td.temFoto && typeof buscarFotoTagV83 === 'function') {
+        buscarFotoTagV83(tag).then(f => { if (f && indVal('ind_tag') === tag) onIndTagChange(); });
+      }
     }
 
     function comprimirImagemInd(file) {
@@ -6768,18 +7143,23 @@
 
     function coletarLaudoIndividual() {
       const tag = indVal('ind_tag');
-      const td = cloudTagRegistry[tag] || {};
+      const td = regGetV8(tag) || cloudTagRegistry[tag] || {};
+      // Laudo carregado da mesma TAG: identificação do snapshot manda;
+      // cadastro atual só completa campo que o snapshot não tinha.
+      const snapInfo = (indEditandoId && indInfoSnapshot && indInfoSnapshot.tag === tag) ? indInfoSnapshot : {};
+      const campoInfo = campo => String(snapInfo[campo] || '').trim() || td[campo] || '';
       return {
         id: indEditandoId || Date.now(),
-        fabrica: currentFabrica,
-        rota: indVal('ind_rota'), tag,
-        equipamento_nome: td.equipamento_nome || '',
-        sap_number: td.sap_number || '',
-        setor: td.setor || '', area: td.area || '',
-        conjunto: '',
+        fabrica: snapInfo.fabrica || currentFabrica,
+        rota: snapInfo.rota || indVal('ind_rota'), tag,
+        equipamento_nome: campoInfo('equipamento_nome'),
+        sap_number: campoInfo('sap_number'),
+        setor: campoInfo('setor'), area: campoInfo('area'),
+        composicao: campoInfo('composicao'),
+        conjunto: rotuloComposicaoLaudoCBM(campoInfo('composicao'), snapInfo.conjunto || ''),
         rotacao_rpm: '', potencia: '',
         rolamento_la: '', rolamento_loa: '',
-        foto_equipamento: (indEditandoId && indFotoSnapshot) ? indFotoSnapshot : (td.photo || ''),
+        foto_equipamento: (indEditandoId && indFotoSnapshot) ? indFotoSnapshot : (td.photo || fotoCacheV83[regKeyV8(tag)] || ''),
         severidade: indVal('ind_severidade'), deteccao: indVal('ind_deteccao'),
         falhas: Array.from(document.querySelectorAll('.ind-falha-check:checked')).map(c=>c.value),
         data_coleta: indVal('ind_data_coleta'), data_analise: indVal('ind_data_analise'),
@@ -6821,6 +7201,7 @@
         await db.collection('inspectcbm_laudos_individuais').add(d);
         indEditandoId = d.id;
         indFotoSnapshot = d.foto_equipamento || '';
+        indInfoSnapshot = { tag: d.tag, fabrica: d.fabrica, rota: d.rota, equipamento_nome: d.equipamento_nome, sap_number: d.sap_number, setor: d.setor, area: d.area, composicao: d.composicao, conjunto: d.conjunto };
         localStorage.setItem('inspectcbm_last_resp_tecnico', d.responsavel);
         // v6.0: salvar laudo NÃO cria ordem. Ordens SAP: só manual ou Excel.
         showToast(eraEdicao ? `Salvo como NOVO laudo individual da TAG ${d.tag}. O original foi preservado intacto.` : `Laudo individual da TAG ${d.tag} salvo (snapshot imutável)!`, 'success');
@@ -6862,6 +7243,7 @@
       const d = deepCloneCBM((bruto.snapshot && bruto.snapshot.dados) ? Object.assign({}, bruto, bruto.snapshot.dados) : bruto);
       indEditandoId = d.id;
       indFotoSnapshot = d.foto_equipamento || '';
+      indInfoSnapshot = { tag: d.tag, fabrica: d.fabrica, rota: d.rota, equipamento_nome: d.equipamento_nome, sap_number: d.sap_number, setor: d.setor, area: d.area, composicao: d.composicao, conjunto: d.conjunto };
       indSet('ind_rota', d.rota); onIndRotaChange(false);
       // TAG pode não existir mais no cadastro: mantém a do laudo salvo.
       const tagSel = document.getElementById('ind_tag');
@@ -6881,7 +7263,8 @@
       renderImagensInd();
       desenharEspectroInd();
       const box = document.getElementById('ind_equip_resumo');
-      if (box) box.innerHTML = `<div class="flex gap-4 items-center">${indFotoSnapshot ? `<img src="${indFotoSnapshot}" class="w-24 h-24 object-cover rounded-xl border border-slate-700 shrink-0">` : ''}<div><div class="text-sm font-bold text-amber-400 font-mono">${indEsc(d.tag)}</div><div class="text-slate-400 mt-1">Cópia do laudo salvo (snapshot). Ao salvar, vira um NOVO laudo; o original fica intacto.</div></div></div>`;
+      const infoCarregado = infoEquipamentoLaudoCBM(d);
+      if (box) box.innerHTML = `<div class="flex gap-4 items-center">${indFotoSnapshot ? `<img src="${indFotoSnapshot}" class="w-24 h-24 object-cover rounded-xl border border-slate-700 shrink-0">` : ''}<div><div class="text-sm font-bold text-amber-400 font-mono">${indEsc(d.tag)}</div><div class="text-slate-300 mt-1 leading-relaxed">Equipamento: <b>${indEsc(infoCarregado.equipamento)}</b><br>Rota de inspeção: ${indEsc(infoCarregado.rota)} · SAP Number: ${indEsc(infoCarregado.sapNumber)}<br>Setor: ${indEsc(infoCarregado.setor)} · Área: ${indEsc(infoCarregado.area)} · Composição: ${indEsc(infoCarregado.composicao)}</div><div class="text-slate-500 mt-1">Cópia do laudo salvo (snapshot). Ao salvar, vira um NOVO laudo; o original fica intacto.</div></div></div>`;
       showToast('Laudo individual carregado (cópia do snapshot). Salvar cria um novo laudo.', 'success');
     }
 
@@ -6952,19 +7335,24 @@
       if (d.foto_equipamento) {
         try { doc.addImage(d.foto_equipamento, 'JPEG', 12, y, 62, 46); } catch (e) {}
       }
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(30, 41, 59);
+      const infoEquipInd = infoEquipamentoLaudoCBM(d);
       const info = [
-        'Fábrica: ' + (d.fabrica || '-'),
-        'Rota: ' + (d.rota || '-'),
-        'Equipamento: ' + (d.equipamento_nome || '-'),
-        'Detecção: ' + (d.deteccao || '-'),
+        'Equipamento: ' + infoEquipInd.equipamento,
+        'TAG: ' + infoEquipInd.tag,
+        'Rota de inspeção: ' + infoEquipInd.rota,
+        'SAP Number: ' + infoEquipInd.sapNumber,
+        'Setor: ' + infoEquipInd.setor,
+        'Área: ' + infoEquipInd.area,
+        'Composição: ' + infoEquipInd.composicao,
+        'Fábrica: ' + valorInfoLaudoCBM(d.fabrica),
+        'Detecção: ' + valorInfoLaudoCBM(d.deteccao),
         'Falhas: ' + ((d.falhas || []).join(', ') || 'Nenhuma anomalia identificada'),
         'Coleta: ' + indDataFmt(d.data_coleta) + '  |  Análise: ' + indDataFmt(d.data_analise),
-        'Prazo recomendado: ' + (d.prazo || '-'),
-        'Responsável técnico: ' + (d.responsavel || '-')
+        'Prazo recomendado: ' + valorInfoLaudoCBM(d.prazo)
       ];
       let iy = y + 5;
-      info.forEach(l => { doc.splitTextToSize(l, 112).forEach(ll => { doc.text(ll, 80, iy); iy += 5; }); });
+      info.forEach(l => { doc.splitTextToSize(l, 112).forEach(ll => { doc.text(ll, 80, iy); iy += 4.6; }); });
       y = Math.max(y + 52, iy + 4);
       y = indSecaoPDF(doc, '1. DIAGNÓSTICO DETALHADO', d.diagnostico, y);
       y = indSecaoPDF(doc, '2. EVIDÊNCIAS DA INSPEÇÃO', d.evidencias, y);
@@ -7486,6 +7874,11 @@
         }
         renderFormStatus();
         renderOrdensLista();
+        // v8.3: foto só das tags vinculadas às ordens, sob demanda
+        if (window.buscarFotosTagsV83) {
+          window.buscarFotosTagsV83(ordens.filter(function (o) { return !o.excluida; }).map(function (o) { return o.vinculoTag || o.tag; }),
+            function () { renderOrdensLista(); });
+        }
       };
 
       function limparFormulario() {
@@ -7522,6 +7915,7 @@
       };
 
       window.salvarOrdem = async function () {
+        if (window.garantirIndiceCompletoV83 && !window.garantirIndiceCompletoV83('salvar ordem vinculada ao cadastro')) return;
         var ordemNum = el('ord-form-ordem').value.trim();
         var tag = el('ord-form-tag').value.trim();
         if (!ordemNum) { alert('Informe o número da ordem SAP.'); return; }
@@ -8047,6 +8441,7 @@
       window.importarPlanilhaOrdens = async function (input) {
         var arquivo = input && input.files && input.files[0];
         if (!arquivo) return;
+        if (window.garantirIndiceCompletoV83 && !window.garantirIndiceCompletoV83('importar planilha de ordens')) { input.value = ''; return; }
         try {
           var nome = arquivo.name || 'planilha';
           var linhas;
@@ -8080,7 +8475,8 @@
       };
 
       carregarLocal();
-      document.addEventListener('DOMContentLoaded', function () { ligarListener(); });
+      // v8.3: listener de ordens só liga ao entrar na aba Ordens SAP
+      // (renderOrdensTab chama ligarListener).
       // Exposto só p/ teste local (sem dados reais).
       window.__ordensTest = { mesclarOrdens: mesclarOrdens, ORD_STATUS: ORD_STATUS,
         classificarPlanilha: classificarPlanilha, gravarItensPlanilha: gravarItensPlanilha,
