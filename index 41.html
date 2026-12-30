@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Mondelez OILScan — Teste de Óleo SKF OilCheck</title>
+<meta name="description" content="Registro em campo do teste de óleo com o SKF OilCheck: equipamento, valor lido, escala verde/amarelo/vermelho selecionada pelo inspetor, foto do equipamento, foto de evidência do teste, ordem do plano preditivo, OS aberta no SAP, observação, histórico sincronizado na nuvem do Firebase e relatório PDF.">
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<!-- OILScan v1.7 — versão sucinta, com barra de FÁBRICA no topo igual ao InspectCBM
+     (só fábrica, sem rota): a fábrica ativa define onde o novo teste nasce e o que o
+     Histórico mostra, com busca por ordem/OS/equipamento/TAG.
+     Nuvem Firebase (mesmo projeto do InspectCBM/AIRScan, coleções próprias
+     oilscan_testes e oilscan_config): um documento por teste, sincronização em
+     tempo real para a equipe ver o mesmo histórico em qualquer aparelho.
+     O aparelho sempre abre com a cópia local (IndexedDB) e funciona offline;
+     nada sobe antes de ler a nuvem, a mescla é por união (vence o registro mais
+     novo, campo vazio nunca apaga campo preenchido) e exclusão só por ação
+     explícita, virando lápide para não ressuscitar de outro aparelho.
+     Compatível com os testes da v1.0–v1.6, sem apagar nada: os testes locais
+     antigos sobem na primeira abertura com conexão, pelo mesmo id, sem duplicar;
+     a cor é recuperada da faixa anotada ou do status antigo, e a foto antiga
+     (campo "foto") vira a foto de evidência do teste. -->
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#030712; --card:rgba(15,23,42,.92); --card2:#020617; --line:#1e293b; --line2:#334155;
+    --txt:#f3f4f6; --mut:#94a3b8; --dim:#64748b;
+    --amber:#f59e0b; --amber2:#fbbf24; --orange:#ea580c;
+    --verde:#10b981; --amarelo:#eab308; --vermelho:#f43f5e;
+    --radius:16px;
+  }
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+       padding-bottom:calc(40px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  button,input,textarea,select{font:inherit}
+  button{cursor:pointer}
+  ::selection{background:var(--amber);color:#020617}
+
+  header{position:sticky;top:0;z-index:50;background:rgba(15,23,42,.92);backdrop-filter:blur(10px);
+         border-bottom:1px solid var(--line)}
+  .head-in{max-width:880px;margin:0 auto;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .logo{width:30px;height:30px;border-radius:9px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+        background:linear-gradient(135deg,var(--amber),var(--orange));color:#020617}
+  .logo svg{width:17px;height:17px}
+  .brand h1{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .brand h1 .amb{color:var(--amber2)}
+  .ver{font-size:10px;background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.4);
+       padding:2px 7px;border-radius:999px;font-family:ui-monospace,Consolas,monospace;font-weight:700}
+  .local{font-size:10px;padding:2px 8px;border-radius:999px;font-family:ui-monospace,Consolas,monospace;
+       font-weight:700;white-space:nowrap;background:rgba(245,158,11,.14);color:var(--amber2);
+       border:1px solid rgba(245,158,11,.5)}
+  .local[data-state=ok]{background:rgba(16,185,129,.15);color:#6ee7b7;border-color:rgba(16,185,129,.45)}
+  .local[data-state=erro]{background:rgba(244,63,94,.15);color:#fda4af;border-color:rgba(244,63,94,.5)}
+  nav.tabs{display:flex;gap:6px}
+  nav.tabs button{flex:1;min-height:40px;padding:8px 10px;border-radius:9px;font-size:13px;font-weight:600;
+    background:#1e293b;color:#cbd5e1;border:1px solid rgba(51,65,85,.6);display:inline-flex;align-items:center;justify-content:center;gap:7px}
+  nav.tabs button.on{background:var(--amber);color:#020617;font-weight:800;border-color:transparent}
+  nav.tabs .cnt{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;background:rgba(2,6,23,.35);padding:1px 6px;border-radius:999px}
+
+  main{max-width:880px;margin:14px auto 0;padding:0 14px}
+  .tabpane{display:none}.tabpane.on{display:block}
+  .stack{display:flex;flex-direction:column;gap:14px}
+
+  .card{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .card::before{content:"";position:absolute;top:0;left:0;width:4px;height:100%;background:var(--amber)}
+  .card h2{margin:0 0 13px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;
+           font-family:ui-monospace,Consolas,monospace;color:var(--amber2)}
+  .grid{display:grid;gap:13px}
+  .g2{grid-template-columns:1fr 1fr}
+  @media(max-width:560px){.g2{grid-template-columns:1fr}.g2.keep{grid-template-columns:1fr 1fr}.card{padding:16px 14px 16px 17px}}
+  label.fl{display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin:0 0 6px}
+  label.fl .opt{color:var(--dim);font-weight:500}
+  .req{color:#fb7185;font-weight:800}
+  input[type=text],input[type=number],input[type=date],input[type=search],textarea,select{
+    width:100%;min-height:44px;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:10px 13px;font-size:14px;color:#fff;outline:none}
+  textarea{min-height:80px;resize:vertical;line-height:1.5}
+  input:focus,textarea:focus,select:focus{border-color:var(--amber)}
+  select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
+  .fabrica-nova{display:flex;gap:9px;flex-wrap:wrap}.fabrica-nova input{flex:1 1 160px;min-width:0}.fabrica-nova .btn{flex:0 0 auto}
+  .linkbtn{background:none;border:0;padding:7px 2px 0;font-size:12px;font-weight:700;color:var(--dim);text-align:left}
+  .linkbtn.danger{color:#fb7185}.linkbtn.armed{background:var(--vermelho);color:#fff;border-radius:8px;padding:7px 10px;margin-top:7px}
+  ::placeholder{color:#475569}
+  input.field-err{border-color:var(--vermelho)!important;box-shadow:0 0 0 2px rgba(244,63,94,.5)}
+
+  /* Valor + escala */
+  .valor-row{display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:end}
+  @media(max-width:560px){.valor-row{grid-template-columns:1fr}}
+  #fValor{font-size:30px;font-weight:800;font-family:ui-monospace,Consolas,monospace;text-align:center;min-height:62px}
+  .escala{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .escala button{min-height:62px;border-radius:14px;border:2px solid var(--line2);background:var(--card2);
+    color:var(--mut);font-size:15px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+  .escala .dot{width:18px;height:18px;border-radius:50%}
+  .escala button[data-cor=verde] .dot{background:var(--verde)}
+  .escala button[data-cor=amarelo] .dot{background:var(--amarelo)}
+  .escala button[data-cor=vermelho] .dot{background:var(--vermelho)}
+  .escala button.on[data-cor=verde]{border-color:var(--verde);background:rgba(16,185,129,.16);color:#6ee7b7}
+  .escala button.on[data-cor=amarelo]{border-color:var(--amarelo);background:rgba(234,179,8,.16);color:#fde047}
+  .escala button.on[data-cor=vermelho]{border-color:var(--vermelho);background:rgba(244,63,94,.16);color:#fda4af}
+  .escala.err button{border-color:var(--vermelho)}
+
+  .btn{min-height:46px;padding:10px 16px;border-radius:12px;border:1px solid rgba(51,65,85,.7);background:#1e293b;color:#e2e8f0;
+       font-size:13.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn.amber{background:var(--amber);color:#020617;border-color:transparent}
+  .btn.emerald{background:rgba(5,150,105,.92);color:#fff;border-color:rgba(16,185,129,.4)}
+  .btn.danger{color:#fb7185}
+  .btn.danger.armed{background:var(--vermelho);color:#fff;border-color:transparent}
+  .btn.small{min-height:40px;padding:8px 12px;font-size:12.5px;border-radius:10px}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap}
+  .btnrow .btn{flex:1 1 170px;min-height:54px;font-size:14.5px}
+
+  .warn{display:none;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.45);color:#fecdd3;
+        border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55}
+  .warn.on{display:block}
+  .warn ul{margin:6px 0 0;padding-left:18px}
+  .savedbanner{display:none;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.45);color:#a7f3d0;
+        border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .savedbanner.on{display:flex}
+  .hint{font-size:12.5px;line-height:1.55;color:var(--mut);margin:0}
+  .hint b{color:#e2e8f0}
+
+  /* Fotos */
+  .photos-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.photos-grid{grid-template-columns:1fr}}
+  .photo-field .fl{font-size:13px}
+  .photo-box{background:rgba(2,6,23,.7);border:1px dashed var(--line2);border-radius:14px;min-height:150px;
+             display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .photo-box img{width:100%;max-height:300px;object-fit:contain;display:block}
+  .photo-box .ph{text-align:center;color:var(--dim);padding:24px 16px;font-size:12.5px;line-height:1.6}
+  .photo-box .ph svg{width:34px;height:34px;margin:0 auto 6px;display:block;color:#475569}
+  .photo-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:11px}
+  .photo-acts .btn{flex:1 1 160px;min-height:50px}
+
+  /* Histórico */
+  .test{background:rgba(2,6,23,.6);border:1px solid var(--line);border-left:4px solid var(--dim);border-radius:14px;padding:14px 15px}
+  .test.verde{border-left-color:var(--verde)} .test.amarelo{border-left-color:var(--amarelo)} .test.vermelho{border-left-color:var(--vermelho)}
+  .test h3{margin:0 0 4px;font-size:15.5px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .test h3 .val{font-family:ui-monospace,Consolas,monospace;font-size:20px}
+  .test h3 .val.verde{color:#34d399}.test h3 .val.amarelo{color:#fde047}.test h3 .val.vermelho{color:#fb7185}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+  .chip .dot{width:9px;height:9px;border-radius:50%}
+  .chip.verde{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)} .chip.verde .dot{background:var(--verde)}
+  .chip.amarelo{background:rgba(234,179,8,.15);color:#fde047;border:1px solid rgba(234,179,8,.45)} .chip.amarelo .dot{background:var(--amarelo)}
+  .chip.vermelho{background:rgba(244,63,94,.15);color:#fda4af;border:1px solid rgba(244,63,94,.45)} .chip.vermelho .dot{background:var(--vermelho)}
+  .test .meta{font-size:12.5px;color:var(--mut);line-height:1.65}
+  .test .meta b{color:#e2e8f0}
+  .test .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+  .test .acts .btn{flex:1 1 110px}
+  .emptybox{text-align:center;padding:34px 18px;color:var(--mut);font-size:13.5px;line-height:1.65}
+  .emptybox .big{font-size:16px;font-weight:800;color:#e2e8f0;margin-bottom:5px}
+  .countline{font-size:12px;color:var(--mut);font-family:ui-monospace,Consolas,monospace}
+  .fabbar{display:flex;align-items:center;gap:9px;background:rgba(245,158,11,.10);
+          border:1px solid rgba(245,158,11,.45);border-radius:12px;padding:7px 9px 7px 12px}
+  .fabbar label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;
+          font-family:ui-monospace,Consolas,monospace;color:var(--amber2);flex:0 0 auto}
+  .fabbar select{flex:1;min-width:0;min-height:44px;font-size:15px;font-weight:700;border-color:rgba(245,158,11,.5)}
+  .fabbar .btn{flex:0 0 auto}
+  .fabbar .btn.armed{background:var(--vermelho);color:#fff;border-color:transparent}
+  .fabhint{margin:0;font-size:12px;line-height:1.5;color:var(--amber2)}
+  .searchrow{display:flex;gap:9px}
+  .searchrow input{flex:1;min-width:0}
+  .searchrow .btn{flex:0 0 auto}
+  input[readonly]{color:var(--amber2);font-weight:700}
+
+  /* Relatório */
+  #reportCard{display:none}#reportCard.on{display:block}
+  .sheetwrap{container-type:inline-size;max-width:760px;margin:0 auto}
+  .sheet{background:#fff;color:#0f172a;border-radius:10px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.5);
+         -webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:2.3cqw;line-height:1.5}
+  .sheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sh-head{border-bottom:.76cqw solid #f59e0b;padding:4.2cqw 7.6cqw 3.2cqw;display:flex;justify-content:space-between;gap:4cqw;align-items:flex-start}
+  .sh-head .t{font-size:3.5cqw;font-weight:800;line-height:1.25}
+  .sh-head .s{font-size:2.1cqw;color:#64748b;margin-top:1cqw}
+  .sh-head .em{font-size:1.95cqw;color:#b45309;font-weight:800;white-space:nowrap;padding-top:.6cqw;text-align:right}
+  .sh-body{padding:4.5cqw 7.6cqw 5.5cqw}
+  .sh-sec{font-size:2cqw;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#b45309;
+          font-family:ui-monospace,Consolas,monospace;margin:4.2cqw 0 1.6cqw}
+  .sh-sec:first-child{margin-top:0}
+  table.sh{width:100%;border-collapse:collapse}
+  table.sh td{border:1px solid #e2e8f0;padding:1.6cqw 2.1cqw;text-align:left;vertical-align:top;font-size:2.3cqw}
+  table.sh td.k{width:36%;background:#f8fafc;font-weight:700;color:#334155}
+  .sh-result{display:flex;align-items:center;gap:4.5cqw;border:1px solid #e2e8f0;border-radius:2cqw;padding:3.4cqw 4.2cqw;flex-wrap:wrap}
+  .sh-result .v{font-size:9.5cqw;font-weight:800;font-family:ui-monospace,Consolas,monospace;line-height:1}
+  .sh-result .v.verde{color:#059669}.sh-result .v.amarelo{color:#ca8a04}.sh-result .v.vermelho{color:#e11d48}
+  .sh-cor{display:inline-flex;align-items:center;gap:1.6cqw;font-weight:800;font-size:2.7cqw;padding:1cqw 3.2cqw;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
+  .sh-cor .dot{width:2.6cqw;height:2.6cqw;border-radius:50%}
+  .sh-cor.verde{background:#d1fae5;color:#065f46}.sh-cor.verde .dot{background:#10b981}
+  .sh-cor.amarelo{background:#fef9c3;color:#854d0e}.sh-cor.amarelo .dot{background:#eab308}
+  .sh-cor.vermelho{background:#ffe4e6;color:#9f1239}.sh-cor.vermelho .dot{background:#f43f5e}
+  .sh-os{margin-top:2.6cqw;border:1px solid #f59e0b;background:#fffbeb;border-radius:2cqw;padding:2.6cqw 3.2cqw;font-size:2.7cqw;color:#92400e}
+  .sh-os b{font-family:ui-monospace,Consolas,monospace;font-size:3.2cqw;color:#78350f}
+  .sh-text{white-space:pre-wrap;border:1px solid #e2e8f0;border-radius:2cqw;padding:2.6cqw 3.2cqw;background:#fcfcfd}
+  .sh-photos{display:grid;grid-template-columns:1fr 1fr;gap:3.5cqw;margin-top:1.6cqw}
+  .sh-photos.solo{grid-template-columns:1fr}
+  @container (max-width:520px){.sh-photos{grid-template-columns:1fr}}
+  .sh-photos figure{margin:0;min-width:0}
+  .sh-photos figcaption{font-size:2cqw;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#b45309;
+          font-family:ui-monospace,Consolas,monospace;margin:0 0 1.6cqw}
+  .sh-photo{width:100%;height:52cqw;object-fit:cover;border:1px solid #e2e8f0;border-radius:2cqw;background:#f8fafc;display:block}
+  .sh-photos.solo .sh-photo{height:auto;max-height:70cqw;object-fit:contain}
+  .sh-foot{background:#ea580c;color:#fff;font-weight:700;font-size:1.95cqw;padding:2.4cqw 7.6cqw}
+
+  .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+         transform:translateX(-50%) translateY(20px);background:#0f172a;border:1px solid rgba(245,158,11,.55);color:#fde68a;
+         padding:12px 18px;border-radius:12px;font-size:13.5px;font-weight:700;box-shadow:0 18px 40px rgba(0,0,0,.55);
+         opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80;max-width:92vw;text-align:center}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{max-width:880px;margin:20px auto 0;padding:0 14px;font-size:11.5px;color:var(--dim);line-height:1.6;text-align:center}
+
+  @page{size:A4;margin:12mm}
+  @media print{
+    body{background:#fff;padding:0}
+    header,main .tabpane,footer,.toast,#reportCard .noprint{display:none!important}
+    main{max-width:none;margin:0;padding:0}
+    #reportCard{display:block!important;background:none;border:0;padding:0}
+    #reportCard::before{display:none}
+    .sheetwrap{max-width:none}
+    .sheet{box-shadow:none;border-radius:0;font-size:11pt}
+    .sh-head{padding:0 0 10pt;border-bottom:3pt solid #f59e0b}
+    .sh-head .t{font-size:17pt}.sh-head .s{font-size:10pt}.sh-head .em{font-size:9pt}
+    .sh-body{padding:14pt 0 10pt}
+    .sh-sec{font-size:9.5pt;margin:16pt 0 6pt}
+    table.sh td{font-size:11pt;padding:5pt 7pt}
+    .sh-result{padding:12pt 14pt;border-radius:8pt}
+    .sh-result .v{font-size:44pt}
+    .sh-cor{font-size:12pt;padding:4pt 12pt;gap:7pt}.sh-cor .dot{width:11pt;height:11pt}
+    .sh-os{margin-top:10pt;padding:9pt 11pt;border-radius:8pt;font-size:12pt}
+    .sh-os b{font-size:14pt}
+    .sh-text{padding:9pt 11pt;border-radius:8pt}
+    .sh-photos{gap:14pt;margin-top:6pt}
+    .sh-photos figcaption{font-size:9.5pt;margin-bottom:6pt}
+    .sh-photo{height:190pt;border-radius:8pt}
+    .sh-photos.solo .sh-photo{height:auto;max-height:300pt}
+    .sh-foot{padding:9pt 12pt;font-size:9pt;border-radius:6pt}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-in">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6.5 7 6.5 11.3a6.5 6.5 0 1 1-13 0C5.5 9.7 12 2.7 12 2.7z"/></svg></div>
+      <h1>Mondelez <span class="amb">OILScan</span> <span class="ver">v1.7</span> <span class="local" id="cloudStatus" data-state="conectando" title="Conectando na nuvem do Firebase…">Nuvem: conectando…</span></h1>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Abas do OILScan">
+      <button type="button" role="tab" data-tab="novo" class="on">Novo teste</button>
+      <button type="button" role="tab" data-tab="historico">Histórico <span class="cnt" id="tabCount">0</span></button>
+    </nav>
+    <div class="fabbar">
+      <label for="fabAtiva">Fábrica</label>
+      <select id="fabAtiva" aria-label="Fábrica ativa"><option value="">Nenhuma fábrica cadastrada</option><option value="__nova__">+ Cadastrar fábrica nova…</option></select>
+      <button type="button" class="btn small danger" id="btnDelFabricaTop" style="display:none">Excluir</button>
+    </div>
+    <div id="fabNovaRow" style="display:none"><div class="fabrica-nova"><input type="text" id="fabNovaNome" placeholder="Nome da fábrica nova" autocomplete="off"><button type="button" class="btn small amber" id="btnAddFabricaTop">Cadastrar</button><button type="button" class="btn small" id="btnCancelFabricaTop">Cancelar</button></div></div>
+    <p class="fabhint" id="fabHint" style="display:none"></p>
+  </div>
+</header>
+
+<main>
+<!-- ================= NOVO TESTE ================= -->
+<section class="tabpane on" id="pane-novo">
+  <div class="stack">
+    <div class="savedbanner" id="savedBanner"><span id="savedMsg"></span><button type="button" class="btn small" id="savedGoHist">Ver no histórico</button></div>
+    <div class="warn" id="formWarn" role="alert"></div>
+
+    <div class="card">
+      <h2>1 · Cadastro do equipamento</h2>
+      <div class="grid g2">
+        <div><label class="fl" for="fFabricaDisplay">Fábrica <span class="opt">(escolhida no topo)</span></label><input type="text" id="fFabricaDisplay" readonly placeholder="Cadastre a fábrica no topo ↑"></div>
+        <div><label class="fl" for="fArea">Área / Linha</label><input type="text" id="fArea" placeholder="Ex.: Extrusados — Túnel de Resfriamento" autocomplete="off"></div>
+        <div><label class="fl" for="fEquip">Equipamento <span class="opt">(este ou a TAG)</span></label><input type="text" id="fEquip" placeholder="Ex.: Redutor do Túnel de Resfriamento" autocomplete="off"></div>
+        <div><label class="fl" for="fTag">TAG / SAP Number <span class="opt">(esta ou o equipamento)</span></label><input type="text" id="fTag" placeholder="Ex.: 10141414" autocomplete="off"></div>
+        <div><label class="fl" for="fOrdemPlano">Ordem do plano preditivo <span class="opt">(opcional)</span></label><input type="text" id="fOrdemPlano" placeholder="Ex.: 99016726" inputmode="numeric" autocomplete="off"></div>
+        <div><label class="fl" for="fSetor">Setor</label><input type="text" id="fSetor" placeholder="Ex.: Fabricação" autocomplete="off"></div>
+        <div class="grid g2 keep">
+          <div><label class="fl" for="fData">Data</label><input type="date" id="fData"></div>
+          <div><label class="fl" for="fInspetor">Inspetor</label><input type="text" id="fInspetor" placeholder="Quem coletou" autocomplete="off"></div>
+        </div>
+        <div><label class="fl" for="fOleo">Óleo do equipamento</label><input type="text" id="fOleo" placeholder="Ex.: Klüber 4 UH1" autocomplete="off"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Resultado do teste</h2>
+      <div class="valor-row">
+        <div>
+          <label class="fl" for="fValor">Valor lido <span class="req">*</span></label>
+          <input type="number" id="fValor" step="1" inputmode="numeric" placeholder="274">
+        </div>
+        <div>
+          <label class="fl" id="escalaLabel">Escala no aparelho <span class="req">*</span> <span class="opt">— selecione a cor que ficou</span></label>
+          <div class="escala" id="escala" role="radiogroup" aria-labelledby="escalaLabel">
+            <button type="button" role="radio" aria-checked="false" data-cor="verde"><span class="dot"></span>Verde</button>
+            <button type="button" role="radio" aria-checked="false" data-cor="amarelo"><span class="dot"></span>Amarelo</button>
+            <button type="button" role="radio" aria-checked="false" data-cor="vermelho"><span class="dot"></span>Vermelho</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Fotos <span style="text-transform:none;letter-spacing:0;color:var(--dim);font-family:inherit">(opcional — vão no relatório)</span></h2>
+      <div class="photos-grid">
+        <div class="photo-field">
+          <label class="fl">Foto do equipamento</label>
+          <div class="photo-box" id="equipPhotoBox">
+            <div class="ph" id="equipPhotoPh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Foto do equipamento testado</div>
+            <img id="equipPhotoImg" alt="Foto do equipamento" style="display:none">
+          </div>
+          <div class="photo-acts">
+            <button type="button" class="btn amber" id="btnFotoEquip">Tirar / escolher foto</button>
+            <button type="button" class="btn danger" id="equipPhotoRemove" style="display:none">Remover</button>
+          </div>
+        </div>
+        <div class="photo-field">
+          <label class="fl">Foto de evidência do teste</label>
+          <div class="photo-box" id="photoBox">
+            <div class="ph" id="photoPh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Foto do aparelho, da amostra ou da coleta</div>
+            <img id="photoImg" alt="Foto de evidência do teste" style="display:none">
+          </div>
+          <div class="photo-acts">
+            <button type="button" class="btn amber" id="btnFoto">Tirar / escolher foto</button>
+            <button type="button" class="btn danger" id="photoRemove" style="display:none">Remover</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4 · Observação e OS <span style="text-transform:none;letter-spacing:0;color:var(--dim);font-family:inherit">(opcional)</span></h2>
+      <div style="margin-bottom:13px"><label class="fl" for="fOS">OS aberta no SAP <span class="opt">(se houver problema no óleo)</span></label><input type="text" id="fOS" placeholder="Ex.: 99012345 — ordem aberta para a área" inputmode="numeric" autocomplete="off"></div>
+      <label class="fl" for="fObs">Observação</label>
+      <textarea id="fObs" placeholder="Se necessário, escreva aqui: aspecto do óleo, nível, vazamento, recomendação…"></textarea>
+    </div>
+
+    <div class="btnrow">
+      <button type="button" class="btn amber" id="btnSave">Salvar teste</button>
+      <button type="button" class="btn emerald" id="btnSavePdf">Gerar relatório (PDF)</button>
+      <button type="button" class="btn" id="btnClear">Limpar</button>
+    </div>
+    <p class="hint" id="editHint" style="display:none"></p>
+  </div>
+</section>
+
+<!-- ================= HISTÓRICO ================= -->
+<section class="tabpane" id="pane-historico">
+  <div class="stack">
+    <div class="card">
+      <h2 id="hTitulo">Histórico de testes</h2>
+      <label class="fl" for="hBusca" id="hBuscaLabel">Buscar no histórico</label>
+      <div class="searchrow"><input type="search" id="hBusca" placeholder="Ordem do plano, OS, equipamento ou TAG…" autocomplete="off"><button type="button" class="btn small" id="btnLimparBusca" style="display:none">Limpar busca</button></div>
+      <p class="countline" id="hCount" style="margin:11px 0 0"></p>
+    </div>
+    <div class="stack" id="hList"></div>
+    <div class="card">
+      <h2>Backup</h2>
+      <p class="hint" style="margin-bottom:12px">Os testes <b>sincronizam na nuvem do Firebase</b> (selo no topo) e também ficam neste aparelho. O backup JSON continua valendo como cópia de segurança: importar <b>nunca apaga nada</b> — teste novo entra, o já existente fica com a versão mais recente, e o que entrar sobe para a nuvem.</p>
+      <div class="btnrow">
+        <button type="button" class="btn amber" id="btnExport">Exportar backup</button>
+        <button type="button" class="btn" id="btnImport">Importar backup</button>
+      </div>
+      <div class="savedbanner" id="importBanner" style="margin-top:12px"><span id="importMsg"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RELATÓRIO ================= -->
+<section class="card" id="reportCard" style="margin-top:14px">
+  <h2 class="noprint">Relatório do equipamento</h2>
+  <p class="hint noprint" style="margin-bottom:12px">Confira a prévia e toque em <b>Baixar relatório (PDF)</b> — na janela de impressão, escolha “Salvar como PDF”.</p>
+  <div class="btnrow noprint" style="margin-bottom:14px">
+    <button type="button" class="btn emerald" id="btnPrint">Baixar relatório (PDF)</button>
+    <button type="button" class="btn" id="btnCloseReport">Fechar prévia</button>
+  </div>
+  <div class="sheetwrap"><div class="sheet" id="sheet"></div></div>
+</section>
+</main>
+
+<footer>OILScan v1.7 · CBM Preditiva — teste de óleo SKF OilCheck. Histórico sincronizado na nuvem do Firebase; backup JSON no Histórico.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+var testes=[], editandoId=null, fotos={equipamento:'',evidencia:''}, corSelecionada='', relatorioId=null;
+var fabricas=[], fabricasRemovidas=[], fabricaAtiva='';
+var excluidos=[]; /* lápides {id,at} dos testes excluídos explicitamente — sincronizam p/ não ressuscitar */ /* fábrica ativa da barra do topo: nome, '__sem__' = testes sem fábrica, '' = nenhuma cadastrada */
+var CORES={verde:'Verde',amarelo:'Amarelo',vermelho:'Vermelho'};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmtVal(v){if(v==null||v===''||isNaN(v))return '—';v=Math.round(Number(v));return (v>0?'+':'')+v;}
+function fmtData(iso){if(!iso)return '—';var p=String(iso).slice(0,10).split('-');return (p.length===3&&/^\d{4}$/.test(p[0])&&/^\d{2}$/.test(p[1])&&/^\d{2}$/.test(p[2]))?p[2]+'/'+p[1]+'/'+p[0]:'—';}
+function hojeISO(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function fotoSegura(f){return (typeof f==='string'&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(f))?f:'';}
+function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+var toastTimer=null;
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('on');},3400);}
+
+
+/* ---------- Fábricas (barra no topo igual ao InspectCBM, só fábrica) ----------
+   A fábrica ativa fica no IndexedDB (store "config", junto da lista) e a lista
+   vai no backup. Novo teste nasce na fábrica ativa e o Histórico mostra só ela.
+   Teste antigo com fábrica em texto livre entra nas opções do seletor.
+   Excluir fábrica tira só do cadastro — nenhum teste é apagado. */
+function limparNomeFabrica(n){return String(n||'').trim().replace(/\s+/g,' ');}
+function chaveFabrica(n){return limparNomeFabrica(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function fabricaCanonica(nome){
+  var chave=chaveFabrica(nome);
+  var achada=fabricas.filter(function(f){return chaveFabrica(f)===chave;})[0];
+  return achada||limparNomeFabrica(nome);
+}
+function persistirFabricas(){
+  if(!db)return Promise.resolve();
+  return tx('config','readwrite',function(s){return s.put({chave:'fabricas',lista:fabricas.slice(),removidas:fabricasRemovidas.slice(),ativa:fabricaAtiva});});
+}
+function persistirExcluidos(){
+  if(!db)return Promise.resolve();
+  return tx('config','readwrite',function(s){return s.put({chave:'excluidos',lista:excluidos.slice()});});
+}
+function lapideDe(id){
+  var achada=null;
+  excluidos.forEach(function(d){if(d.id===id&&(!achada||d.at>achada.at))achada=d;});
+  return achada;
+}
+function registrarLapide(id,at){
+  var atual=lapideDe(id);
+  if(atual&&atual.at>=at)return false;
+  excluidos=excluidos.filter(function(d){return d.id!==id;});
+  excluidos.push({id:id,at:at});
+  persistirExcluidos().catch(function(){});
+  return true;
+}
+function registrarFabrica(nome,ativar){
+  nome=limparNomeFabrica(nome);
+  if(!nome)return '';
+  var chave=chaveFabrica(nome),canonica=fabricaCanonica(nome);
+  fabricasRemovidas=fabricasRemovidas.filter(function(k){return k!==chave;});
+  if(fabricas.indexOf(canonica)<0){
+    fabricas.push(canonica);
+    fabricas.sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  }
+  if(ativar)fabricaAtiva=canonica;
+  persistirFabricas().catch(function(){});
+  renderFabricaBar();
+  scheduleCloudSync();
+  return canonica;
+}
+/* Opções do seletor do topo: fábricas cadastradas + fábricas que só existem
+   em testes antigos (texto livre), para nenhum teste ficar escondido. */
+function fabricasDosTestes(){
+  var mapa={};
+  testes.forEach(function(t){
+    var nome=limparNomeFabrica(t.fabrica),chave=chaveFabrica(nome);
+    if(nome&&!mapa[chave])mapa[chave]=fabricaCanonica(nome);
+  });
+  return mapa;
+}
+function temTesteSemFabrica(){
+  return testes.some(function(t){return !limparNomeFabrica(t.fabrica);});
+}
+function nomeFabricaAtiva(){
+  if(fabricaAtiva==='__sem__')return 'Sem fábrica';
+  return fabricaAtiva||'';
+}
+function testeNaFabricaAtiva(t){
+  if(!fabricaAtiva)return true;
+  if(fabricaAtiva==='__sem__')return !limparNomeFabrica(t.fabrica);
+  return chaveFabrica(t.fabrica)===chaveFabrica(fabricaAtiva);
+}
+function renderFabricaBar(){
+  var sel=$('fabAtiva'),mapa=fabricasDosTestes(),nomes={};
+  fabricas.forEach(function(f){nomes[chaveFabrica(f)]=f;});
+  Object.keys(mapa).forEach(function(k){if(!nomes[k])nomes[k]=mapa[k];});
+  var chaves=Object.keys(nomes).sort(function(a,b){return nomes[a].localeCompare(nomes[b],'pt-BR');});
+  var html='';
+  if(!chaves.length&&!temTesteSemFabrica())html+='<option value="">Nenhuma fábrica cadastrada</option>';
+  chaves.forEach(function(k){html+='<option value="'+esc(nomes[k])+'">'+esc(nomes[k])+'</option>';});
+  if(temTesteSemFabrica())html+='<option value="__sem__">Sem fábrica</option>';
+  html+='<option value="__nova__">+ Cadastrar fábrica nova…</option>';
+  sel.innerHTML=html;
+  sel.value=fabricaAtiva;
+  if(sel.value!==fabricaAtiva)sel.selectedIndex=0;
+  atualizarFabricaUI();
+}
+var delFabTimer=null;
+function desarmarExcluirFabrica(){
+  clearTimeout(delFabTimer);
+  var btn=$('btnDelFabricaTop');
+  btn.classList.remove('armed');btn.textContent='Excluir';
+}
+function atualizarFabricaUI(){
+  var sel=$('fabAtiva'),del=$('btnDelFabricaTop'),hint=$('fabHint');
+  var cadastrando=sel.value==='__nova__';
+  $('fabNovaRow').style.display=cadastrando?'':'none';
+  var cadastrada=fabricaAtiva&&fabricaAtiva!=='__sem__'&&fabricas.indexOf(fabricaAtiva)>=0;
+  del.style.display=(cadastrada&&!cadastrando)?'':'none';
+  var disp=$('fFabricaDisplay');
+  disp.value=nomeFabricaAtiva();
+  disp.placeholder=(fabricas.length||Object.keys(fabricasDosTestes()).length)?'Selecione a fábrica no topo ↑':'Cadastre a fábrica no topo ↑';
+  if(cadastrando){
+    hint.textContent='Digite o nome e toque em Cadastrar — ela já entra como fábrica ativa.';
+    hint.style.display='';
+  }else if(del.classList.contains('armed')){
+    hint.textContent='Excluir "'+fabricaAtiva+'" do cadastro? Nenhum teste é apagado'+
+      (testes.some(testeNaFabricaAtiva)?' — ela continua no seletor enquanto houver testes dela.':'.');
+    hint.style.display='';
+  }else if(!fabricas.length&&!Object.keys(fabricasDosTestes()).length){
+    hint.textContent='Cadastre a primeira fábrica para separar os testes e o histórico por fábrica.';
+    hint.style.display='';
+  }else hint.style.display='none';
+}
+function definirFabricaAtiva(valor,avisar){
+  fabricaAtiva=valor||'';
+  desarmarExcluirFabrica();
+  persistirFabricas().catch(function(){});
+  renderFabricaBar();atualizarContagem();renderHistorico();
+  if(avisar&&fabricaAtiva)toast('Fábrica ativa: '+nomeFabricaAtiva()+'.');
+}
+$('fabAtiva').addEventListener('change',function(){
+  var v=$('fabAtiva').value;
+  desarmarExcluirFabrica();
+  if(v==='__nova__'){atualizarFabricaUI();$('fabNovaNome').focus();return;}
+  definirFabricaAtiva(v,true);
+});
+function cadastrarFabricaNova(){
+  var inp=$('fabNovaNome'),nome=limparNomeFabrica(inp.value);
+  if(!nome){inp.classList.add('field-err');toast('Digite o nome da fábrica nova.');inp.focus();return;}
+  inp.classList.remove('field-err');
+  var jaExistia=fabricas.indexOf(fabricaCanonica(nome))>=0;
+  var canonica=registrarFabrica(nome,true);
+  inp.value='';
+  atualizarContagem();renderHistorico();
+  toast(jaExistia?('Essa fábrica já estava cadastrada: '+canonica+'.'):('Fábrica cadastrada e ativa: '+canonica+'.'));
+}
+$('btnAddFabricaTop').addEventListener('click',cadastrarFabricaNova);
+$('fabNovaNome').addEventListener('keydown',function(ev){
+  if(ev.key==='Enter'){ev.preventDefault();cadastrarFabricaNova();}
+});
+$('btnCancelFabricaTop').addEventListener('click',function(){
+  $('fabNovaNome').value='';$('fabNovaNome').classList.remove('field-err');
+  renderFabricaBar();
+});
+$('btnDelFabricaTop').addEventListener('click',function(){
+  var btn=$('btnDelFabricaTop'),nome=fabricaAtiva;
+  if(!nome||nome==='__sem__')return;
+  if(!btn.classList.contains('armed')){
+    btn.classList.add('armed');btn.textContent='Confirmar?';
+    atualizarFabricaUI();
+    delFabTimer=setTimeout(function(){desarmarExcluirFabrica();atualizarFabricaUI();},5000);
+    return;
+  }
+  desarmarExcluirFabrica();
+  var chave=chaveFabrica(nome);
+  var temTestes=testes.some(function(t){return chaveFabrica(t.fabrica)===chave;});
+  fabricas=fabricas.filter(function(f){return chaveFabrica(f)!==chave;});
+  if(fabricasRemovidas.indexOf(chave)<0)fabricasRemovidas.push(chave);
+  if(!temTestes){
+    var mapa=fabricasDosTestes(),restantes=fabricas.slice();
+    Object.keys(mapa).forEach(function(k){if(restantes.indexOf(mapa[k])<0)restantes.push(mapa[k]);});
+    restantes.sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+    fabricaAtiva=restantes.length?restantes[0]:(temTesteSemFabrica()?'__sem__':'');
+  }
+  persistirFabricas().catch(function(){});
+  renderFabricaBar();atualizarContagem();renderHistorico();
+  scheduleCloudSync();
+  toast('Fábrica "'+nome+'" excluída do cadastro. Nenhum teste foi apagado.'+
+    (temTestes?' Ela continua no seletor enquanto houver testes dela.':''));
+});
+
+/* Cor do teste: campo novo, ou recuperada de teste da v1.0
+   (faixa anotada no aparelho; sem ela, status antigo pelas faixas da época). */
+function corDoTeste(t){
+  if(t.cor&&CORES[t.cor])return t.cor;
+  var f=String(t.faixaAparelho||'').toLowerCase();
+  if(f.indexOf('verde')===0)return 'verde';
+  if(f.indexOf('amarel')===0)return 'amarelo';
+  if(f.indexOf('vermelh')===0)return 'vermelho';
+  var v=Number(t.valor), fx=t.faixas||{};
+  var okMax=(fx.okMax==null?199:fx.okMax), warnMax=(fx.warnMax==null?399:fx.warnMax), negMin=(fx.negMin==null?-50:fx.negMin);
+  if(isNaN(v))return '';
+  if(v<negMin||v>warnMax)return 'vermelho';
+  if(v>okMax)return 'amarelo';
+  return 'verde';
+}
+/* Fotos do teste: desde a v1.2 são dois campos; teste antigo (v1.0/v1.1)
+   tinha só "foto", que é a foto de evidência do teste. */
+function fotoEquipDoTeste(t){return fotoSegura(t.fotoEquipamento);}
+function fotoEvidDoTeste(t){return fotoSegura(t.fotoEvidencia||t.foto);}
+function obsDoTeste(t){
+  var partes=[];
+  if(t.analise)partes.push(t.analise);
+  if(t.observacao&&t.observacao!==t.analise)partes.push(t.observacao);
+  return partes.join('\n\n');
+}
+
+/* ---------- IndexedDB (mesmo banco da v1.0) ---------- */
+var db=null;
+function abrirDB(){
+  return new Promise(function(resolve,reject){
+    if(!window.indexedDB){reject(new Error('IndexedDB indisponível'));return;}
+    var req=indexedDB.open('oilscan',1);
+    req.onupgradeneeded=function(){
+      var d=req.result;
+      if(!d.objectStoreNames.contains('testes'))d.createObjectStore('testes',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('config'))d.createObjectStore('config',{keyPath:'chave'});
+    };
+    req.onsuccess=function(){db=req.result;resolve(db);};
+    req.onerror=function(){reject(req.error);};
+  });
+}
+function tx(store,mode,fn){
+  return new Promise(function(resolve,reject){
+    if(!db){reject(new Error('Banco local não abriu'));return;}
+    var t=db.transaction(store,mode),out,r=fn(t.objectStore(store));
+    if(r)r.onsuccess=function(){out=r.result;};
+    t.oncomplete=function(){resolve(out);};
+    t.onerror=function(){reject(t.error);};
+    t.onabort=function(){reject(t.error||new Error('Gravação abortada'));};
+  });
+}
+function salvarDB(t){return tx('testes','readwrite',function(s){return s.put(t);});}
+function excluirDB(id){return tx('testes','readwrite',function(s){return s.delete(id);});}
+
+/* ---------- Abas ---------- */
+var tabBtns=document.querySelectorAll('nav.tabs button');
+function mostrarAba(nome){
+  tabBtns.forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===nome);});
+  ['novo','historico'].forEach(function(n){$('pane-'+n).classList.toggle('on',n===nome);});
+  if(nome==='historico')renderHistorico();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+tabBtns.forEach(function(b){b.addEventListener('click',function(){mostrarAba(b.getAttribute('data-tab'));});});
+
+/* ---------- Escala verde/amarelo/vermelho ---------- */
+var escalaBtns=document.querySelectorAll('#escala button');
+function selecionarCor(cor){
+  corSelecionada=cor||'';
+  escalaBtns.forEach(function(b){
+    var on=b.getAttribute('data-cor')===corSelecionada;
+    b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false');
+  });
+  if(corSelecionada)$('escala').classList.remove('err');
+}
+escalaBtns.forEach(function(b){b.addEventListener('click',function(){selecionarCor(b.getAttribute('data-cor'));});});
+
+/* ---------- Fotos: reduzir p/ máx. 1600px, JPEG 0.82 ---------- */
+var FOTO_UI={
+  equipamento:{img:'equipPhotoImg',ph:'equipPhotoPh',rm:'equipPhotoRemove',btn:'btnFotoEquip',rotulo:'Foto do equipamento anexada.'},
+  evidencia:{img:'photoImg',ph:'photoPh',rm:'photoRemove',btn:'btnFoto',rotulo:'Foto de evidência anexada.'}
+};
+function mostrarFoto(tipo){
+  var ui=FOTO_UI[tipo],img=$(ui.img),ph=$(ui.ph),rm=$(ui.rm);
+  if(fotos[tipo]){img.src=fotos[tipo];img.style.display='block';ph.style.display='none';rm.style.display='';}
+  else{img.removeAttribute('src');img.style.display='none';ph.style.display='';rm.style.display='none';}
+}
+function mostrarFotos(){mostrarFoto('equipamento');mostrarFoto('evidencia');}
+function escolherArquivo(accept,cb){
+  var i=document.createElement('input');i.type='file';i.accept=accept;i.style.display='none';
+  document.body.appendChild(i);
+  i.addEventListener('change',function(){var f=i.files&&i.files[0];i.remove();if(f)cb(f);});
+  i.click();
+}
+Object.keys(FOTO_UI).forEach(function(tipo){
+  $(FOTO_UI[tipo].btn).addEventListener('click',function(){escolherArquivo('image/*',function(file){
+    var url=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){
+      URL.revokeObjectURL(url);
+      var w=img.naturalWidth,h=img.naturalHeight;
+      if(!w||!h){toast('Não consegui ler essa foto.');return;}
+      var escala=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');
+      c.width=Math.round(w*escala);c.height=Math.round(h*escala);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      fotos[tipo]=c.toDataURL('image/jpeg',0.82);mostrarFoto(tipo);toast(FOTO_UI[tipo].rotulo);
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);toast('Não consegui ler essa foto.');};
+    img.src=url;
+  });});
+  $(FOTO_UI[tipo].rm).addEventListener('click',function(){fotos[tipo]='';mostrarFoto(tipo);});
+});
+
+/* ---------- Formulário ---------- */
+var CAMPOS=['fArea','fEquip','fTag','fOrdemPlano','fSetor','fData','fInspetor','fOleo','fValor','fOS','fObs'];
+function limparFormulario(manterContexto){
+  var keep={};
+  if(manterContexto)['fArea','fSetor','fInspetor'].forEach(function(id){keep[id]=$(id).value;});
+  CAMPOS.forEach(function(id){$(id).value='';$(id).classList.remove('field-err');});
+  Object.keys(keep).forEach(function(id){$(id).value=keep[id];});
+  $('fData').value=hojeISO();
+  fotos={equipamento:'',evidencia:''};mostrarFotos();selecionarCor('');
+  editandoId=null;$('editHint').style.display='none';
+  $('formWarn').classList.remove('on');
+  renderFabricaBar();
+}
+function valorDoCampo(){
+  var raw=$('fValor').value.trim();
+  if(raw==='')return null;
+  var v=Number(raw);return isNaN(v)?null:v;
+}
+function salvar(gerarPdf){
+  var cadastrandoFabrica=$('fabAtiva').value==='__nova__';
+  var fabricaNome=(fabricaAtiva&&fabricaAtiva!=='__sem__')?fabricaAtiva:'';
+  var d={
+    fabrica:fabricaNome,area:$('fArea').value.trim(),
+    equipamento:$('fEquip').value.trim(),tag:$('fTag').value.trim(),
+    ordemPlano:$('fOrdemPlano').value.trim(),setor:$('fSetor').value.trim(),data:$('fData').value||hojeISO(),
+    inspetor:$('fInspetor').value.trim(),oleo:$('fOleo').value.trim(),
+    valor:valorDoCampo(),cor:corSelecionada,
+    osSap:$('fOS').value.trim(),observacao:$('fObs').value.trim(),
+    fotoEquipamento:fotos.equipamento,fotoEvidencia:fotos.evidencia,foto:fotos.evidencia
+  };
+  var erros=[];
+  ['fEquip','fTag','fValor'].forEach(function(id){$(id).classList.remove('field-err');});
+  if(!d.equipamento&&!d.tag){erros.push('Informe o <b>equipamento</b> ou a <b>TAG / SAP Number</b>.');$('fEquip').classList.add('field-err');$('fTag').classList.add('field-err');}
+  if(d.valor==null||Math.round(d.valor)!==d.valor){erros.push('Informe o <b>valor lido</b> no aparelho (número inteiro, pode ser negativo).');$('fValor').classList.add('field-err');}
+  if(!d.cor){erros.push('Selecione a <b>escala</b>: verde, amarelo ou vermelho.');$('escala').classList.add('err');}
+  if(cadastrandoFabrica){erros.push('Termine de <b>cadastrar a fábrica nova</b> no topo ou selecione uma já cadastrada.');$('fabNovaNome').classList.add('field-err');}
+  var warn=$('formWarn');
+  if(erros.length){
+    warn.innerHTML='Falta conferir:<ul>'+erros.map(function(e){return '<li>'+e+'</li>';}).join('')+'</ul>';
+    warn.classList.add('on');warn.scrollIntoView({behavior:'smooth',block:'center'});return;
+  }
+  warn.classList.remove('on');
+  var agoraMs=Date.now(),registro;
+  if(editandoId){
+    var atual=testes.filter(function(t){return t.id===editandoId;})[0]||{};
+    agoraMs=Math.max(agoraMs,(Date.parse(atual.atualizadoEm||'')||0)+1);
+    registro=Object.assign({},atual,d,{id:editandoId,atualizadoEm:new Date(agoraMs).toISOString(),analise:''});
+  }else{
+    registro=Object.assign({},d,{id:uid(),criadoEm:new Date(agoraMs).toISOString(),atualizadoEm:new Date(agoraMs).toISOString()});
+  }
+  /* editar um teste que tinha sido excluído em outro aparelho desfaz a lápide */
+  if(lapideDe(registro.id)){
+    excluidos=excluidos.filter(function(x){return x.id!==registro.id;});
+    persistirExcluidos().catch(function(){});
+  }
+  salvarDB(registro).then(function(){
+    var i=testes.findIndex(function(t){return t.id===registro.id;});
+    if(i>=0)testes[i]=registro;else testes.push(registro);
+    if(registro.fabrica)registrarFabrica(registro.fabrica,true);
+    atualizarContagem();renderHistorico();
+    var resumo='<b>'+esc(registro.equipamento||registro.tag)+'</b> · '+fmtVal(registro.valor)+' · escala '+CORES[registro.cor].toLowerCase();
+    if(cloud.db&&navigator.onLine){
+      cloud.pendingSaveId=registro.id;
+      cloud.pendingSaveHtml='Teste salvo e <b>sincronizado na nuvem</b>: '+resumo+'.';
+      $('savedMsg').innerHTML='Teste salvo neste aparelho · <b>enviando para a nuvem…</b> '+resumo+'.';
+      toast('Teste salvo — sincronizando com a nuvem.');
+    }else if(cloud.db){
+      $('savedMsg').innerHTML='Teste salvo neste aparelho · <b>pendente</b>: sobe para a nuvem sozinho quando a internet voltar. '+resumo+'.';
+      toast('Sem internet: teste salvo neste aparelho, pendente de nuvem.');
+    }else{
+      $('savedMsg').innerHTML='Teste salvo neste aparelho: '+resumo+'.';
+      toast('Teste salvo neste aparelho.');
+    }
+    $('savedBanner').classList.add('on');
+    scheduleCloudSync();
+    var idSalvo=registro.id;
+    limparFormulario(true);
+    if(gerarPdf)abrirRelatorio(idSalvo,true);
+    else $('savedBanner').scrollIntoView({behavior:'smooth',block:'center'});
+  }).catch(function(err){
+    warn.innerHTML='Não consegui salvar neste aparelho ('+esc(err&&err.message||err)+'). Confira o espaço livre e tente de novo — <b>nada foi apagado</b>.';
+    warn.classList.add('on');
+  });
+}
+$('btnSave').addEventListener('click',function(){salvar(false);});
+$('btnSavePdf').addEventListener('click',function(){salvar(true);});
+$('btnClear').addEventListener('click',function(){limparFormulario(false);$('savedBanner').classList.remove('on');toast('Formulário limpo.');});
+$('savedGoHist').addEventListener('click',function(){mostrarAba('historico');});
+
+/* ---------- Histórico ---------- */
+function atualizarContagem(){
+  var n=fabricaAtiva?testes.filter(testeNaFabricaAtiva).length:testes.length;
+  $('tabCount').textContent=n;
+  $('tabCount').title=fabricaAtiva?('Testes em '+nomeFabricaAtiva()):'Testes salvos';
+}
+function ordenados(){
+  return testes.slice().sort(function(a,b){
+    var da=(a.data||'')+' '+(a.criadoEm||''),db2=(b.data||'')+' '+(b.criadoEm||'');
+    return da<db2?1:(da>db2?-1:0);
+  });
+}
+function renderHistorico(){
+  var buscaBruta=$('hBusca').value.trim();
+  var termos=chaveFabrica(buscaBruta).split(/\s+/).filter(Boolean);
+  var naFabrica=testes.filter(testeNaFabricaAtiva);
+  var lista=ordenados().filter(function(t){
+    if(!testeNaFabricaAtiva(t))return false;
+    if(!termos.length)return true;
+    var alvo=chaveFabrica([t.ordemPlano,t.osSap,t.equipamento,t.tag,t.area,t.oleo,t.inspetor,t.fabrica,t.setor].join(' '));
+    return termos.every(function(termo){return alvo.indexOf(termo)>=0;});
+  });
+  $('hTitulo').textContent='Histórico de testes'+(fabricaAtiva?' — '+nomeFabricaAtiva():'');
+  $('hBuscaLabel').textContent=fabricaAtiva?('Buscar em '+nomeFabricaAtiva()):'Buscar no histórico';
+  $('btnLimparBusca').style.display=buscaBruta?'':'none';
+  $('hCount').textContent=testes.length===0?'':lista.length+' de '+naFabrica.length+
+    (naFabrica.length===1?' teste':' testes')+(fabricaAtiva?' em '+nomeFabricaAtiva():' neste aparelho')+
+    (buscaBruta?' · busca: “'+buscaBruta+'”':'');
+  var box=$('hList');
+  if(!lista.length){
+    var titulo,sub;
+    if(!testes.length){titulo='Nenhum teste salvo ainda';sub='Registre o primeiro teste na aba “Novo teste”.';}
+    else if(buscaBruta){titulo='Nenhum relatório encontrado';sub='Nada bate com essa busca'+(fabricaAtiva?' em '+nomeFabricaAtiva():'')+' — limpe a busca ou troque a fábrica no topo.';}
+    else{titulo='Nenhum teste nesta fábrica ainda';sub='Os testes de '+nomeFabricaAtiva()+' aparecem aqui. Para ver outra fábrica, troque na barra do topo.';}
+    box.innerHTML='<div class="card"><div class="emptybox"><div class="big">'+esc(titulo)+'</div>'+esc(sub)+
+      (buscaBruta?'<div style="margin-top:14px"><button type="button" class="btn small" id="btnLimparBuscaEmpty">Limpar busca</button></div>':'')+
+      '</div></div>';
+    return;
+  }
+  box.innerHTML=lista.map(function(t){
+    var cor=corDoTeste(t),meta=[];
+    if(t.fabrica)meta.push('Fábrica <b>'+esc(t.fabrica)+'</b>');
+    if(t.tag)meta.push('TAG <b>'+esc(t.tag)+'</b>');
+    if(t.ordemPlano)meta.push('Ordem do plano <b>'+esc(t.ordemPlano)+'</b>');
+    if(t.area)meta.push(esc(t.area));
+    meta.push(fmtData(t.data));
+    if(t.oleo)meta.push('Óleo: <b>'+esc(t.oleo)+'</b>');
+    if(t.inspetor)meta.push('Inspetor: '+esc(t.inspetor));
+    if(t.osSap)meta.push('OS SAP <b>'+esc(t.osSap)+'</b>');
+    var obs=obsDoTeste(t);
+    return '<article class="test '+cor+'">'+
+      '<h3><span class="val '+cor+'">'+fmtVal(t.valor)+'</span> '+esc(t.equipamento||t.tag||'Equipamento')+
+      (cor?' <span class="chip '+cor+'"><span class="dot"></span>'+CORES[cor]+'</span>':'')+'</h3>'+
+      '<div class="meta">'+meta.join(' · ')+'</div>'+
+      (obs?'<div class="meta" style="margin-top:5px;color:#cbd5e1">'+esc(obs)+'</div>':'')+
+      '<div class="acts">'+
+        '<button type="button" class="btn small emerald" data-act="pdf" data-id="'+esc(t.id)+'">PDF</button>'+
+        '<button type="button" class="btn small" data-act="editar" data-id="'+esc(t.id)+'">Editar</button>'+
+        '<button type="button" class="btn small danger" data-act="excluir" data-id="'+esc(t.id)+'">Excluir</button>'+
+      '</div></article>';
+  }).join('');
+}
+$('hBusca').addEventListener('input',renderHistorico);
+$('btnLimparBusca').addEventListener('click',function(){
+  $('hBusca').value='';renderHistorico();$('hBusca').focus();
+});
+$('hList').addEventListener('click',function(ev){
+  if(ev.target.id==='btnLimparBuscaEmpty'){$('hBusca').value='';renderHistorico();return;}
+  var btn=ev.target.closest('button[data-act]');
+  if(!btn)return;
+  var id=btn.getAttribute('data-id'),act=btn.getAttribute('data-act');
+  var t=testes.filter(function(x){return x.id===id;})[0];
+  if(!t)return;
+  if(act==='pdf')abrirRelatorio(id,false);
+  else if(act==='editar')editarTeste(t);
+  else if(act==='excluir'){
+    if(btn.classList.contains('armed')){
+      excluirDB(id).then(function(){
+        testes=testes.filter(function(x){return x.id!==id;});
+        registrarLapide(id,new Date().toISOString());
+        if(editandoId===id)limparFormulario(false);
+        if(relatorioId===id)fecharRelatorio();
+        atualizarContagem();renderHistorico();scheduleCloudSync();
+        toast(cloud.db?'Teste excluído — a exclusão sincroniza para a equipe.':'Teste excluído.');
+      }).catch(function(err){toast('Não consegui excluir: '+(err&&err.message||err));});
+    }else{
+      btn.classList.add('armed');btn.textContent='Confirmar exclusão?';
+      setTimeout(function(){btn.classList.remove('armed');btn.textContent='Excluir';},4000);
+    }
+  }
+});
+function editarTeste(t){
+  limparFormulario(false);
+  editandoId=t.id;
+  fabricaAtiva=t.fabrica?fabricaCanonica(t.fabrica):((fabricas.length||Object.keys(fabricasDosTestes()).length)?'__sem__':'');
+  persistirFabricas().catch(function(){});
+  renderFabricaBar();atualizarContagem();renderHistorico();
+  $('fArea').value=t.area||'';
+  $('fEquip').value=t.equipamento||'';$('fTag').value=t.tag||'';
+  $('fOrdemPlano').value=t.ordemPlano||'';$('fOS').value=t.osSap||'';
+  $('fSetor').value=t.setor||'';$('fData').value=t.data||hojeISO();
+  $('fInspetor').value=t.inspetor||'';$('fOleo').value=t.oleo||'';
+  $('fValor').value=(t.valor==null?'':t.valor);
+  selecionarCor(corDoTeste(t));
+  $('fObs').value=obsDoTeste(t);
+  fotos={equipamento:fotoEquipDoTeste(t),evidencia:fotoEvidDoTeste(t)};mostrarFotos();
+  var hint=$('editHint');
+  hint.style.display='';
+  hint.innerHTML='Editando o teste de <b>'+esc(t.equipamento||t.tag)+'</b> ('+fmtData(t.data)+'). Salvar atualiza este mesmo registro — não duplica. Use “Limpar” para cancelar.';
+  mostrarAba('novo');
+}
+
+/* ---------- Backup JSON (união, nunca apaga) ---------- */
+$('btnExport').addEventListener('click',function(){
+  var payload={app:'OILScan',versao:'1.7',exportadoEm:new Date().toISOString(),fabricas:fabricas.slice(),fabricaAtiva:fabricaAtiva,excluidos:excluidos.slice(),testes:ordenados()};
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+  a.download='oilscan-backup-'+hojeISO()+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  toast('Backup exportado com '+testes.length+(testes.length===1?' teste.':' testes.'));
+});
+$('btnImport').addEventListener('click',function(){escolherArquivo('.json,application/json',function(file){
+  var reader=new FileReader();
+  reader.onload=function(){
+    var dados;
+    try{dados=JSON.parse(String(reader.result));}
+    catch(e){toast('Esse arquivo não é um backup JSON válido.');return;}
+    var incoming=Array.isArray(dados)?dados:(dados&&dados.testes);
+    if(!Array.isArray(incoming)){toast('Backup sem lista de testes — nada importado.');return;}
+    var novos=0,atualizados=0,mantidos=0,promessas=[],novasFabricas=0;
+    function unirFabrica(nome){
+      nome=limparNomeFabrica(nome);
+      if(!nome)return;
+      if(fabricas.indexOf(fabricaCanonica(nome))<0)novasFabricas++;
+      registrarFabrica(nome);
+    }
+    if(Array.isArray(dados.fabricas))dados.fabricas.forEach(function(f){if(typeof f==='string')unirFabrica(f);});
+    if(Array.isArray(dados.excluidos))dados.excluidos.forEach(function(d){
+      if(d&&typeof d.id==='string'&&typeof d.at==='string')registrarLapide(d.id,d.at);
+    });
+    incoming.forEach(function(inc){
+      if(!inc||typeof inc.id!=='string'||!inc.id||inc.valor==null||isNaN(Number(inc.valor)))return;
+      ['fabrica','area','equipamento','tag','ordemPlano','osSap','setor','inspetor','oleo','observacao','analise','faixaAparelho','criadoEm','atualizadoEm'].forEach(function(k){inc[k]=(typeof inc[k]==='string')?inc[k]:'';});
+      inc.data=/^\d{4}-\d{2}-\d{2}$/.test(String(inc.data||'').slice(0,10))?String(inc.data).slice(0,10):'';
+      inc.valor=Math.round(Number(inc.valor));
+      if(!CORES[inc.cor])delete inc.cor;
+      if(!inc.faixas||typeof inc.faixas!=='object')delete inc.faixas;
+      inc.fotoEquipamento=fotoSegura(inc.fotoEquipamento);
+      inc.fotoEvidencia=fotoSegura(inc.fotoEvidencia||inc.foto);
+      inc.foto=inc.fotoEvidencia;
+      var lap=lapideDe(inc.id);
+      if(lap&&lap.at>=String(inc.atualizadoEm||'')){mantidos++;return;} /* excluído depois: não ressuscita */
+      var atual=testes.filter(function(t){return t.id===inc.id;})[0];
+      if(!atual){promessas.push(salvarDB(inc));testes.push(inc);novos++;}
+      else if(String(inc.atualizadoEm||'')>String(atual.atualizadoEm||'')){
+        promessas.push(salvarDB(inc));testes[testes.indexOf(atual)]=inc;atualizados++;
+      }else mantidos++;
+      unirFabrica(inc.fabrica);
+    });
+    Promise.all(promessas).then(function(){
+      if(!fabricaAtiva&&fabricas.length){fabricaAtiva=fabricas[0];persistirFabricas().catch(function(){});}
+      renderFabricaBar();atualizarContagem();renderHistorico();
+      $('importMsg').innerHTML='Backup importado sem apagar nada: <b>'+novos+' novo(s)</b>, <b>'+atualizados+' atualizado(s)</b>, '+mantidos+' já estavam iguais ou mais recentes aqui.'+(novasFabricas?' <b>'+novasFabricas+' fábrica(s)</b> entraram na lista.':'')+(cloud.db?' O que entrou <b>sobe para a nuvem</b>.':'');
+      $('importBanner').classList.add('on');toast('Backup importado.');
+      scheduleCloudSync();
+    }).catch(function(err){toast('Falha ao importar: '+(err&&err.message||err));});
+  };
+  reader.readAsText(file);
+});});
+
+/* ---------- Relatório sucinto, um por equipamento ---------- */
+function linha(k,v){return v?'<tr><td class="k">'+esc(k)+'</td><td>'+esc(v)+'</td></tr>':'';}
+function abrirRelatorio(id,imprimir){
+  var t=testes.filter(function(x){return x.id===id;})[0];
+  if(!t){toast('Teste não encontrado.');return;}
+  relatorioId=id;
+  var cor=corDoTeste(t),obs=obsDoTeste(t);
+  var fEquip=fotoEquipDoTeste(t),fEvid=fotoEvidDoTeste(t);
+  var fotosHtml='';
+  if(fEquip||fEvid){
+    fotosHtml='<div class="sh-photos'+((fEquip&&fEvid)?'':' solo')+'">'+
+      (fEquip?'<figure><figcaption>Foto do equipamento</figcaption><img class="sh-photo" alt="Foto do equipamento" src="'+esc(fEquip)+'"></figure>':'')+
+      (fEvid?'<figure><figcaption>Foto de evidência do teste</figcaption><img class="sh-photo" alt="Foto de evidência do teste" src="'+esc(fEvid)+'"></figure>':'')+
+      '</div>';
+  }
+  $('sheet').innerHTML=
+    '<div class="sh-head"><div><div class="t">Relatório de Teste de Óleo — SKF OilCheck</div>'+
+    '<div class="s">'+esc(t.equipamento||t.tag||'Equipamento')+(t.tag&&t.equipamento?' · TAG '+esc(t.tag):'')+' · '+fmtData(t.data)+'</div>'+
+    (t.ordemPlano?'<div class="s">Ordem do plano preditivo: <b>'+esc(t.ordemPlano)+'</b></div>':'')+'</div>'+
+    '<div class="em">Mondelēz<br>CBM Preditiva</div></div>'+
+    '<div class="sh-body">'+
+      '<div class="sh-sec">Equipamento</div><table class="sh">'+
+        linha('Equipamento',t.equipamento)+linha('TAG / SAP Number',t.tag)+
+        linha('Fábrica',t.fabrica)+linha('Área / Linha',t.area)+linha('Setor',t.setor)+
+        linha('Óleo do equipamento',t.oleo)+
+        linha('Data do teste',fmtData(t.data))+linha('Inspetor',t.inspetor)+
+      '</table>'+
+      '<div class="sh-sec">Resultado</div>'+
+      '<div class="sh-result"><div class="v '+cor+'">'+fmtVal(t.valor)+'</div>'+
+        (cor?'<span class="sh-cor '+cor+'"><span class="dot"></span>Escala '+CORES[cor].toLowerCase()+'</span>':'')+
+      '</div>'+
+      (t.osSap?'<div class="sh-os">OS aberta no SAP: <b>'+esc(t.osSap)+'</b></div>':'')+
+      (obs?'<div class="sh-sec">Observação</div><div class="sh-text">'+esc(obs)+'</div>':'')+
+      fotosHtml+
+    '</div>'+
+    '<div class="sh-foot">OILScan v1.7 · CBM Preditiva — teste de óleo SKF OilCheck.</div>';
+  var card=$('reportCard');
+  card.classList.add('on');
+  card.scrollIntoView({behavior:'smooth',block:'start'});
+  if(imprimir)setTimeout(function(){try{window.print();}catch(e){}},450);
+}
+function fecharRelatorio(){relatorioId=null;$('reportCard').classList.remove('on');}
+$('btnCloseReport').addEventListener('click',fecharRelatorio);
+$('btnPrint').addEventListener('click',function(){try{window.print();}catch(e){toast('Use o menu do navegador para imprimir / salvar em PDF.');}});
+
+/* ---------- Nuvem Firebase (v1.7) ----------
+   Mesmo projeto/conta do InspectCBM e do AIRScan, coleções próprias para
+   não misturar os dados: oilscan_testes (um documento por teste, com as
+   duas fotos) e oilscan_config/fabricas (lista de fábricas + removidas).
+   Sem login, igual aos outros apps.
+   Regras de segurança dos dados (lições do InspectCBM/AIRScan):
+   - o aparelho sempre abre com a cópia local e funciona offline;
+   - nada é gravado na nuvem antes de ler a nuvem (primeiro snapshot);
+   - salvar/editar grava só o documento daquele teste; excluir só por
+     ação explícita com confirmação, virando lápide (deleted + data)
+     para o teste apagado num aparelho não ressuscitar vindo de outro;
+   - a mescla é por união: vence o registro com atualizadoEm mais novo
+     e campo vazio nunca apaga campo preenchido, em nenhum caminho;
+   - teste local antigo (v1.0–v1.6) sobe na primeira abertura com
+     conexão, pelo mesmo id — sem duplicar e sem apagar nada;
+   - fábrica excluída sai do cadastro e sincroniza, sem apagar teste;
+   - se as duas fotos estourarem o limite de 1 MiB do documento, elas
+     são reduzidas progressivamente só nesse teste, com aviso na tela —
+     o teste nunca se perde em silêncio. */
+var FIREBASE_CONFIG={
+  apiKey:"AIzaSyBW0tD55afqHalda-wDh1olxH0twndIWY",
+  authDomain:"inspectcbm-db.firebaseapp.com",
+  projectId:"inspectcbm-db",
+  storageBucket:"inspectcbm-db.firebasestorage.app",
+  messagingSenderId:"675916276155",
+  appId:"1:675916276155:web:130ff1bcaa47bc21d5249e",
+  measurementId:"G-0162QJ1JQ"
+};
+var cloud={db:null,testesReady:false,configReady:false,timer:null,writing:0,
+  syncedHash:{},remoteTime:{},lastConfigHash:'',remoteFabCount:0,
+  errorToastShown:false,pendingSaveId:null,pendingSaveHtml:''};
+function cloudStatus(stateName,shortText,fullText){
+  var el=$('cloudStatus');if(!el)return;
+  el.textContent=shortText;el.title=fullText||shortText;
+  el.setAttribute('data-state',stateName);
+}
+function stableStringify(v){
+  if(v==null||typeof v!=='object')return JSON.stringify(v);
+  if(Array.isArray(v))return '['+v.map(stableStringify).join(',')+']';
+  return '{'+Object.keys(v).sort().map(function(k){
+    return JSON.stringify(k)+':'+stableStringify(v[k]);}).join(',')+'}';
+}
+function testeTime(t){
+  if(!t)return 0;
+  var ms=Date.parse(t.atualizadoEm||t.criadoEm||'');
+  return isNaN(ms)?0:ms;
+}
+var TESTE_FIELDS=['id','fabrica','area','equipamento','tag','ordemPlano','setor','data',
+  'inspetor','oleo','valor','cor','osSap','observacao','analise','faixaAparelho',
+  'criadoEm','atualizadoEm','fotoEquipamento','fotoEvidencia'];
+function cleanTeste(t){
+  /* forma canônica: todo campo presente (vazio = ''), para a impressão
+     digital ser igual em qualquer aparelho — senão '' num e ausente no
+     outro fariam os aparelhos se reenviarem o mesmo teste sem parar */
+  var out={};
+  TESTE_FIELDS.forEach(function(k){out[k]=(t[k]===undefined||t[k]===null)?'':t[k];});
+  out.valor=(t.valor===undefined||t.valor===null||isNaN(Number(t.valor)))?null:Number(t.valor);
+  if(t.faixas&&typeof t.faixas==='object')out.faixas=t.faixas;
+  out.fotoEquipamento=fotoSegura(t.fotoEquipamento);
+  out.fotoEvidencia=fotoSegura(t.fotoEvidencia||t.foto);
+  return out;
+}
+/* impressão digital leve: campos sem foto + tamanho e pontas das fotos */
+function hashTeste(doc){
+  var copy=Object.assign({},doc),fe=copy.fotoEquipamento||'',fv=copy.fotoEvidencia||'';
+  delete copy.fotoEquipamento;delete copy.fotoEvidencia;
+  return stableStringify(copy)+'|'+fe.length+':'+fe.slice(0,48)+fe.slice(-48)+
+         '|'+fv.length+':'+fv.slice(0,48)+fv.slice(-48);
+}
+function configPayload(){
+  return {lista:fabricas.slice().sort(function(a,b){return a.localeCompare(b,'pt-BR');}),
+          removidas:fabricasRemovidas.slice().sort(),app:'oilscan',version:'1.7'};
+}
+function configHashOf(payload){
+  return stableStringify({lista:payload.lista||[],removidas:payload.removidas||[]});
+}
+function docBytes(doc){
+  var json=JSON.stringify(doc);
+  try{return new Blob([json]).size;}catch(e){return json.length;}
+}
+function reduzirFoto(dataUrl,maxDim,qualidade){
+  return new Promise(function(resolve){
+    if(!dataUrl){resolve('');return;}
+    var img=new Image();
+    img.onload=function(){
+      var w=img.naturalWidth,h=img.naturalHeight;
+      if(!w||!h){resolve(dataUrl);return;}
+      var escala=Math.min(1,maxDim/Math.max(w,h)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(w*escala));c.height=Math.max(1,Math.round(h*escala));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg',qualidade));
+    };
+    img.onerror=function(){resolve(dataUrl);};
+    img.src=dataUrl;
+  });
+}
+/* limite do Firestore: 1 MiB por documento — mira 950 KB com folga */
+function prepararDoc(t){
+  var doc=cleanTeste(t);
+  if(docBytes(doc)<=950000)return Promise.resolve({doc:doc,reduziu:false});
+  var passos=[[1280,.75],[1024,.7],[800,.65],[640,.6],[480,.55],[320,.5]],i=0;
+  function tentar(){
+    if(i>=passos.length||docBytes(doc)<=950000)
+      return Promise.resolve({doc:doc,reduziu:true});
+    var passo=passos[i++];
+    return Promise.all([
+      reduzirFoto(doc.fotoEquipamento,passo[0],passo[1]),
+      reduzirFoto(doc.fotoEvidencia,passo[0],passo[1])
+    ]).then(function(fotos){
+      doc.fotoEquipamento=fotos[0];doc.fotoEvidencia=fotos[1];
+      return tentar();
+    });
+  }
+  return tentar();
+}
+function scheduleCloudSync(){
+  if(!cloud.db)return;
+  clearTimeout(cloud.timer);
+  cloud.timer=setTimeout(cloudPush,700);
+}
+function pendentesNuvem(){
+  if(!cloud.testesReady)return 0;
+  var n=0;
+  testes.forEach(function(t){
+    var lap=lapideDe(t.id);
+    if(lap&&lap.at>=String(t.atualizadoEm||''))return;
+    if(cloud.syncedHash[t.id]!==hashTeste(cleanTeste(t)))n++;
+  });
+  excluidos.forEach(function(d){
+    if(cloud.syncedHash[d.id]!=='deleted:'+d.at)n++;
+  });
+  if(cloud.configReady&&(fabricas.length||fabricasRemovidas.length)&&
+     configHashOf(configPayload())!==cloud.lastConfigHash)n++;
+  return n;
+}
+function cloudRefreshStatus(){
+  if(!cloud.db)return;
+  if(cloud.writing>0&&navigator.onLine)return;
+  if(!navigator.onLine){
+    var pend=pendentesNuvem();
+    cloudStatus('offline',pend?'Nuvem: offline · pendente':'Nuvem: offline',
+      'Sem internet: trabalhando na cópia deste aparelho'+
+      (pend?' — '+pend+' alteração(ões) sobem sozinhas quando a conexão voltar.':'; sincroniza quando a conexão voltar.'));
+  }else if(cloud.testesReady&&cloud.configReady){
+    if(pendentesNuvem()>0)
+      cloudStatus('sincronizando','Nuvem: sincronizando…','Enviando alterações para a nuvem do Firebase…');
+    else
+      cloudStatus('ok','Nuvem: sincronizado',
+        'Histórico e fábricas sincronizados na nuvem do Firebase (mesma conta do InspectCBM) — a equipe vê o mesmo em qualquer aparelho.');
+  }else{
+    cloudStatus('conectando','Nuvem: conectando…','Conectando na nuvem do Firebase…');
+  }
+}
+function cloudPush(){
+  if(!cloud.db)return;
+  var writes=[];
+  /* --- fábricas --- */
+  if(cloud.configReady&&(fabricas.length||fabricasRemovidas.length)){
+    var payload=configPayload(),hash=configHashOf(payload);
+    var guardaVazia=!payload.lista.length&&cloud.remoteFabCount>0&&!payload.removidas.length;
+    if(hash!==cloud.lastConfigHash&&!guardaVazia){
+      payload.atualizadoEm=new Date().toISOString();
+      (function(h,pl){
+        writes.push(cloud.db.collection('oilscan_config').doc('fabricas').set(pl)
+          .then(function(){cloud.lastConfigHash=h;cloud.remoteFabCount=pl.lista.length;}));
+      })(hash,payload);
+    }
+  }
+  /* --- testes (um documento por teste) --- */
+  if(cloud.testesReady){
+    testes.forEach(function(t){
+      var lap=lapideDe(t.id);
+      if(lap&&lap.at>=String(t.atualizadoEm||''))return;      /* excluído: não ressuscita */
+      var remoteT=cloud.remoteTime[t.id]||0;
+      if(remoteT&&testeTime(t)<remoteT)return;                /* cópia velha não sobrescreve */
+      if(cloud.syncedHash[t.id]===hashTeste(cleanTeste(t)))return;
+      writes.push(prepararDoc(t).then(function(prep){
+        var doc=prep.doc;
+        if(prep.reduziu){
+          /* fotos reduzidas só neste teste, também na cópia local, com aviso */
+          t.fotoEquipamento=doc.fotoEquipamento;
+          t.fotoEvidencia=doc.fotoEvidencia;t.foto=doc.fotoEvidencia;
+          salvarDB(t).catch(function(){});
+          toast('As fotos de '+(t.equipamento||t.tag||'um teste')+' foram reduzidas para caber na nuvem — o teste e o relatório continuam completos.');
+        }
+        return cloud.db.collection('oilscan_testes').doc(t.id).set(doc)
+          .then(function(){
+            cloud.syncedHash[t.id]=hashTeste(doc);
+            cloud.remoteTime[t.id]=testeTime(t);
+          });
+      }));
+    });
+    /* --- lápides de exclusão --- */
+    excluidos.forEach(function(d){
+      var marker='deleted:'+d.at;
+      if(cloud.syncedHash[d.id]===marker)return;
+      (function(id,m,at){
+        writes.push(cloud.db.collection('oilscan_testes').doc(id)
+          .set({id:id,deleted:true,atualizadoEm:at,app:'oilscan'})
+          .then(function(){cloud.syncedHash[id]=m;}));
+      })(d.id,marker,d.at);
+    });
+  }
+  if(!writes.length){cloudRefreshStatus();return;}
+  cloud.writing+=writes.length;
+  cloudStatus(navigator.onLine?'sincronizando':'offline',
+    navigator.onLine?'Nuvem: sincronizando…':'Nuvem: offline · pendente',
+    navigator.onLine?'Enviando para a nuvem do Firebase…'
+      :'Sem internet: salvo neste aparelho e sobe para a nuvem quando a conexão voltar.');
+  Promise.allSettled(writes).then(function(results){
+    cloud.writing=Math.max(0,cloud.writing-writes.length);
+    var failed=results.filter(function(r){return r.status==='rejected';});
+    if(failed.length){
+      var err=failed[0].reason||{};
+      if(err.code==='permission-denied'){
+        cloudStatus('erro','Nuvem: sem permissão',
+          'O Firebase recusou a gravação (regras de segurança). Os dados estão salvos neste aparelho; é preciso liberar as coleções oilscan_testes e oilscan_config nas regras do Firestore.');
+        if(!cloud.errorToastShown){cloud.errorToastShown=true;
+          toast('A nuvem recusou a gravação (permissão do Firebase). Tudo continua salvo neste aparelho.');}
+      }else if(!navigator.onLine){
+        cloudRefreshStatus();
+      }else{
+        cloudStatus('erro','Nuvem: erro ao salvar',
+          'Não consegui falar com a nuvem agora. Os dados estão salvos neste aparelho e a tentativa se repete na próxima alteração.');
+        console.warn('OILScan nuvem:',err);
+      }
+      return;
+    }
+    if(cloud.pendingSaveId){
+      var salvo=testes.filter(function(t){return t.id===cloud.pendingSaveId;})[0];
+      if(salvo&&cloud.syncedHash[salvo.id]===hashTeste(cleanTeste(salvo))){
+        $('savedMsg').innerHTML=cloud.pendingSaveHtml;
+        cloud.pendingSaveId=null;cloud.pendingSaveHtml='';
+      }
+    }
+    cloudRefreshStatus();
+  });
+}
+/* mescla sem perda: campo vazio de um lado nunca apaga o preenchido do outro */
+function mesclarTeste(local,remoto){
+  var out=Object.assign({},local);
+  TESTE_FIELDS.concat(['faixas']).forEach(function(k){
+    var rv=remoto[k],lv=local[k];
+    var rVazio=(rv===undefined||rv===null||rv==='');
+    var lVazio=(lv===undefined||lv===null||lv==='');
+    if(!rVazio)out[k]=rv;
+    else if(!lVazio)out[k]=lv;
+  });
+  out.fotoEquipamento=fotoSegura(out.fotoEquipamento);
+  out.fotoEvidencia=fotoSegura(out.fotoEvidencia);
+  out.foto=out.fotoEvidencia;
+  if(testeTime(remoto)>testeTime(local))out.atualizadoEm=remoto.atualizadoEm;
+  return out;
+}
+function aplicarTestesRemotos(docs){
+  cloud.testesReady=true;
+  var mudou=false;
+  docs.forEach(function(remoto){
+    if(!remoto||typeof remoto.id!=='string'||!remoto.id)return;
+    var id=remoto.id,rt=testeTime(remoto);
+    var local=testes.filter(function(t){return t.id===id;})[0];
+    if(remoto.deleted){
+      var at=String(remoto.atualizadoEm||'');
+      if(local&&at>=String(local.atualizadoEm||local.criadoEm||'')){
+        /* exclusão explícita em outro aparelho vence a cópia local */
+        testes=testes.filter(function(t){return t.id!==id;});
+        excluirDB(id).catch(function(){});
+        if(editandoId===id)limparFormulario(false);
+        if(relatorioId===id)fecharRelatorio();
+        registrarLapide(id,at);
+        cloud.syncedHash[id]='deleted:'+at;
+        mudou=true;
+      }else if(local){
+        /* editado aqui depois da exclusão: mantém e reenvia */
+        delete cloud.syncedHash[id];
+      }else{
+        registrarLapide(id,at);
+        cloud.syncedHash[id]='deleted:'+at;
+      }
+      return;
+    }
+    cloud.remoteTime[id]=rt;
+    var lap=lapideDe(id);
+    if(lap&&lap.at>=String(remoto.atualizadoEm||''))return; /* excluído aqui: lápide sobe */
+    if(lap){ /* recriado/editado depois da exclusão em outro aparelho */
+      excluidos=excluidos.filter(function(d){return d.id!==id;});
+      persistirExcluidos().catch(function(){});
+    }
+    var remotoLimpo=cleanTeste(remoto);
+    if(!local){
+      var novo=mesclarTeste({},remotoLimpo);
+      testes.push(novo);
+      salvarDB(novo).catch(function(){});
+      cloud.syncedHash[id]=hashTeste(remotoLimpo);
+      if(novo.fabrica)registrarFabrica(novo.fabrica);
+      mudou=true;
+    }else if(rt>=testeTime(local)){
+      var mesclado=mesclarTeste(local,remotoLimpo);
+      if(hashTeste(cleanTeste(mesclado))!==hashTeste(cleanTeste(local))){
+        testes[testes.indexOf(local)]=mesclado;
+        salvarDB(mesclado).catch(function(){});
+        mudou=true;
+      }
+      cloud.syncedHash[id]=hashTeste(remotoLimpo);
+      /* se a mescla guardou campo que a nuvem não tinha, o push devolve a união */
+    }
+    /* rt < local: cópia daqui é mais nova, o push envia */
+  });
+  if(mudou){renderFabricaBar();atualizarContagem();renderHistorico();}
+  cloudPush();cloudRefreshStatus();
+}
+function aplicarConfigRemota(data){
+  cloud.configReady=true;
+  if(data){
+    var listaRemota=Array.isArray(data.lista)?data.lista.filter(function(f){return typeof f==='string';}):[];
+    var removidasRemotas=Array.isArray(data.removidas)?data.removidas.filter(function(k){return typeof k==='string';}):[];
+    cloud.remoteFabCount=listaRemota.length;
+    cloud.lastConfigHash=configHashOf({lista:listaRemota.slice().sort(function(a,b){return a.localeCompare(b,'pt-BR');}),
+                                       removidas:removidasRemotas.slice().sort()});
+    var removidas={};
+    fabricasRemovidas.concat(removidasRemotas).forEach(function(k){removidas[k]=1;});
+    var nomes={};
+    fabricas.concat(listaRemota).forEach(function(f){
+      var nome=limparNomeFabrica(f),chave=chaveFabrica(nome);
+      if(nome&&!removidas[chave]&&!nomes[chave])nomes[chave]=nome;
+    });
+    var novaLista=Object.keys(nomes).map(function(k){return nomes[k];})
+      .sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+    var novaRemovidas=Object.keys(removidas).sort();
+    if(stableStringify(novaLista)!==stableStringify(fabricas)||
+       stableStringify(novaRemovidas)!==stableStringify(fabricasRemovidas.slice().sort())){
+      fabricas=novaLista;fabricasRemovidas=novaRemovidas;
+      if(!fabricaAtiva&&fabricas.length)fabricaAtiva=fabricas[0];
+      if(fabricaAtiva&&fabricaAtiva!=='__sem__'&&fabricas.indexOf(fabricaCanonica(fabricaAtiva))<0&&
+         !testes.some(testeNaFabricaAtiva)){
+        fabricaAtiva=fabricas.length?fabricas[0]:(temTesteSemFabrica()?'__sem__':'');
+      }
+      persistirFabricas().catch(function(){});
+      renderFabricaBar();atualizarContagem();renderHistorico();
+    }
+  }
+  cloudPush();cloudRefreshStatus();
+}
+function initCloud(){
+  window.addEventListener('online',function(){cloudRefreshStatus();cloudPush();});
+  window.addEventListener('offline',cloudRefreshStatus);
+  if(typeof firebase==='undefined'||!firebase.firestore){
+    cloudStatus('offline','Nuvem: só neste aparelho',
+      'Não consegui carregar o Firebase (sem internet ou ambiente bloqueado). O app funciona com os dados deste aparelho e sincroniza quando abrir com internet.');
+    return;
+  }
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+    cloud.db=firebase.firestore();
+  }catch(e){
+    console.warn('OILScan Firebase:',e);
+    cloudStatus('erro','Nuvem: erro ao conectar',
+      'Erro ao conectar no Firebase. Os dados continuam salvos neste aparelho.');
+    return;
+  }
+  cloudStatus('conectando','Nuvem: conectando…','Conectando na nuvem do Firebase…');
+  var attached=false;
+  function attach(){
+    if(attached)return;attached=true;
+    cloud.db.collection('oilscan_config').doc('fabricas').onSnapshot(
+      function(doc){aplicarConfigRemota(doc.exists?doc.data():null);},
+      function(err){onCloudListenError(err);});
+    cloud.db.collection('oilscan_testes').onSnapshot(
+      function(snap){
+        var docs=[];snap.forEach(function(d){docs.push(d.data());});
+        aplicarTestesRemotos(docs);
+      },
+      function(err){onCloudListenError(err);});
+  }
+  function onCloudListenError(err){
+    console.warn('OILScan nuvem (leitura):',err);
+    if(err&&err.code==='permission-denied'){
+      cloudStatus('erro','Nuvem: sem permissão',
+        'O Firebase recusou a leitura (regras de segurança). É preciso liberar as coleções oilscan_testes e oilscan_config nas regras do Firestore. Os dados deste aparelho estão a salvo.');
+      if(!cloud.errorToastShown){cloud.errorToastShown=true;
+        toast('A nuvem recusou o acesso (permissão do Firebase). Tudo continua salvo neste aparelho.');}
+    }else{
+      cloudStatus('offline','Nuvem: offline',
+        'Sem conexão com a nuvem agora: trabalhando na cópia deste aparelho.');
+    }
+  }
+  /* cache offline do Firestore: teste em campo sem internet sobe depois */
+  try{
+    var p=cloud.db.enablePersistence({synchronizeTabs:true});
+    if(p&&p.then)p.then(attach).catch(attach);
+    else attach();
+    setTimeout(attach,3000);
+  }catch(e){attach();}
+}
+
+/* ---------- Início ---------- */
+limparFormulario(false);
+abrirDB().then(function(){
+  return Promise.all([
+    tx('testes','readonly',function(s){return s.getAll();}),
+    tx('config','readonly',function(s){return s.get('fabricas');}),
+    tx('config','readonly',function(s){return s.get('excluidos');})
+  ]);
+}).then(function(res){
+  testes=Array.isArray(res[0])?res[0]:[];
+  if(res[2]&&Array.isArray(res[2].lista)){
+    excluidos=res[2].lista.filter(function(d){return d&&typeof d.id==='string'&&typeof d.at==='string';});
+  }
+  /* lápide mais nova que o teste local: a exclusão explícita vence */
+  testes=testes.filter(function(t){
+    var lap=lapideDe(t.id);
+    if(lap&&lap.at>=String(t.atualizadoEm||t.criadoEm||'')){excluirDB(t.id).catch(function(){});return false;}
+    return true;
+  });
+  var cfg=res[1],mudou=!cfg,ativaSalva=(cfg&&typeof cfg.ativa==='string')?cfg.ativa:'';
+  if(cfg&&Array.isArray(cfg.lista)){
+    cfg.lista.forEach(function(f){
+      var nome=limparNomeFabrica(f);
+      if(nome&&fabricas.indexOf(fabricaCanonica(nome))<0)fabricas.push(nome);
+    });
+    fabricasRemovidas=Array.isArray(cfg.removidas)?cfg.removidas.filter(function(k){return typeof k==='string';}):[];
+  }
+  testes.forEach(function(t){
+    var nome=limparNomeFabrica(t.fabrica);
+    if(nome&&fabricasRemovidas.indexOf(chaveFabrica(nome))<0&&fabricas.indexOf(fabricaCanonica(nome))<0){
+      fabricas.push(nome);mudou=true;
+    }
+  });
+  fabricas.sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  var mapaInit=fabricasDosTestes();
+  if(ativaSalva==='__sem__'&&temTesteSemFabrica())fabricaAtiva='__sem__';
+  else if(ativaSalva&&ativaSalva!=='__sem__'&&fabricas.indexOf(fabricaCanonica(ativaSalva))>=0)fabricaAtiva=fabricaCanonica(ativaSalva);
+  else if(ativaSalva&&mapaInit[chaveFabrica(ativaSalva)])fabricaAtiva=mapaInit[chaveFabrica(ativaSalva)];
+  else if(testes.length){
+    var ultimo=ordenados()[0],nomeUltimo=ultimo?limparNomeFabrica(ultimo.fabrica):'';
+    fabricaAtiva=nomeUltimo?(mapaInit[chaveFabrica(nomeUltimo)]||nomeUltimo):'__sem__';
+  }
+  else fabricaAtiva=fabricas.length?fabricas[0]:'';
+  if(fabricaAtiva!==ativaSalva)mudou=true;
+  if(mudou)persistirFabricas().catch(function(){});
+  renderFabricaBar();
+  atualizarContagem();renderHistorico();
+  initCloud();
+}).catch(function(err){
+  var warn=$('formWarn');
+  warn.innerHTML='Não consegui abrir o armazenamento deste aparelho ('+esc(err&&err.message||err)+'). Você ainda pode preencher e gerar o relatório, mas o teste <b>não ficará salvo</b> ao fechar.';
+  warn.classList.add('on');
+  initCloud();
+});
+})();
+</script>
+</body>
+</html>
